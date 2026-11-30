@@ -53,9 +53,9 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - [x] Tableaux SVG natifs, redimensionnables et éditables via un contenu TSV.
 - [x] Graphiques barres, lignes et secteurs avec données TSV modifiables et type sélectionnable.
 - [x] Frames téléphone/tablette/navigateur/desktop, swimlanes et frontière.
-- [ ] Composants wireframe (boutons, champs, menus, cartes, navigation, etc.).
+- [x] Composants wireframe natifs (bouton, input, checkbox, radio, toggle, dropdown, carte, badge, progression, alerte, navbar, tabs, avatar, image placeholder, textarea, modal).
 - [ ] Intégration web clairement signalée comme dépendante du réseau et non garantie hors ligne.
-- [ ] Import local d'images avec persistance Blob et export autonome.
+- [x] Import local d'images avec persistance Blob et export autonome (fonction existante, conservée).
 
 **Critère de sortie :** les objets avancés sont manipulables comme des éléments natifs et ne disparaissent pas lors d'un cycle sauvegarde/export/import.
 
@@ -87,6 +87,6 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - P1 : catalogue de formes étendu, registre et menu contextuel livrés ; les formes organiques nécessitent encore des ancres spécifiques.
 - P2 : connecteurs courbes et multi-points, insertion/déplacement de waypoints, midpoint de libellé basé sur la longueur du trajet.
 - P3 : Markdown inline sûr, styles de texte, alignements, marges, espacement, opacité, géométrie et URL HTTP(S) ; champs conservés à l'import JSON.
-- P4 : tableaux et graphiques natifs ajoutés ; frames appareils/navigateur et swimlanes ajoutés ; composants wireframe et embeds restent à réaliser.
+- P4 : tableaux, graphiques, frames appareils/navigateur, swimlanes et composants wireframe ajoutés ; embed web reste à réaliser.
 - P5 : alias de formes étendus et mise à jour ciblée des groupes de diagramme déjà en place ; validation DSL, BPMN, wireframe et machine à états restent à approfondir.
 - P6 : raccourcis de groupement et de formatage documentés ; vérification PWA/offline et tests finaux encore à faire.
