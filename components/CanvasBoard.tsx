@@ -9,6 +9,7 @@ import {
   getConnectorMidpoint,
   getConnectorPolyline,
   getElementBounds,
+  getGroupBounds,
   isPointInElement,
   ResizeHandle,
   resolveStrokeColor,
@@ -198,6 +199,7 @@ export default function CanvasBoard({
   onToolResetToSelect,
 }: CanvasBoardProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
   const [spacePressed, setSpacePressed] = useState(false);
   const [snapTargetId, setSnapTargetId] = useState<string | null>(null);
   const [marqueeBox, setMarqueeBox] = useState<{
@@ -220,6 +222,25 @@ export default function CanvasBoard({
   const onViewportChangeRef = useRef(onViewportChange);
 
   useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const updateSize = () => {
+      setCanvasSize({ width: container.clientWidth, height: container.clientHeight });
+    };
+    updateSize();
+
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateSize);
+      return () => window.removeEventListener('resize', updateSize);
+    }
+
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
     elementsRef.current = elements;
   }, [elements]);
 
@@ -237,6 +258,25 @@ export default function CanvasBoard({
     () => new Map(elements.map((el) => [el.id, el])),
     [elements]
   );
+
+  // Render only elements near the visible viewport. Keep the full element map
+  // for connector bindings and the full collection for hit-testing/history.
+  const visibleElements = useMemo(() => {
+    if (canvasSize.width <= 0 || canvasSize.height <= 0) return elements;
+    const overscan = 240 / Math.max(0.15, viewport.zoom);
+    const visibleBounds = {
+      x: -viewport.panX / viewport.zoom - overscan,
+      y: -viewport.panY / viewport.zoom - overscan,
+      width: canvasSize.width / viewport.zoom + overscan * 2,
+      height: canvasSize.height / viewport.zoom + overscan * 2,
+    };
+
+    return elements.filter((element) => {
+      if (selectedSet.has(element.id) || element.id === editingId) return true;
+      const bounds = getGroupBounds([element]) ?? getElementBounds(element);
+      return boundsIntersect(bounds, visibleBounds);
+    });
+  }, [canvasSize, editingId, elements, selectedSet, viewport]);
 
   // Track Spacebar for Space + Drag panning
   useEffect(() => {
@@ -1033,9 +1073,9 @@ export default function CanvasBoard({
           data-world-group="true"
           transform={`translate(${viewport.panX}, ${viewport.panY}) scale(${viewport.zoom})`}
         >
-          <ElementsLayer elements={elements} theme={theme} editingId={editingId} />
+          <ElementsLayer elements={visibleElements} theme={theme} editingId={editingId} />
           <ConnectorsLayer
-            elements={elements}
+            elements={visibleElements}
             elementsMap={elementsMap}
             theme={theme}
             editingId={editingId}
