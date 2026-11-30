@@ -223,7 +223,7 @@ export default function FloatingToolbars({
   const [connectorPopoverOpen, setConnectorPopoverOpen] = useState(false);
   const [iosGuideOpen, setIosGuideOpen] = useState(false);
   const [activeStylePopover, setActiveStylePopover] = useState<
-    null | 'stroke' | 'fill' | 'style' | 'text'
+    null | 'stroke' | 'fill' | 'style' | 'text' | 'geometry' | 'opacity'
   >(null);
 
   const jsonInputRef = useRef<HTMLInputElement>(null);
@@ -1397,6 +1397,100 @@ export default function FloatingToolbars({
                     </button>
                   </div>
                 </div>
+              </div>
+            )}
+          </div>
+
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="Position et dimensions"
+              title="Position et dimensions"
+              onClick={() => setActiveStylePopover((v) => (v === 'geometry' ? null : 'geometry'))}
+              className={`koboyo-btn h-8 sm:h-9 px-2 flex items-center gap-1 text-xs ${activeStylePopover === 'geometry' ? toolBtnActive : toolBtnIdle}`}
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+            </button>
+            {activeStylePopover === 'geometry' && (
+              <div className="koboyo-toolbar absolute bottom-12 right-0 p-3 w-64 z-30 space-y-2">
+                <p className="text-xs font-semibold">Position et dimensions</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {([
+                    { key: 'x', label: 'X', value: primarySelected.x },
+                    { key: 'y', label: 'Y', value: primarySelected.y },
+                    { key: 'width', label: 'Largeur', value: primarySelected.width },
+                    { key: 'height', label: 'Hauteur', value: primarySelected.height },
+                  ] as const).map((field) => (
+                    <label key={field.key} className="text-[11px] opacity-75">
+                      {field.label}
+                      <input
+                        key={`${primarySelected.id}-${field.key}`}
+                        type="number"
+                        defaultValue={Number(field.value.toFixed(1))}
+                        min={field.key === 'width' || field.key === 'height' ? 8 : undefined}
+                        onBlur={(event) => {
+                          const value = Number(event.target.value);
+                          if (!Number.isFinite(value)) return;
+                          onUpdateSelectedStyle({
+                            [field.key]: field.key === 'width' || field.key === 'height'
+                              ? Math.max(8, value)
+                              : value,
+                          });
+                        }}
+                        className="mt-1 w-full rounded-md border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C1F] px-2 py-1.5 text-xs"
+                      />
+                    </label>
+                  ))}
+                  <label className="text-[11px] opacity-75 col-span-2">
+                    Rotation (degrés)
+                    <input
+                      key={`${primarySelected.id}-angle`}
+                      type="number"
+                      defaultValue={Number(((primarySelected.angle * 180) / Math.PI).toFixed(1))}
+                      onBlur={(event) => {
+                        const value = Number(event.target.value);
+                        if (Number.isFinite(value)) {
+                          onUpdateSelectedStyle({ angle: (value * Math.PI) / 180 });
+                        }
+                      }}
+                      className="mt-1 w-full rounded-md border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C1F] px-2 py-1.5 text-xs"
+                    />
+                  </label>
+                </div>
+                <p className="text-[10px] opacity-55">Les valeurs sont exprimées en unités du canevas.</p>
+              </div>
+            )}
+          </div>
+
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="Opacité"
+              title="Opacité"
+              onClick={() => setActiveStylePopover((v) => (v === 'opacity' ? null : 'opacity'))}
+              className={`koboyo-btn h-8 sm:h-9 px-2 flex items-center gap-1 text-xs ${activeStylePopover === 'opacity' ? toolBtnActive : toolBtnIdle}`}
+            >
+              <Circle className="w-3.5 h-3.5" />
+              <span>{Math.round((primarySelected.opacity ?? 1) * 100)}%</span>
+            </button>
+            {activeStylePopover === 'opacity' && (
+              <div className="koboyo-toolbar absolute bottom-12 right-0 p-3 w-52 z-30 space-y-2">
+                <label className="text-xs font-medium">Opacité (%)</label>
+                <input
+                  key={`${primarySelected.id}-opacity`}
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={5}
+                  defaultValue={Math.round((primarySelected.opacity ?? 1) * 100)}
+                  onBlur={(event) => {
+                    const value = Number(event.target.value);
+                    if (Number.isFinite(value)) {
+                      onUpdateSelectedStyle({ opacity: Math.max(0, Math.min(100, value)) / 100 });
+                    }
+                  }}
+                  className="w-full rounded-md border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C1F] px-2 py-1.5 text-xs"
+                />
               </div>
             )}
           </div>
