@@ -295,7 +295,7 @@ function compileChart(ast: DiagramAST): CanvasElement[] {
     strokeStyle: 'solid',
     fontFamily: DEFAULT_STYLE.fontFamily,
     fontSize: 14,
-    text: items.map((item) => `${item.label}\\t${item.numericValue ?? 0}`).join('\\n'),
+    text: items.map((item) => `${item.label}\t${item.numericValue ?? 0}`).join('\n'),
     chartKind,
   }];
 }
