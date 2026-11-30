@@ -155,6 +155,16 @@ export interface CanvasElement {
   fontFamily: FontFamilyName;
   fontSize: number;
   text: string;
+  textAlign?: 'left' | 'center' | 'right';
+  verticalAlign?: 'top' | 'middle' | 'bottom';
+  textPadding?: number;
+  lineHeight?: number;
+  letterSpacing?: number;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strikethrough?: boolean;
+  linkUrl?: string;
   opacity?: number;
   // Connector-specific fields
   startPoint?: Point;
