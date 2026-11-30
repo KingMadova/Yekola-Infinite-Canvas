@@ -438,6 +438,19 @@ export default function FloatingToolbars({
               <button
                 type="button"
                 onClick={() => {
+                  onSelectConnectorStyle('curved');
+                  onSelectTool('connector');
+                  setConnectorPopoverOpen(false);
+                }}
+                className={`koboyo-btn px-2.5 py-1.5 text-xs text-left ${
+                  connectorStyle === 'curved' ? toolBtnActive : toolBtnIdle
+                }`}
+              >
+                Flèche courbe
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                   onSelectConnectorStyle('straight');
                   onSelectTool('connector');
                   setConnectorPopoverOpen(false);
