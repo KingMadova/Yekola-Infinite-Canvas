@@ -51,7 +51,8 @@ export type ElementType =
   | 'text'
   | 'freehand'
   | 'image'
-  | 'icon';
+  | 'icon'
+  | 'table';
 
 export type ToolType =
   | 'select'
@@ -64,7 +65,8 @@ export type ToolType =
   | 'draw'
   | 'image'
   | 'icons'
-  | 'laser';
+  | 'laser'
+  | 'table';
 
 export type FillStyle = 'pastel' | 'solid' | 'outline' | 'hachure';
 export type StrokeStyle = 'solid' | 'dotted' | 'dashed';
