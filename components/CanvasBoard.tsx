@@ -439,7 +439,7 @@ export default function CanvasBoard({
     return Array.from(candidateMap.values()).sort(
       (a, b) => (spatialIndex.orderById.get(a.id) ?? 0) - (spatialIndex.orderById.get(b.id) ?? 0)
     );
-  }, [canvasSize, editingId, elementsMap, selectedSet, spatialIndex, viewport]);
+  }, [canvasSize, editingId, elements, elementsMap, selectedSet, spatialIndex, viewport]);
 
   // Track Spacebar for Space + Drag panning
   useEffect(() => {
@@ -1607,7 +1607,7 @@ export default function CanvasBoard({
                 onClick={() => moveContextElement(false)}
                 className="koboyo-btn px-3 py-2 text-xs text-left hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
               >
-                Envoyer à l'arrière-plan
+                Envoyer à l&apos;arrière-plan
               </button>
               <div className="h-px bg-black/10 dark:bg-white/10 my-0.5" />
               <button
