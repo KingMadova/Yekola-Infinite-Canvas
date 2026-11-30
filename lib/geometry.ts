@@ -442,7 +442,11 @@ export function getNamedAnchorPoint(
     south: { x: cx, y: cy + reach },
     west: { x: cx - reach, y: cy },
   };
-  return getEdgeAnchorPoint(target, directions[anchorId]);
+  const localTarget = target.angle ? { ...target, angle: 0 } : target;
+  const localAnchor = getEdgeAnchorPoint(localTarget, directions[anchorId]);
+  return target.angle
+    ? rotatePoint(localAnchor, { x: cx, y: cy }, target.angle)
+    : localAnchor;
 }
 
 export interface ConnectorSnapResult {
