@@ -719,6 +719,9 @@ export function validateCanvasDocumentPayload(rawJson: string): ValidatedImportP
       if (isFiniteNumber(item.opacity)) {
         base.opacity = clampNumber(item.opacity, 0, 1);
       }
+      if (typeof item.diagramGroupId === 'string' && item.diagramGroupId.trim()) {
+        base.diagramGroupId = item.diagramGroupId.trim().slice(0, 128);
+      }
 
       if (elType === 'connector') {
         if (item.startPoint !== undefined && !isValidPoint(item.startPoint)) return null;
