@@ -113,19 +113,33 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
                   fontWeight={rowIndex === 0 || el.bold ? 'bold' : undefined}
                   fontStyle={el.italic ? 'italic' : undefined}
                 >
-                  {parseInlineMarkdown(cellText).map((run, runIndex) => (
-                    <tspan
-                      key={runIndex}
-                      fontWeight={run.bold || rowIndex === 0 || el.bold ? 'bold' : undefined}
-                      fontStyle={run.italic || el.italic ? 'italic' : undefined}
-                      textDecoration={[
-                        el.underline || run.underline ? 'underline' : null,
-                        el.strikethrough || run.strikethrough ? 'line-through' : null,
-                      ].filter(Boolean).join(' ') || undefined}
-                    >
-                      {run.text || ' '}
-                    </tspan>
-                  ))}
+                  {parseInlineMarkdown(cellText).map((run, runIndex) => {
+                    const span = (
+                      <tspan
+                        key={runIndex}
+                        fontWeight={run.bold || rowIndex === 0 || el.bold ? 'bold' : undefined}
+                        fontStyle={run.italic || el.italic ? 'italic' : undefined}
+                        textDecoration={[
+                          el.underline || run.underline ? 'underline' : null,
+                          el.strikethrough || run.strikethrough ? 'line-through' : null,
+                        ].filter(Boolean).join(' ') || undefined}
+                        fontFamily={run.code ? 'JetBrains Mono' : undefined}
+                      >
+                        {run.text || ' '}
+                      </tspan>
+                    );
+                    return run.href ? (
+                      <a
+                        key={runIndex}
+                        href={run.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onPointerDown={(event) => event.stopPropagation()}
+                      >
+                        {span}
+                      </a>
+                    ) : span;
+                  })}
                 </text>
               </g>
             );
@@ -468,7 +482,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
                   el.underline || run.underline ? 'underline' : null,
                   el.strikethrough || run.strikethrough ? 'line-through' : null,
                 ].filter(Boolean).join(' ') || undefined;
-                return (
+                const span = (
                   <tspan
                     key={runIndex}
                     fontWeight={run.bold || el.bold ? 'bold' : undefined}
@@ -479,6 +493,17 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
                     {run.text || ' '}
                   </tspan>
                 );
+                return run.href ? (
+                  <a
+                    key={runIndex}
+                    href={run.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onPointerDown={(event) => event.stopPropagation()}
+                  >
+                    {span}
+                  </a>
+                ) : span;
               })}
             </tspan>
           ))}
