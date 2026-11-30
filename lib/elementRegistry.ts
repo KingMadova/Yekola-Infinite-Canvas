@@ -96,6 +96,7 @@ const SHAPE_TYPES: ElementType[] = [
   'wireImage',
   'wireTextArea',
   'wireModal',
+  'stepBadge',
 ];
 
 function createStandardDefinition(
