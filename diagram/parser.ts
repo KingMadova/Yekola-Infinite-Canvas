@@ -83,6 +83,18 @@ const SHAPE_ALIAS_MAP: Record<string, ShapeType | 'text'> = {
   cloud: 'cloud',
   star: 'star',
   bubble: 'speechBubble',
+  parallelogram: 'parallelogram',
+  trapezoid: 'trapezoid',
+  hexagon: 'hexagon',
+  pentagon: 'pentagon',
+  octagon: 'octagon',
+  heart: 'heart',
+  cross: 'cross',
+  plus: 'plus',
+  bolt: 'bolt',
+  document: 'document',
+  predefinedprocess: 'predefinedProcess',
+  manualinput: 'manualInput',
   text: 'text',
 };
 
