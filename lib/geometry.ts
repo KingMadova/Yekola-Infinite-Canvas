@@ -301,10 +301,37 @@ export function getEdgeAnchorPoint(target: CanvasElement, toward: Point): Point 
 export function getConnectorPolyline(
   start: Point,
   end: Point,
-  style: CanvasElement['connectorStyle']
+  style: CanvasElement['connectorStyle'],
+  waypoints: Point[] = []
 ): Point[] {
   if (style === 'straight') {
     return [start, end];
+  }
+  if (style === 'multi' && waypoints.length > 0) {
+    return [start, ...waypoints, end];
+  }
+  if (style === 'curved') {
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const direction = dx >= 0 ? 1 : -1;
+    const offset = Math.max(40, Math.abs(dx) * 0.45, Math.abs(dy) * 0.2);
+    const control1 = { x: start.x + direction * offset, y: start.y };
+    const control2 = { x: end.x - direction * offset, y: end.y };
+    const points: Point[] = [];
+    const segments = 20;
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments;
+      const mt = 1 - t;
+      const mt3 = mt * mt * mt;
+      const mt2t = 3 * mt * mt * t;
+      const mtt2 = 3 * mt * t * t;
+      const t3 = t * t * t;
+      points.push({
+        x: mt3 * start.x + mt2t * control1.x + mtt2 * control2.x + t3 * end.x,
+        y: mt3 * start.y + mt2t * control1.y + mtt2 * control2.y + t3 * end.y,
+      });
+    }
+    return points;
   }
   const dx = end.x - start.x;
   const dy = end.y - start.y;
@@ -351,7 +378,7 @@ export function isPointInElement(
 ): boolean {
   if (el.type === 'connector') {
     const { start, end } = getConnectorEndpoints(el, elementsMap);
-    const poly = getConnectorPolyline(start, end, el.connectorStyle ?? 'elbow');
+    const poly = getConnectorPolyline(start, end, el.connectorStyle ?? 'elbow', el.connectorPoints);
     for (let i = 0; i < poly.length - 1; i++) {
       if (distanceToSegment(point, poly[i], poly[i + 1]) <= tolerance) {
         return true;
