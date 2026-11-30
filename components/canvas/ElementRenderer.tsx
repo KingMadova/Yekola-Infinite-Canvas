@@ -25,7 +25,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
 
   const roughResult = useMemo(() => {
     const def = getElementDefinition(el.type);
-    if (el.type === 'text' || el.type === 'image' || el.type === 'icon') {
+    if (el.type === 'text' || el.type === 'image' || el.type === 'icon' || el.type === 'table') {
       return { paths: [] };
     }
     return def
@@ -61,6 +61,77 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
   const cy = el.height / 2;
   const rotateDeg = ((el.angle || 0) * 180) / Math.PI;
   const transform = `translate(${el.x}, ${el.y}) rotate(${rotateDeg}, ${cx}, ${cy})`;
+
+  if (el.type === 'table') {
+    const rows = (el.text || '').split('\n').map((line) => line.split('\t'));
+    const columnCount = Math.max(1, ...rows.map((row) => row.length));
+    const rowCount = Math.max(1, rows.length);
+    const cellWidth = el.width / columnCount;
+    const cellHeight = el.height / rowCount;
+    const headerFill = resolveFillColor(el.fillColor, el.fillStyle, theme) ?? 'none';
+    const dashArray =
+      el.strokeStyle === 'dashed'
+        ? `${el.strokeWidth * 4} ${el.strokeWidth * 2}`
+        : el.strokeStyle === 'dotted'
+        ? `${el.strokeWidth} ${el.strokeWidth * 2}`
+        : undefined;
+
+    return (
+      <g
+        data-element-id={el.id}
+        data-element-type={el.type}
+        transform={transform}
+        opacity={el.opacity ?? 1}
+      >
+        {rows.map((row, rowIndex) =>
+          Array.from({ length: columnCount }, (_, columnIndex) => {
+            const cellText = row[columnIndex] ?? '';
+            const x = columnIndex * cellWidth;
+            const y = rowIndex * cellHeight;
+            return (
+              <g key={`${rowIndex}-${columnIndex}`}>
+                <rect
+                  x={x}
+                  y={y}
+                  width={cellWidth}
+                  height={cellHeight}
+                  fill={rowIndex === 0 ? headerFill : 'none'}
+                  stroke={stroke}
+                  strokeWidth={el.strokeWidth}
+                  strokeDasharray={dashArray}
+                />
+                <text
+                  x={x + 8}
+                  y={y + cellHeight / 2}
+                  dominantBaseline="middle"
+                  textAnchor="start"
+                  fill={stroke}
+                  fontFamily={el.fontFamily}
+                  fontSize={Math.max(8, Math.min(el.fontSize, cellHeight * 0.58))}
+                  fontWeight={rowIndex === 0 || el.bold ? 'bold' : undefined}
+                  fontStyle={el.italic ? 'italic' : undefined}
+                >
+                  {parseInlineMarkdown(cellText).map((run, runIndex) => (
+                    <tspan
+                      key={runIndex}
+                      fontWeight={run.bold || rowIndex === 0 || el.bold ? 'bold' : undefined}
+                      fontStyle={run.italic || el.italic ? 'italic' : undefined}
+                      textDecoration={[
+                        el.underline || run.underline ? 'underline' : null,
+                        el.strikethrough || run.strikethrough ? 'line-through' : null,
+                      ].filter(Boolean).join(' ') || undefined}
+                    >
+                      {run.text || ' '}
+                    </tspan>
+                  ))}
+                </text>
+              </g>
+            );
+          })
+        )}
+      </g>
+    );
+  }
 
   if (el.type === 'image') {
     return (
