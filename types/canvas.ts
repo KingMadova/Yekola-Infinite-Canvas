@@ -13,7 +13,19 @@ export type ShapeType =
   | 'sticky'
   | 'cloud'
   | 'star'
-  | 'speechBubble';
+  | 'speechBubble'
+  | 'parallelogram'
+  | 'trapezoid'
+  | 'hexagon'
+  | 'pentagon'
+  | 'octagon'
+  | 'heart'
+  | 'cross'
+  | 'plus'
+  | 'bolt'
+  | 'document'
+  | 'predefinedProcess'
+  | 'manualInput';
 
 export type ElementType =
   | ShapeType
