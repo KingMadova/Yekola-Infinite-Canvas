@@ -72,6 +72,20 @@ export const SelectionOverlayLayer = React.memo(function SelectionOverlayLayer({
               data-target-id={singleSelected.id}
               data-connector-endpoint="end"
             />
+            {(singleSelected.connectorPoints ?? []).map((point, index) => (
+              <circle
+                key={`waypoint-${index}`}
+                cx={point.x}
+                cy={point.y}
+                r={r * 0.9}
+                fill={tokens.selection}
+                stroke="#FFFFFF"
+                strokeWidth={1.5 / zoom}
+                className="cursor-move"
+                data-target-id={singleSelected.id}
+                data-connector-waypoint-index={index}
+              />
+            ))}
           </g>
         );
       })()}
