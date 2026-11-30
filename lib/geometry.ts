@@ -1,5 +1,6 @@
 import {
   CanvasElement,
+  ConnectorAnchorId,
   PALETTE_COLORS,
   Point,
   THEME_TOKENS,
@@ -212,10 +213,14 @@ export function getConnectorEndpoints(
     : start;
 
   if (startTarget) {
-    start = getEdgeAnchorPoint(startTarget, endRef);
+    start = connector.startAnchorId
+      ? getNamedAnchorPoint(startTarget, connector.startAnchorId)
+      : getEdgeAnchorPoint(startTarget, endRef);
   }
   if (endTarget) {
-    end = getEdgeAnchorPoint(endTarget, startRef);
+    end = connector.endAnchorId
+      ? getNamedAnchorPoint(endTarget, connector.endAnchorId)
+      : getEdgeAnchorPoint(endTarget, startRef);
   }
 
   return { start, end };
@@ -421,6 +426,58 @@ function getCurvedAnchorVertices(target: CanvasElement): Point[] | null {
     default:
       return null;
   }
+}
+
+
+export function getNamedAnchorPoint(
+  target: CanvasElement,
+  anchorId: ConnectorAnchorId
+): Point {
+  const cx = target.x + target.width / 2;
+  const cy = target.y + target.height / 2;
+  const reach = Math.max(target.width, target.height) + 1;
+  const directions: Record<ConnectorAnchorId, Point> = {
+    north: { x: cx, y: cy - reach },
+    east: { x: cx + reach, y: cy },
+    south: { x: cx, y: cy + reach },
+    west: { x: cx - reach, y: cy },
+  };
+  return getEdgeAnchorPoint(target, directions[anchorId]);
+}
+
+export interface ConnectorSnapResult {
+  element: CanvasElement;
+  anchorId: ConnectorAnchorId;
+  point: Point;
+  distance: number;
+}
+
+/** Snap to the nearest visible cardinal port, not merely to a shape's bounding box. */
+export function findSnapAnchor(
+  point: Point,
+  elements: CanvasElement[],
+  excludeIds: Set<string> = new Set(),
+  snapRadius = 26
+): ConnectorSnapResult | null {
+  const anchorIds: ConnectorAnchorId[] = ['north', 'east', 'south', 'west'];
+  let best: ConnectorSnapResult | null = null;
+
+  for (let index = elements.length - 1; index >= 0; index--) {
+    const element = elements[index];
+    if (excludeIds.has(element.id) || element.type === 'connector' || element.type === 'freehand') {
+      continue;
+    }
+
+    for (const anchorId of anchorIds) {
+      const anchor = getNamedAnchorPoint(element, anchorId);
+      const distance = Math.hypot(point.x - anchor.x, point.y - anchor.y);
+      if (distance <= snapRadius && (!best || distance < best.distance - 0.001)) {
+        best = { element, anchorId, point: anchor, distance };
+      }
+    }
+  }
+
+  return best;
 }
 
 export function getEdgeAnchorPoint(target: CanvasElement, toward: Point): Point {
