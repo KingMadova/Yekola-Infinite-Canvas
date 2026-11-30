@@ -106,6 +106,13 @@ type InteractionState =
       hasMoved: boolean;
     }
   | {
+      mode: 'dragConnectorWaypoint';
+      elementId: string;
+      waypointIndex: number;
+      initialElements: CanvasElement[];
+      hasMoved: boolean;
+    }
+  | {
       mode: 'drawFreehand';
       elementId: string;
       origin: Point;
@@ -483,6 +490,21 @@ export default function CanvasBoard({
               hasMoved: false,
             };
             return;
+          }
+
+          const waypointIndexAttr = targetEl?.getAttribute('data-connector-waypoint-index');
+          if (waypointIndexAttr !== null && targetObj.type === 'connector') {
+            const waypointIndex = Number(waypointIndexAttr);
+            if (Number.isInteger(waypointIndex) && waypointIndex >= 0) {
+              interactionRef.current = {
+                mode: 'dragConnectorWaypoint',
+                elementId: targetObj.id,
+                waypointIndex,
+                initialElements: [...elementsRef.current],
+                hasMoved: false,
+              };
+              return;
+            }
           }
 
           if (connEndpoint) {
@@ -895,6 +917,20 @@ export default function CanvasBoard({
         return;
       }
 
+      if (state.mode === 'dragConnectorWaypoint') {
+        state.hasMoved = true;
+        const next = state.initialElements.map((el) => {
+          if (el.id !== state.elementId || el.type !== 'connector') return el;
+          const points = [...(el.connectorPoints ?? [])];
+          if (!points[state.waypointIndex]) return el;
+          points[state.waypointIndex] = worldPt;
+          return { ...el, connectorStyle: 'multi' as const, connectorPoints: points };
+        });
+        elementsRef.current = next;
+        onElementsLiveUpdate(next);
+        return;
+      }
+
       if (state.mode === 'dragConnectorHandle') {
         state.hasMoved = true;
         const snap = findSnapTarget(worldPt, state.initialElements, new Set([state.elementId]));
@@ -1026,7 +1062,8 @@ export default function CanvasBoard({
         (state.mode === 'drag' ||
           state.mode === 'resize' ||
           state.mode === 'rotate' ||
-          state.mode === 'dragConnectorHandle') &&
+          state.mode === 'dragConnectorHandle' ||
+          state.mode === 'dragConnectorWaypoint') &&
         state.hasMoved
       ) {
         onElementsCommit(elementsRef.current, selectedIds);
