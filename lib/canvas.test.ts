@@ -7,6 +7,8 @@ import {
   getConnectorEndpoints,
   getConnectorMidpoint,
   getConnectorPolyline,
+  getNamedAnchorPoint,
+  findSnapAnchor,
   getElementBounds,
   getGroupBounds,
   getEdgeAnchorPoint,
@@ -303,6 +305,64 @@ test('createLinkedShapeToRight positions new shape to the right with bound conne
   assert.equal(shape.y, 100);
   assert.equal(connector.startBindingId, 's1');
   assert.equal(connector.endBindingId, 's2');
+});
+
+
+test('named connector ports stay on the outline and rotate with their shape', () => {
+  const rect = makeRect('ports', 0, 0, 100, 60);
+  assert.deepEqual(getNamedAnchorPoint(rect, 'north'), { x: 50, y: 0 });
+  assert.deepEqual(getNamedAnchorPoint(rect, 'east'), { x: 100, y: 30 });
+  assert.deepEqual(getNamedAnchorPoint(rect, 'south'), { x: 50, y: 60 });
+  assert.deepEqual(getNamedAnchorPoint(rect, 'west'), { x: 0, y: 30 });
+
+  const rotated = { ...rect, angle: Math.PI / 2 };
+  const rotatedEast = getNamedAnchorPoint(rotated, 'east');
+  assert.ok(Math.abs(rotatedEast.x - 50) < 1e-8);
+  assert.ok(Math.abs(rotatedEast.y - 80) < 1e-8);
+});
+
+test('connector snapping chooses the nearest explicit port and ignores shape interiors', () => {
+  const rect = makeRect('snap-ports', 0, 0, 100, 60);
+  const east = findSnapAnchor({ x: 103, y: 31 }, [rect]);
+  assert.equal(east?.element.id, rect.id);
+  assert.equal(east?.anchorId, 'east');
+  assert.deepEqual(east?.point, { x: 100, y: 30 });
+  assert.equal(findSnapAnchor({ x: 50, y: 30 }, [rect]), null);
+});
+
+test('bound connector cardinal ports follow move, resize and rotation', () => {
+  const source = makeRect('port-source', 0, 0, 100, 60);
+  const target = makeRect('port-target', 220, 0, 100, 60);
+  const connector: CanvasElement = {
+    ...makeRect('port-connector', 100, 30, 120, 0),
+    type: 'connector',
+    startPoint: { x: 100, y: 30 },
+    endPoint: { x: 220, y: 30 },
+    startBindingId: source.id,
+    endBindingId: target.id,
+    startAnchorId: 'east',
+    endAnchorId: 'west',
+  };
+  const map = new Map<string, CanvasElement>([
+    [source.id, source],
+    [target.id, target],
+    [connector.id, connector],
+  ]);
+
+  let endpoints = getConnectorEndpoints(connector, map);
+  assert.deepEqual(endpoints, { start: { x: 100, y: 30 }, end: { x: 220, y: 30 } });
+
+  const movedSource = { ...source, x: 30 };
+  const resizedTarget = { ...target, x: 250, width: 140 };
+  map.set(source.id, movedSource);
+  map.set(target.id, resizedTarget);
+  endpoints = getConnectorEndpoints(connector, map);
+  assert.deepEqual(endpoints, { start: { x: 130, y: 30 }, end: { x: 250, y: 30 } });
+
+  map.set(source.id, { ...movedSource, angle: Math.PI / 2 });
+  endpoints = getConnectorEndpoints(connector, map);
+  assert.ok(Math.abs(endpoints.start.x - 80) < 1e-8);
+  assert.ok(Math.abs(endpoints.start.y - 80) < 1e-8);
 });
 
 test('applyResize enforces minimum dimensions from north-west handle', () => {
