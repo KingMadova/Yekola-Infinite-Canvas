@@ -14,23 +14,25 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 
 ### P0 — Performance et stabilité du canvas
 - [x] Culling des éléments hors écran avec marge de préchargement, en conservant les éléments sélectionnés/édités et la carte complète nécessaire aux liaisons.
-- [ ] Mesurer et optimiser le hit-testing et le snapping sur les grands tableaux.
+- [x] Préfiltrer le hit-testing par limites géométriques avant le test précis.
+- [ ] Mesurer et optimiser le snapping sur les grands tableaux.
 - [ ] Vérifier les caches RoughJS, leur invalidation et les rendus pendant déplacement/redimensionnement.
 - [ ] Ajouter des tests de non-régression sur les opérations géométriques et les documents volumineux.
 
 **Critère de sortie :** les tableaux denses restent manipulables, sans perte d'éléments, de connecteurs liés ou de sélection lors du pan/zoom.
 
 ### P1 — Formes et barre d'outils contextuelle
-- [ ] Étendre le catalogue de formes (parallélogramme, trapèze, hexagone, pentagone, octogone, cœur, croix, document, processus, entrée manuelle, composant, package, cube, acteur, délai, etc.).
-- [ ] Unifier rendu SVG, limites, hit-testing, points d'ancrage et sérialisation via le registre d'éléments.
+- [x] Étendre le catalogue de formes (parallélogramme, trapèze, hexagone, pentagone, octogone, cœur, croix, document, processus, entrée manuelle, composant, package, cube, acteur, délai, flèches, symboles UML, etc.).
+- [x] Enregistrer les nouvelles formes dans le registre et les rendre dans le canvas, la présentation et les exports.
+- [x] Ajouter des points d'ancrage polygonaux pour les nouvelles formes géométriques ; les formes organiques gardent encore un ancrage approximatif.
 - [ ] Adapter la barre de propriétés au type et à la sélection : forme, texte, connecteur, image, icône et sélection multiple.
-- [ ] Ajouter le menu contextuel sur le canvas et les éléments.
+- [x] Ajouter le menu contextuel sur le canvas et les éléments (édition, duplication, ordre des calques, suppression, création).
 
 **Critère de sortie :** chaque forme est dessinable, sélectionnable, redimensionnable, éditable, exportable et restaurable.
 
 ### P2 — Connecteurs avancés
-- [ ] Styles droit, coudé, courbe et multi-segments.
-- [ ] Points de contrôle et poignées manipulables pour les connecteurs multi-points.
+- [x] Styles droit, coudé, courbe et multi-segments.
+- [x] Ajouter des waypoints, les poignées de déplacement et le positionnement des libellés le long du trajet.
 - [ ] Flèches de début/fin, ligne simple, pointillée et libellés.
 - [ ] Ancrages fiables sur les formes, recalculés après déplacement, redimensionnement et rotation.
 - [ ] Création rapide d'un nœud lié avec Tab et points d'ancrage visibles au survol.
@@ -38,16 +40,16 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 **Critère de sortie :** le chemin affiché, le hit-testing, les poignées, l'édition, l'export SVG/PNG et les bindings utilisent la même géométrie.
 
 ### P3 — Texte et propriétés précises
-- [ ] Texte enrichi (gras, italique, souligné, barré) sans HTML arbitraire ; prise en charge dans le rendu SVG et les exports.
-- [ ] Alignement horizontal/vertical, padding, hauteur de ligne et espacement des lettres.
-- [ ] Opacité, position X/Y, dimensions W/H, rotation et ordre des calques.
-- [ ] Liens URL éditables et vérifiables.
+- [x] Texte enrichi (gras, italique, souligné, barré, code) via un sous-ensemble Markdown sûr, sans HTML arbitraire ; rendu SVG et présentation.
+- [x] Alignement horizontal/vertical, padding, hauteur de ligne et espacement des lettres.
+- [x] Opacité, position X/Y, dimensions W/H, rotation et ordre des calques.
+- [x] Liens URL éditables et filtrés en HTTP(S) avant ouverture.
 - [ ] Édition adaptée aux formes, blocs de texte et libellés de connecteurs.
 
 **Critère de sortie :** les propriétés restent cohérentes après édition, duplication, undo/redo, sauvegarde, import et export.
 
 ### P4 — Outils visuels et objets avancés
-- [ ] Bibliothèque d'icônes locale, consultable et extensible par adaptateurs de fournisseurs autorisés.
+- [x] Architecture de bibliothèque d'icônes extensible par adaptateurs ; pack Koboyo verrouillé en attente d'autorisation écrite.
 - [ ] Tableaux éditables.
 - [ ] Graphiques barres, lignes et secteurs avec données modifiables.
 - [ ] Frames (téléphone, tablette, navigateur, desktop), swimlanes et wireframes.
@@ -67,7 +69,7 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 **Critère de sortie :** compiler, modifier dans le canvas, resynchroniser le code et recompiler ne détruit pas les éléments hors du groupe.
 
 ### P6 — Présentation, raccourcis, PWA et finition
-- [ ] Navigation clavier, raccourcis cohérents et aide contextuelle.
+- [x] Navigation clavier, raccourcis de groupe et de texte, clic droit/drag pan et aide actualisée.
 - [ ] Mode présentation avec cadrage, navigation et gestion des contenus.
 - [ ] Thèmes, grilles, responsive et accessibilité des contrôles.
 - [ ] Vérification offline, mise à jour du cache Service Worker et restauration après fermeture.
@@ -80,4 +82,9 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 
 - Base : branche `fix/p0-canvas-safety`.
 - Icônes : architecture multi-fournisseur préparée ; fournisseur Koboyo verrouillé en attente d'autorisation écrite.
-- P0 : culling du rendu hors écran ajouté ; reste de la phase à compléter et à valider localement.
+- P0 : culling viewport + marge, cache RoughJS LRU existant et préfiltrage géométrique du hit-testing.
+- P1 : catalogue de formes étendu, registre et menu contextuel livrés ; les formes organiques nécessitent encore des ancres spécifiques.
+- P2 : connecteurs courbes et multi-points, insertion/déplacement de waypoints, midpoint de libellé basé sur la longueur du trajet.
+- P3 : Markdown inline sûr, styles de texte, alignements, marges, espacement, opacité, géométrie et URL HTTP(S) ; champs conservés à l'import JSON.
+- P6 : raccourcis de groupement et de formatage documentés ; vérification PWA/offline et tests finaux encore à faire.
+- Les phases P4 et P5 restent à terminer (objets avancés et parité Diagram-as-Code).
