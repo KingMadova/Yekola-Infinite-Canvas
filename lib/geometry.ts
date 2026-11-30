@@ -212,6 +212,65 @@ export function getConnectorEndpoints(
   return { start, end };
 }
 
+function getPolygonAnchorVertices(target: CanvasElement): Point[] | null {
+  const x = target.x;
+  const y = target.y;
+  const w = target.width;
+  const h = target.height;
+  const regular = (sides: number): Point[] =>
+    Array.from({ length: sides }, (_, index) => {
+      const angle = -Math.PI / 2 + (index * Math.PI * 2) / sides;
+      return {
+        x: x + w / 2 + Math.cos(angle) * w * 0.47,
+        y: y + h / 2 + Math.sin(angle) * h * 0.47,
+      };
+    });
+
+  switch (target.type) {
+    case 'parallelogram':
+      return [{ x: x + w * 0.22, y }, { x: x + w, y }, { x: x + w * 0.78, y: y + h }, { x, y: y + h }];
+    case 'trapezoid':
+      return [{ x: x + w * 0.18, y }, { x: x + w * 0.82, y }, { x: x + w, y: y + h }, { x, y: y + h }];
+    case 'hexagon':
+      return regular(6);
+    case 'pentagon':
+      return regular(5);
+    case 'octagon':
+      return regular(8);
+    case 'cross':
+    case 'plus': {
+      const t = target.type === 'cross' ? 0.34 : 0.36;
+      const px = w * t;
+      const py = h * t;
+      return [
+        { x: x + px, y }, { x: x + w - px, y }, { x: x + w - px, y: y + py },
+        { x: x + w, y: y + py }, { x: x + w, y: y + h - py },
+        { x: x + w - px, y: y + h - py }, { x: x + w - px, y: y + h },
+        { x: x + px, y: y + h }, { x: x + px, y: y + h - py },
+        { x, y: y + h - py }, { x, y: y + py }, { x: x + px, y: y + py },
+      ];
+    }
+    case 'arrowUp':
+      return [{ x: x + w / 2, y }, { x: x + w, y: y + h * 0.42 }, { x: x + w * 0.68, y: y + h * 0.42 }, { x: x + w * 0.68, y: y + h }, { x: x + w * 0.32, y: y + h }, { x: x + w * 0.32, y: y + h * 0.42 }, { x, y: y + h * 0.42 }];
+    case 'arrowDown':
+      return [{ x: x + w * 0.32, y }, { x: x + w * 0.68, y }, { x: x + w * 0.68, y: y + h * 0.58 }, { x: x + w, y: y + h * 0.58 }, { x: x + w / 2, y: y + h }, { x, y: y + h * 0.58 }, { x: x + w * 0.32, y: y + h * 0.58 }];
+    case 'arrowLeft':
+      return [{ x, y: y + h / 2 }, { x: x + w * 0.42, y }, { x: x + w * 0.42, y: y + h * 0.32 }, { x: x + w, y: y + h * 0.32 }, { x: x + w, y: y + h * 0.68 }, { x: x + w * 0.42, y: y + h * 0.68 }, { x: x + w * 0.42, y: y + h }];
+    case 'arrowRight':
+      return [{ x: x + w, y: y + h / 2 }, { x: x + w * 0.58, y }, { x: x + w * 0.58, y: y + h * 0.32 }, { x, y: y + h * 0.32 }, { x, y: y + h * 0.68 }, { x: x + w * 0.58, y: y + h * 0.68 }, { x: x + w * 0.58, y: y + h }];
+    case 'chevron':
+      return [{ x, y }, { x: x + w * 0.56, y }, { x: x + w, y: y + h / 2 }, { x: x + w * 0.56, y: y + h }, { x, y: y + h }, { x: x + w * 0.44, y: y + h / 2 }];
+    case 'manualInput':
+      return [{ x, y: y + h * 0.22 }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
+    case 'bolt':
+      return [{ x: x + w * 0.58, y }, { x: x + w * 0.18, y: y + h * 0.55 }, { x: x + w * 0.46, y: y + h * 0.55 }, { x: x + w * 0.36, y: y + h }, { x: x + w * 0.84, y: y + h * 0.38 }, { x: x + w * 0.56, y: y + h * 0.38 }];
+    case 'cube':
+      return [{ x: x + w / 2, y }, { x: x + w, y: y + h * 0.25 }, { x: x + w, y: y + h * 0.75 }, { x: x + w / 2, y: y + h }, { x, y: y + h * 0.75 }, { x, y: y + h * 0.25 }];
+    default:
+      return null;
+  }
+}
+
 export function getEdgeAnchorPoint(target: CanvasElement, toward: Point): Point {
   const cx = target.x + target.width / 2;
   const cy = target.y + target.height / 2;
@@ -284,6 +343,24 @@ export function getEdgeAnchorPoint(target: CanvasElement, toward: Point): Point 
       x: cx + ldx * scale,
       y: cy + ldy * scale,
     };
+  } else if (getPolygonAnchorVertices(target)) {
+    const vertices = getPolygonAnchorVertices(target)!;
+    let bestT = Infinity;
+    for (let i = 0; i < vertices.length; i++) {
+      const a = vertices[i];
+      const b = vertices[(i + 1) % vertices.length];
+      const ex = b.x - a.x;
+      const ey = b.y - a.y;
+      const denom = ldx * ey - ldy * ex;
+      if (Math.abs(denom) < 1e-6) continue;
+      const ax = a.x - cx;
+      const ay = a.y - cy;
+      const t = (ax * ey - ay * ex) / denom;
+      const u = (ax * ldy - ay * ldx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < bestT) bestT = t;
+    }
+    const scale = Number.isFinite(bestT) ? bestT : 1;
+    localAnchor = { x: cx + ldx * scale, y: cy + ldy * scale };
   } else {
     // Axis-aligned rectangle perimeter intersection
     const tx = Math.abs(ldx) > 0.0001 ? hw / Math.abs(ldx) : Infinity;
