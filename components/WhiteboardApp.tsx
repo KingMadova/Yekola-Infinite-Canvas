@@ -13,6 +13,7 @@ import CanvasBoard from './CanvasBoard';
 import CodePanel from './CodePanel';
 import FloatingToolbars from './FloatingToolbars';
 import IconsModal from './IconsModal';
+import ImageLibraryModal from './ImageLibraryModal';
 import PresentationMode from './PresentationMode';
 import ShortcutsModal from './ShortcutsModal';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
@@ -111,6 +112,7 @@ function WhiteboardWorkspace() {
 
   const [codeOpen, setCodeOpen] = useState(false);
   const [iconsOpen, setIconsOpen] = useState(false);
+  const [imageLibraryOpen, setImageLibraryOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [presentOpen, setPresentOpen] = useState(false);
   const [boardsOpen, setBoardsOpen] = useState(false);
@@ -596,6 +598,32 @@ function WhiteboardWorkspace() {
     [commitElements, styleDefaults.fontFamily]
   );
 
+  const handlePickImageFromLibrary = useCallback(
+    (sourceId: string) => {
+      const currentBoard = activeBoardRef.current;
+      const source = currentBoard?.elements.find(
+        (element) => element.id === sourceId && element.type === 'image'
+      );
+      if (!currentBoard || !source) return;
+
+      const cx = typeof window !== 'undefined' ? window.innerWidth / 2 : 720;
+      const cy = typeof window !== 'undefined' ? window.innerHeight / 2 : 450;
+      const worldCenter = screenToWorld({ x: cx, y: cy }, currentBoard.viewport);
+      const id = makeId('img');
+      const clone: CanvasElement = {
+        ...source,
+        id,
+        x: worldCenter.x - source.width / 2,
+        y: worldCenter.y - source.height / 2,
+        seed: makeSeed(),
+      };
+      commitElements([...currentBoard.elements, clone], [id]);
+      setImageLibraryOpen(false);
+      setActiveTool('select');
+    },
+    [commitElements]
+  );
+
   const handleCreateEmbed = useCallback(
     (rawUrl: string) => {
       const currentBoard = activeBoardRef.current;
@@ -1077,6 +1105,7 @@ function WhiteboardWorkspace() {
           setStyleDefaults((prev) => ({ ...prev, connectorStyle: style }))
         }
         onOpenIcons={() => setIconsOpen(true)}
+        onOpenImageLibrary={() => setImageLibraryOpen(true)}
         onImportImageFile={(file) => void handleImportImageFile(file)}
         onCreateEmbed={handleCreateEmbed}
         onUndo={handleUndo}
