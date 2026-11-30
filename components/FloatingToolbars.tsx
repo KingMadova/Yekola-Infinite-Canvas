@@ -1130,6 +1130,35 @@ export default function FloatingToolbars({
                       </div>
                     </div>
 
+                    {selectedElements.length === 1 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const start = primarySelected.startPoint ?? {
+                            x: primarySelected.x,
+                            y: primarySelected.y,
+                          };
+                          const end = primarySelected.endPoint ?? {
+                            x: primarySelected.x + primarySelected.width,
+                            y: primarySelected.y + primarySelected.height,
+                          };
+                          onUpdateSelectedStyle({
+                            connectorStyle: 'multi',
+                            connectorPoints: [
+                              ...(primarySelected.connectorPoints ?? []),
+                              { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 },
+                            ],
+                          });
+                        }}
+                        className={`koboyo-btn w-full py-1.5 text-xs flex items-center justify-center gap-1 ${
+                          primarySelected.connectorStyle === 'multi' ? toolBtnActive : toolBtnIdle
+                        }`}
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Ajouter un point
+                      </button>
+                    )}
+
                     <div>
                       <p className="text-xs font-medium mb-1.5 opacity-70">Pointes</p>
                       <div className="grid grid-cols-3 gap-1">
