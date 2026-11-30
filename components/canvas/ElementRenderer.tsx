@@ -294,7 +294,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
   }
 
   if (el.type === 'embed') {
-    const safeEmbedUrl = getSafeExternalUrl(el.embedUrl);
+    const safeEmbedUrl = getSafeEmbedUrl(el.embedUrl);
     const embedFill = resolveFillColor(el.fillColor, el.fillStyle, theme) ?? (theme === 'dark' ? '#202124' : '#FFFFFF');
     return (
       <g
