@@ -1576,7 +1576,7 @@ export default function CanvasBoard({
               title={embed.text || 'Contenu web intégré'}
               src={embedUrl}
               className="w-full h-full border-0"
-              sandbox="allow-scripts allow-same-origin allow-presentation"
+              sandbox="allow-scripts allow-presentation"
               allow="fullscreen; autoplay; encrypted-media; picture-in-picture"
               referrerPolicy="no-referrer"
               loading="lazy"
