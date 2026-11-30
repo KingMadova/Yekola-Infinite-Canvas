@@ -60,6 +60,33 @@ test('element registry covers every native shape and canvas element category', (
   assert.equal(SHAPE_TYPES.length, new Set(SHAPE_TYPES).size, 'Shape catalog must not contain duplicates');
 });
 
+test('rotated elements expose conservative world bounds for culling and group fitting', () => {
+  const rotated = makeRect('rotated', 50, 80, 100, 40);
+  rotated.angle = Math.PI / 4;
+
+  const bounds = getElementBounds(rotated);
+  assert.ok(bounds.y < rotated.y - 10);
+  assert.ok(bounds.y + bounds.height > rotated.y + rotated.height + 10);
+  assert.ok(bounds.x > rotated.x - 1);
+  assert.ok(bounds.width > rotated.width * 0.8);
+
+  const groupBounds = getGroupBounds([rotated]);
+  assert.deepEqual(groupBounds, bounds);
+
+  const index = buildCanvasSpatialIndex(
+    [rotated],
+    new Map([[rotated.id, bounds]]),
+    64
+  );
+  const rotatedOnlyArea = queryCanvasSpatialIndex(index, {
+    x: bounds.x + 2,
+    y: bounds.y + 2,
+    width: 8,
+    height: 8,
+  });
+  assert.deepEqual(rotatedOnlyArea.map((element) => element.id), ['rotated']);
+});
+
 test('spatial index narrows a 1,000-element canvas to nearby candidates', () => {
   const elements = Array.from({ length: 1000 }, (_, index) =>
     makeRect(`grid-${index}`, (index % 50) * 220, Math.floor(index / 50) * 140)
