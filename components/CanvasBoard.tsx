@@ -1265,7 +1265,7 @@ export default function CanvasBoard({
           textAlign={editingEl.textAlign ?? (editingEl.type === 'text' ? 'left' : 'center')}
           textPadding={(editingEl.textPadding ?? 8) * viewport.zoom}
           lineHeight={editingEl.lineHeight ?? 1.25}
-          letterSpacing={editingEl.letterSpacing ?? 0}
+          letterSpacing={(editingEl.letterSpacing ?? 0) * viewport.zoom}
           bold={editingEl.bold ?? false}
           italic={editingEl.italic ?? false}
           underline={editingEl.underline ?? false}
