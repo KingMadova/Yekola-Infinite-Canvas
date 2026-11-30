@@ -155,6 +155,11 @@ registryEntries.set('embed', {
   generatePaths: () => ({ paths: [] }),
 });
 
+registryEntries.set('comment', {
+  ...createStandardDefinition('comment', 'media', true, true),
+  generatePaths: () => ({ paths: [] }),
+});
+
 registryEntries.set('connector', {
   ...createStandardDefinition('connector', 'connector', true, false),
   getAnchorPoint: (target, toward) => {
