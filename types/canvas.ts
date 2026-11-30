@@ -3,71 +3,74 @@ export type ThemeMode = 'light' | 'dark';
 /** Stable source identifier for canvas icons. Missing values in older documents mean Lucide. */
 export type IconProviderId = 'lucide' | 'koboyo';
 
-export type ShapeType =
-  | 'rectangle'
-  | 'ellipse'
-  | 'diamond'
-  | 'triangle'
-  | 'cylinder'
-  | 'queue'
-  | 'sticky'
-  | 'cloud'
-  | 'star'
-  | 'speechBubble'
-  | 'parallelogram'
-  | 'trapezoid'
-  | 'hexagon'
-  | 'pentagon'
-  | 'octagon'
-  | 'heart'
-  | 'cross'
-  | 'plus'
-  | 'bolt'
-  | 'document'
-  | 'predefinedProcess'
-  | 'manualInput'
-  | 'checkbox'
-  | 'crossbox'
-  | 'arrowUp'
-  | 'arrowDown'
-  | 'arrowLeft'
-  | 'arrowRight'
-  | 'chevron'
-  | 'cube'
-  | 'actor'
-  | 'doubleCircle'
-  | 'card'
-  | 'delay'
-  | 'forkJoin'
-  | 'multiDocument'
-  | 'multiProcess'
-  | 'package'
-  | 'component'
-  | 'brace'
-  | 'phoneFrame'
-  | 'tabletFrame'
-  | 'browserFrame'
-  | 'desktopFrame'
-  | 'swimlane'
-  | 'verticalSwimlane'
-  | 'boundary'
-  | 'wireButton'
-  | 'wireInput'
-  | 'wireCheckbox'
-  | 'wireRadio'
-  | 'wireToggle'
-  | 'wireDropdown'
-  | 'wireCard'
-  | 'wireBadge'
-  | 'wireProgress'
-  | 'wireAlert'
-  | 'wireNavbar'
-  | 'wireTabs'
-  | 'wireAvatar'
-  | 'wireImage'
-  | 'wireTextArea'
-  | 'wireModal'
-  | 'stepBadge';
+export const SHAPE_TYPES = [
+  'rectangle',
+  'ellipse',
+  'diamond',
+  'triangle',
+  'cylinder',
+  'queue',
+  'sticky',
+  'cloud',
+  'star',
+  'speechBubble',
+  'parallelogram',
+  'trapezoid',
+  'hexagon',
+  'pentagon',
+  'octagon',
+  'heart',
+  'cross',
+  'plus',
+  'bolt',
+  'document',
+  'predefinedProcess',
+  'manualInput',
+  'checkbox',
+  'crossbox',
+  'arrowUp',
+  'arrowDown',
+  'arrowLeft',
+  'arrowRight',
+  'chevron',
+  'cube',
+  'actor',
+  'doubleCircle',
+  'card',
+  'delay',
+  'forkJoin',
+  'multiDocument',
+  'multiProcess',
+  'package',
+  'component',
+  'brace',
+  'phoneFrame',
+  'tabletFrame',
+  'browserFrame',
+  'desktopFrame',
+  'swimlane',
+  'verticalSwimlane',
+  'boundary',
+  'wireButton',
+  'wireInput',
+  'wireCheckbox',
+  'wireRadio',
+  'wireToggle',
+  'wireDropdown',
+  'wireCard',
+  'wireBadge',
+  'wireProgress',
+  'wireAlert',
+  'wireNavbar',
+  'wireTabs',
+  'wireAvatar',
+  'wireImage',
+  'wireTextArea',
+  'wireModal',
+  'stepBadge',
+] as const;
+
+export type ShapeType = (typeof SHAPE_TYPES)[number];
 
 export type ElementType =
   | ShapeType
