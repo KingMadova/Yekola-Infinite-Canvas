@@ -60,14 +60,14 @@ export function getSafeEmbedUrl(value?: string): string | undefined {
 
   try {
     const parsed = new URL(safeUrl);
-    const hostname = parsed.hostname.toLowerCase().replace(/^www\\./, '');
+    const hostname = parsed.hostname.toLowerCase().replace(/^www\./, '');
 
     if (hostname === 'youtu.be' || hostname === 'youtube.com' || hostname === 'm.youtube.com') {
       const videoId =
         hostname === 'youtu.be'
           ? parsed.pathname.split('/').filter(Boolean)[0]
           : parsed.searchParams.get('v') ??
-            parsed.pathname.match(/^\\/(?:embed|shorts)\\/([^/]+)/)?.[1];
+            parsed.pathname.match(/^\/(?:embed|shorts)\/([^/]+)/)?.[1];
       if (!videoId || !/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) return undefined;
       return `https://www.youtube-nocookie.com/embed/${videoId}`;
     }
