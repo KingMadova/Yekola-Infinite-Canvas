@@ -499,6 +499,8 @@ export default function CanvasBoard({
 
       const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
       const worldPt = screenToWorld(screenPt, viewport);
+      // Right-click is reserved for the context menu; do not capture its pointer.
+      if (e.button === 2) return;
       e.currentTarget.setPointerCapture(e.pointerId);
 
       // Pan via middle click, Space+Drag, or Hand tool
