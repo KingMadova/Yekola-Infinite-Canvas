@@ -404,7 +404,7 @@ function WhiteboardWorkspace() {
       selectedSet.has(el.id) ? { ...el, groupId } : el
     );
     commitElements(next, selectedIds);
-  }, [commitElements, selectedIds.length, selectedSet]);
+  }, [commitElements, selectedIds, selectedSet]);
 
   const handleUngroupSelected = useCallback(() => {
     const currentBoard = activeBoardRef.current;
