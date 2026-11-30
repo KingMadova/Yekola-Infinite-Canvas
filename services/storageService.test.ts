@@ -249,6 +249,16 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
           embedUrl: 'https://www.youtube-nocookie.com/embed/AbCdEf12345',
           text: 'Vidéo de démonstration',
         },
+        {
+          id: 'comment-1',
+          type: 'comment',
+          x: 900,
+          y: 80,
+          width: 260,
+          height: 140,
+          text: 'À vérifier',
+          commentResolved: true,
+        },
       ],
     })
   );
@@ -271,6 +281,8 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
   assert.equal(withRichText?.elements[4].text, 'A\t10\nB\t20');
   assert.equal(withRichText?.elements[5].type, 'embed');
   assert.equal(withRichText?.elements[5].embedUrl, 'https://www.youtube-nocookie.com/embed/AbCdEf12345');
+  assert.equal(withRichText?.elements[6].type, 'comment');
+  assert.equal(withRichText?.elements[6].commentResolved, true);
   assert.deepEqual(withRichText?.elements[2].connectorPoints, [
     { x: 40, y: 10 },
     { x: 60, y: 50 },
@@ -340,6 +352,16 @@ test('validateAndMaterializeImportedJson imports valid board and materializes im
         imageDataUrl: pngDataUrl,
       },
       {
+        id: 'comment1',
+        type: 'comment',
+        x: 520,
+        y: 100,
+        width: 260,
+        height: 140,
+        text: 'Commentaire importé',
+        commentResolved: true,
+      },
+      {
         id: 'embed1',
         type: 'embed',
         x: 420,
@@ -371,4 +393,7 @@ test('validateAndMaterializeImportedJson imports valid board and materializes im
   const importedEmbed = imported.board.elements[2];
   assert.equal(importedEmbed.type, 'embed');
   assert.equal(importedEmbed.embedUrl, 'https://www.youtube-nocookie.com/embed/AbCdEf12345');
+  const importedComment = imported.board.elements[2];
+  assert.equal(importedComment.type, 'comment');
+  assert.equal(importedComment.commentResolved, true);
 });
