@@ -302,11 +302,11 @@ test('Diagram-as-Code compiles chart directives into editable chart objects', ()
 test('BPMN and state-machine DSL map semantic nodes to native shapes', () => {
   const bpmn = compileDiagramToElements([
     'bpmn',
-    'Start [startEvent]',
-    'Review [userTask]',
-    'Decision [exclusiveGateway]',
-    'Finish [endEvent]',
-    'Start -> Review -> Decision -> Finish',
+    'start = Start [startEvent]',
+    'review = Review [userTask]',
+    'decision = Decision [exclusiveGateway]',
+    'finish = Finish [endEvent]',
+    'start -> review -> decision -> finish',
   ].join('\n'));
   assert.deepEqual(
     bpmn.filter((element) => element.type !== 'connector').map((element) => element.type),
@@ -315,10 +315,10 @@ test('BPMN and state-machine DSL map semantic nodes to native shapes', () => {
 
   const stateMachine = compileDiagramToElements([
     'statemachine',
-    'Initial [initialState]',
-    'Working [state]',
-    'Final [finalState]',
-    'Initial -> Working -> Final',
+    'initial = Initial [initialState]',
+    'working = Working [state]',
+    'final = Final [finalState]',
+    'initial -> working -> final',
   ].join('\n'));
   assert.deepEqual(
     stateMachine.filter((element) => element.type !== 'connector').map((element) => element.type),
