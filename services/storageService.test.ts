@@ -350,6 +350,7 @@ test('validateAndMaterializeImportedJson imports valid board and materializes im
         width: 64,
         height: 64,
         imageDataUrl: pngDataUrl,
+        imageName: 'capture-ecran.png',
       },
       {
         id: 'comment1',
@@ -379,11 +380,12 @@ test('validateAndMaterializeImportedJson imports valid board and materializes im
   assert.equal(imported.board.title, 'Import Validé');
   assert.equal(imported.theme, 'dark');
   assert.equal(imported.showGrid, false);
-  assert.equal(imported.board.elements.length, 3);
+  assert.equal(imported.board.elements.length, 4);
 
   const importedImg = imported.board.elements[1];
   assert.ok(importedImg.assetId);
   assert.equal(importedImg.imageDataUrl, undefined);
+  assert.equal(importedImg.imageName, 'capture-ecran.png');
 
   const storedAsset = await db.assets.get(importedImg.assetId);
   assert.ok(storedAsset);
@@ -393,7 +395,7 @@ test('validateAndMaterializeImportedJson imports valid board and materializes im
   const importedEmbed = imported.board.elements[2];
   assert.equal(importedEmbed.type, 'embed');
   assert.equal(importedEmbed.embedUrl, 'https://www.youtube-nocookie.com/embed/AbCdEf12345');
-  const importedComment = imported.board.elements[1];
+  const importedComment = imported.board.elements[2];
   assert.equal(importedComment.type, 'comment');
   assert.equal(importedComment.commentResolved, true);
 });
