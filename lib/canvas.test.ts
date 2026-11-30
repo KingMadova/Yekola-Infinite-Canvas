@@ -22,6 +22,7 @@ import { CanvasElement, DEFAULT_STYLE, ShapeType } from './types';
 import { generateElementPaths } from './roughRenderer';
 import { parseInlineMarkdown } from './richText';
 import { buildCanvasSpatialIndex, queryCanvasSpatialIndex } from './spatialIndex';
+import { clearRoughCache, getRoughCacheStats, resetRoughCacheStats, setRoughCacheLimit } from './roughRenderer';
 import { mergeDiagramElements, namespaceDiagramElements } from './diagramApply';
 import { compileDiagramToElements, serializeElementsToKoboyoCode } from '../diagram/compiler';
 
@@ -45,6 +46,38 @@ function makeRect(id: string, x: number, y: number, width = 160, height = 80): C
     text: id,
   };
 }
+
+test('spatial index narrows a 1,000-element canvas to nearby candidates', () => {
+  const elements = Array.from({ length: 1000 }, (_, index) =>
+    makeRect(`grid-${index}`, (index % 50) * 220, Math.floor(index / 50) * 140)
+  );
+  const bounds = new Map(elements.map((element) => [element.id, getElementBounds(element)] as const));
+  const index = buildCanvasSpatialIndex(elements, bounds);
+  const candidates = queryCanvasSpatialIndex(index, { x: 0, y: 0, width: 240, height: 160 });
+  assert.ok(candidates.length < 10);
+  assert.equal(candidates[0]?.id, 'grid-0');
+});
+
+test('RoughJS cache reuses geometry and respects its LRU size limit', () => {
+  clearRoughCache();
+  resetRoughCacheStats();
+  setRoughCacheLimit(2);
+  const shape = makeRect('cache-a', 0, 0);
+  generateElementPaths(shape, 'light');
+  const afterMiss = getRoughCacheStats();
+  generateElementPaths(shape, 'light');
+  const afterHit = getRoughCacheStats();
+  assert.ok(afterMiss.misses > 0);
+  assert.ok(afterHit.hits > afterMiss.hits);
+
+  generateElementPaths({ ...shape, seed: shape.seed + 1 }, 'light');
+  generateElementPaths({ ...shape, seed: shape.seed + 2 }, 'light');
+  assert.ok(getRoughCacheStats().size <= 2);
+
+  setRoughCacheLimit(2000);
+  clearRoughCache();
+  resetRoughCacheStats();
+});
 
 test('spatial index returns only intersecting elements in original z-order', () => {
   const elements = [
