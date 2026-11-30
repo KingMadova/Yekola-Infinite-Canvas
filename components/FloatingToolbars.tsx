@@ -73,7 +73,8 @@ import {
   StrokeStyle,
   ThemeMode,
   ToolType,
-} from '@/types/canvas';
+ } from '@/types/canvas';
+import { getSafeExternalUrl } from '@/lib/richText';
 
 interface FloatingToolbarsProps {
   title: string;
@@ -1373,6 +1374,29 @@ export default function FloatingToolbars({
                       </button>
                     ))}
                   </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium mb-1.5 opacity-70">
+                    Lien externe
+                    <input
+                      key={`${primarySelected.id}-link`}
+                      type="url"
+                      defaultValue={primarySelected.linkUrl ?? ''}
+                      placeholder="https://…"
+                      onBlur={(event) => {
+                        const value = event.target.value.trim();
+                        if (!value) {
+                          onUpdateSelectedStyle({ linkUrl: undefined });
+                          return;
+                        }
+                        const safeUrl = getSafeExternalUrl(value);
+                        if (safeUrl) onUpdateSelectedStyle({ linkUrl: safeUrl });
+                      }}
+                      className="mt-1 w-full rounded-md border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C1F] px-2 py-1.5 text-xs"
+                    />
+                  </label>
+                  <p className="text-[10px] opacity-55">Seules les adresses HTTP et HTTPS sont acceptées.</p>
                 </div>
 
                 <div>
