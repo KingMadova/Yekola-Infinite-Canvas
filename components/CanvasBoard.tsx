@@ -10,6 +10,8 @@ import {
   getConnectorPolyline,
   getElementBounds,
   getGroupBounds,
+  isBoundsIntersectingPolygon,
+  isPolylineIntersectingPolygon,
   isPointInElement,
   ResizeHandle,
   resolveStrokeColor,
@@ -61,6 +63,11 @@ type InteractionState =
       startWorld: Point;
       currentWorld: Point;
       additive: boolean;
+      baseSelectedIds: string[];
+    }
+  | {
+      mode: 'lasso';
+      points: Point[];
       baseSelectedIds: string[];
     }
   | {
@@ -302,6 +309,7 @@ export default function CanvasBoard({
     world: Point;
     elementId: string | null;
   } | null>(null);
+  const [lassoPoints, setLassoPoints] = useState<Point[]>([]);
   const [marqueeBox, setMarqueeBox] = useState<{
     x: number;
     y: number;
@@ -583,6 +591,18 @@ export default function CanvasBoard({
       }
 
       if (e.button !== 0) return;
+
+      if (activeTool === 'lasso') {
+        const baseSelectedIds = e.shiftKey ? selectedIds : [];
+        if (!e.shiftKey) onSelectIds([]);
+        interactionRef.current = {
+          mode: 'lasso',
+          points: [worldPt],
+          baseSelectedIds,
+        };
+        setLassoPoints([worldPt]);
+        return;
+      }
 
       // Check selection handles first via data attributes
       const targetEl = e.target as SVGElement | null;
@@ -1047,6 +1067,15 @@ export default function CanvasBoard({
         return;
       }
 
+      if (state.mode === 'lasso') {
+        const last = state.points[state.points.length - 1];
+        if (!last || Math.hypot(worldPt.x - last.x, worldPt.y - last.y) >= 3 / currentVp.zoom) {
+          state.points.push(worldPt);
+          setLassoPoints([...state.points]);
+        }
+        return;
+      }
+
       if (state.mode === 'drag') {
         const dx = worldPt.x - state.startWorld.x;
         const dy = worldPt.y - state.startWorld.y;
@@ -1243,6 +1272,34 @@ export default function CanvasBoard({
       setSnapTargetId(null);
       setMarqueeBox(null);
 
+      if (state.mode === 'lasso') {
+        if (state.points.length >= 3) {
+          const currentMap = new Map(elementsRef.current.map((element) => [element.id, element]));
+          const hitIds = elementsRef.current
+            .filter((element) => {
+              if (element.type === 'connector') {
+                const { start, end } = getConnectorEndpoints(element, currentMap);
+                const route = getConnectorPolyline(
+                  start,
+                  end,
+                  element.connectorStyle ?? 'elbow',
+                  element.connectorPoints
+                );
+                return isPolylineIntersectingPolygon(route, state.points);
+              }
+              return isBoundsIntersectingPolygon(getElementBounds(element), state.points);
+            })
+            .map((element) => element.id);
+          onSelectIds(Array.from(new Set([...state.baseSelectedIds, ...hitIds])));
+        } else {
+          onSelectIds(state.baseSelectedIds);
+        }
+        setLassoPoints([]);
+        interactionRef.current = { mode: 'idle' };
+        return;
+      }
+
+      setLassoPoints([]);
       if (state.mode === 'createShape') {
         const created = elementsRef.current.find((el) => el.id === state.elementId);
         let finalElements = elementsRef.current;
@@ -1572,6 +1629,7 @@ export default function CanvasBoard({
           />
           <TransientToolsLayer
             marqueeBox={marqueeBox}
+            lassoPoints={lassoPoints}
             laserState={laserState}
             theme={theme}
             zoom={viewport.zoom}
