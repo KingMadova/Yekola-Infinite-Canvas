@@ -392,7 +392,7 @@ test('validateAndMaterializeImportedJson imports valid board and materializes im
   assert.equal(storedAsset.boardId, imported.board.id);
   assert.ok(storedAsset.blob.size > 0);
 
-  const importedEmbed = imported.board.elements[2];
+  const importedEmbed = imported.board.elements[3];
   assert.equal(importedEmbed.type, 'embed');
   assert.equal(importedEmbed.embedUrl, 'https://www.youtube-nocookie.com/embed/AbCdEf12345');
   const importedComment = imported.board.elements[2];
