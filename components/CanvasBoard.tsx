@@ -776,6 +776,32 @@ export default function CanvasBoard({
         return;
       }
 
+      if (activeTool === 'chart') {
+        const id = createId('chart');
+        const chart: CanvasElement = {
+          id,
+          type: 'chart',
+          x: worldPt.x,
+          y: worldPt.y,
+          width: 340,
+          height: 220,
+          angle: 0,
+          seed: createSeed(),
+          strokeColor: styleDefaults.strokeColor,
+          fillColor: styleDefaults.fillColor,
+          fillStyle: styleDefaults.fillStyle,
+          strokeWidth: styleDefaults.strokeWidth,
+          strokeStyle: styleDefaults.strokeStyle,
+          fontFamily: styleDefaults.fontFamily,
+          fontSize: 14,
+          text: 'Produit A\t12\nProduit B\t18\nProduit C\t9\nProduit D\t24',
+          chartKind: 'bar',
+        };
+        onElementsCommit([...elementsRef.current, chart], [id]);
+        onToolResetToSelect();
+        return;
+      }
+
       if (activeTool !== 'select' && activeTool !== 'image' && activeTool !== 'icons') {
         // Shape creation
         const id = createId('shape');
