@@ -55,7 +55,7 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - [x] Graphiques barres, lignes et secteurs avec données TSV modifiables et type sélectionnable.
 - [x] Frames téléphone/tablette/navigateur/desktop, swimlanes et frontière.
 - [x] Composants wireframe natifs (bouton, input, checkbox, radio, toggle, dropdown, carte, badge, progression, alerte, navbar, tabs, avatar, image placeholder, textarea, modal) et badge d'étape numéroté.
-- [ ] Intégration web clairement signalée comme dépendante du réseau et non garantie hors ligne.
+- [x] Intégration web via iframe sandboxée, URL HTTP(S) validée, normalisation YouTube/Maps ; sites qui bloquent l'iframe et accès hors ligne restent dépendants du site.
 - [x] Import local d'images avec persistance Blob et export autonome (fonction existante, conservée).
 
 **Critère de sortie :** les objets avancés sont manipulables comme des éléments natifs et ne disparaissent pas lors d'un cycle sauvegarde/export/import.
@@ -88,6 +88,6 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - P1 : catalogue de formes étendu, registre et menu contextuel livrés ; les formes organiques nécessitent encore des ancres spécifiques.
 - P2 : connecteurs courbes et multi-points, insertion/déplacement de waypoints, midpoint de libellé basé sur la longueur du trajet.
 - P3 : Markdown inline sûr, styles de texte, alignements, marges, espacement, opacité, géométrie et URL HTTP(S) ; champs conservés à l'import JSON.
-- P4 : tableaux, graphiques, frames appareils/navigateur, swimlanes et composants wireframe ajoutés ; embed web reste à réaliser.
+- P4 : tableaux, graphiques, frames appareils/navigateur, swimlanes, composants wireframe et aperçu web sandboxé ajoutés.
 - P5 : diagnostics ligne par ligne dans le panneau, alias BPMN/state-machine/wireframe, compilation chart vers objet éditable et sérialisation chart/flowchart ; synchronisation ciblée des groupes conservée. Aller-retour multi-types reste incomplet.
 - P6 : raccourcis de groupement et de formatage documentés ; vérification PWA/offline et tests finaux encore à faire.
