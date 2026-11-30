@@ -1279,7 +1279,12 @@ export default function CanvasBoard({
         }
       }
 
-      if (hit && !selectedSet.has(hit.id)) onSelectIds([hit.id]);
+      if (hit && !selectedSet.has(hit.id)) {
+        const nextIds = hit.groupId
+          ? elementsRef.current.filter((element) => element.groupId === hit.groupId).map((element) => element.id)
+          : [hit.id];
+        onSelectIds(nextIds);
+      }
       setContextMenu({ x: screenPt.x, y: screenPt.y, world: worldPt, elementId: hit?.id ?? null });
     },
     [
