@@ -60,6 +60,7 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - [x] Sélection libre au lasso avec intersections de formes et de trajets de connecteurs ; raccourci Q.
 - [x] Gomme par glisser-déposer avec suppression groupée en une seule étape undo ; raccourci E et restauration par Échap.
 - [x] Import local d'images avec persistance Blob et export autonome (fonction existante, conservée).
+- [ ] Bibliothèque d'images réutilisables avec aperçu/recherche (raccourci Shift+S) et outil de commentaires persistants (raccourci C).
 
 **Critère de sortie :** les objets avancés sont manipulables comme des éléments natifs et ne disparaissent pas lors d'un cycle sauvegarde/export/import.
 
