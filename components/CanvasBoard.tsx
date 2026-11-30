@@ -160,6 +160,7 @@ function InlineTextEditor({
   strikethrough,
   tabInsertsCell,
   onCommit,
+  onCancel,
 }: {
   initialText: string;
   editingRect: { left: number; top: number; width: number; height: number; angle: number };
@@ -177,9 +178,23 @@ function InlineTextEditor({
   strikethrough: boolean;
   tabInsertsCell: boolean;
   onCommit: (nextText: string) => void;
+  onCancel: () => void;
 }) {
   const [text, setText] = useState(initialText);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const finishedRef = useRef(false);
+
+  const handleCommit = () => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    onCommit(text);
+  };
+
+  const handleCancel = () => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    onCancel();
+  };
 
   useEffect(() => {
     textareaRef.current?.focus();
@@ -222,7 +237,7 @@ function InlineTextEditor({
       aria-label="Éditer le texte de l'élément"
       value={text}
       onChange={(e) => setText(e.target.value)}
-      onBlur={() => onCommit(text)}
+      onBlur={handleCommit}
       onKeyDown={(e) => {
         if (e.key === 'Tab' && tabInsertsCell) {
           e.preventDefault();
@@ -254,10 +269,10 @@ function InlineTextEditor({
         }
         if (e.key === 'Escape') {
           e.preventDefault();
-          onCommit(text);
+          handleCancel();
         } else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
           e.preventDefault();
-          onCommit(text);
+          handleCommit();
         }
       }}
       className="absolute z-30 bg-transparent outline-none resize-none text-center flex items-center justify-center p-2 rounded-md border border-[#4DA1FF]"
@@ -1995,6 +2010,7 @@ export default function CanvasBoard({
           strikethrough={editingEl.strikethrough ?? false}
           tabInsertsCell={editingEl.type === 'table' || editingEl.type === 'chart'}
           onCommit={commitInlineText}
+          onCancel={() => onStartEditing(null)}
         />
       )}
     </div>
