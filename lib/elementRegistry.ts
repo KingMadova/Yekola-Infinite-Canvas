@@ -43,6 +43,18 @@ const SHAPE_TYPES: ElementType[] = [
   'cloud',
   'star',
   'speechBubble',
+  'parallelogram',
+  'trapezoid',
+  'hexagon',
+  'pentagon',
+  'octagon',
+  'heart',
+  'cross',
+  'plus',
+  'bolt',
+  'document',
+  'predefinedProcess',
+  'manualInput',
 ];
 
 function createStandardDefinition(
