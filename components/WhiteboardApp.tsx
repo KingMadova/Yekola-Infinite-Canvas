@@ -468,7 +468,7 @@ function WhiteboardWorkspace() {
   }, [updateActiveBoard]);
 
   const handlePickIcon = useCallback(
-    (iconName: string, label: string) => {
+    (iconName: string, label: string, iconProvider: CanvasElement['iconProvider'] = 'lucide') => {
       const currentBoard = activeBoardRef.current;
       if (!currentBoard) return;
       const cx = typeof window !== 'undefined' ? window.innerWidth / 2 : 720;
@@ -493,6 +493,7 @@ function WhiteboardWorkspace() {
         fontSize: 14,
         text: label,
         iconName,
+        iconProvider,
       };
       commitElements([...currentBoard.elements, newEl], [id]);
       setActiveTool('select');
