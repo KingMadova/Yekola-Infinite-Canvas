@@ -48,3 +48,38 @@ export function getSafeExternalUrl(value?: string): string | undefined {
     return undefined;
   }
 }
+
+
+/**
+ * Normalize common share URLs to embeddable URLs while rejecting non-HTTP schemes.
+ * Generic HTTP(S) URLs are allowed in sandboxed iframes; offline availability is not guaranteed.
+ */
+export function getSafeEmbedUrl(value?: string): string | undefined {
+  const safeUrl = getSafeExternalUrl(value);
+  if (!safeUrl) return undefined;
+
+  try {
+    const parsed = new URL(safeUrl);
+    const hostname = parsed.hostname.toLowerCase().replace(/^www\\./, '');
+
+    if (hostname === 'youtu.be' || hostname === 'youtube.com' || hostname === 'm.youtube.com') {
+      const videoId =
+        hostname === 'youtu.be'
+          ? parsed.pathname.split('/').filter(Boolean)[0]
+          : parsed.searchParams.get('v') ??
+            parsed.pathname.match(/^\\/(?:embed|shorts)\\/([^/]+)/)?.[1];
+      if (!videoId || !/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) return undefined;
+      return `https://www.youtube-nocookie.com/embed/${videoId}`;
+    }
+
+    if ((hostname === 'google.com' || hostname === 'maps.google.com') && parsed.pathname.startsWith('/maps')) {
+      parsed.protocol = 'https:';
+      parsed.searchParams.set('output', 'embed');
+      return parsed.href;
+    }
+
+    return parsed.href;
+  } catch {
+    return undefined;
+  }
+}
