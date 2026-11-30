@@ -923,6 +923,8 @@ export function createLinkedShapeToRight(
     endPoint,
     startBindingId: source.id,
     endBindingId: newShape.id,
+    startAnchorId: 'east',
+    endAnchorId: 'west',
     connectorStyle: 'elbow',
   };
   return { shape: newShape, connector };
