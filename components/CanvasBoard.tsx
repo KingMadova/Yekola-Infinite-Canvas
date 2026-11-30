@@ -272,6 +272,12 @@ export default function CanvasBoard({
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
   const [spacePressed, setSpacePressed] = useState(false);
   const [snapTargetId, setSnapTargetId] = useState<string | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    world: Point;
+    elementId: string | null;
+  } | null>(null);
   const [marqueeBox, setMarqueeBox] = useState<{
     x: number;
     y: number;
@@ -1137,6 +1143,155 @@ export default function CanvasBoard({
     [applyPointerMove, onElementsCommit, onElementsLiveUpdate, onToolResetToSelect, selectedIds]
   );
 
+  const handleContextMenu = useCallback(
+    (e: React.MouseEvent<SVGSVGElement>) => {
+      e.preventDefault();
+      if (editingId) {
+        onStartEditing(null);
+        return;
+      }
+
+      const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
+      const worldPt = screenToWorld(screenPt, viewportRef.current);
+      const tolerance = 8 / viewportRef.current.zoom;
+      let hit: CanvasElement | null = null;
+
+      for (let i = elementsRef.current.length - 1; i >= 0; i--) {
+        const candidate = elementsRef.current[i];
+        const bounds = elementBoundsMap.get(candidate.id);
+        if (
+          bounds &&
+          (worldPt.x < bounds.x - tolerance ||
+            worldPt.x > bounds.x + bounds.width + tolerance ||
+            worldPt.y < bounds.y - tolerance ||
+            worldPt.y > bounds.y + bounds.height + tolerance)
+        ) continue;
+        if (isPointInElement(worldPt, candidate, elementsMap, tolerance)) {
+          hit = candidate;
+          break;
+        }
+      }
+
+      if (hit && !selectedSet.has(hit.id)) onSelectIds([hit.id]);
+      setContextMenu({ x: screenPt.x, y: screenPt.y, world: worldPt, elementId: hit?.id ?? null });
+    },
+    [
+      editingId,
+      elementBoundsMap,
+      elementsMap,
+      getLocalScreenPoint,
+      onSelectIds,
+      onStartEditing,
+      selectedSet,
+    ]
+  );
+
+  const closeContextMenu = useCallback(() => setContextMenu(null), []);
+
+  const duplicateContextElement = useCallback(() => {
+    if (!contextMenu?.elementId) return;
+    const source = elementsRef.current.find((el) => el.id === contextMenu.elementId);
+    if (!source) return;
+    const offset = 24;
+    const clone: CanvasElement = {
+      ...source,
+      id: createId('context-dup'),
+      x: source.x + offset,
+      y: source.y + offset,
+      seed: createSeed(),
+      startPoint: source.startPoint
+        ? { x: source.startPoint.x + offset, y: source.startPoint.y + offset }
+        : undefined,
+      endPoint: source.endPoint
+        ? { x: source.endPoint.x + offset, y: source.endPoint.y + offset }
+        : undefined,
+      connectorPoints: source.connectorPoints?.map((point) => ({
+        x: point.x + offset,
+        y: point.y + offset,
+      })),
+      startBindingId: null,
+      endBindingId: null,
+    };
+    onElementsCommit([...elementsRef.current, clone], [clone.id]);
+    closeContextMenu();
+  }, [closeContextMenu, contextMenu, onElementsCommit]);
+
+  const deleteContextElement = useCallback(() => {
+    if (!contextMenu?.elementId) return;
+    const deletedId = contextMenu.elementId;
+    const next = elementsRef.current
+      .filter((el) => el.id !== deletedId)
+      .map((el) =>
+        el.type === 'connector'
+          ? {
+              ...el,
+              startBindingId: el.startBindingId === deletedId ? null : el.startBindingId,
+              endBindingId: el.endBindingId === deletedId ? null : el.endBindingId,
+            }
+          : el
+      );
+    onElementsCommit(next, []);
+    closeContextMenu();
+  }, [closeContextMenu, contextMenu, onElementsCommit]);
+
+  const moveContextElement = useCallback(
+    (toFront: boolean) => {
+      if (!contextMenu?.elementId) return;
+      const target = elementsRef.current.find((el) => el.id === contextMenu.elementId);
+      if (!target) return;
+      const rest = elementsRef.current.filter((el) => el.id !== target.id);
+      onElementsCommit(toFront ? [...rest, target] : [target, ...rest], [target.id]);
+      closeContextMenu();
+    },
+    [closeContextMenu, contextMenu, onElementsCommit]
+  );
+
+  const createContextShape = useCallback(() => {
+    if (!contextMenu) return;
+    const id = createId('shape');
+    const shape: CanvasElement = {
+      id,
+      type: 'rectangle',
+      x: contextMenu.world.x - 85,
+      y: contextMenu.world.y - 45,
+      width: 170,
+      height: 90,
+      angle: 0,
+      seed: createSeed(),
+      strokeColor: styleDefaults.strokeColor,
+      fillColor: styleDefaults.fillColor,
+      fillStyle: styleDefaults.fillStyle,
+      strokeWidth: styleDefaults.strokeWidth,
+      strokeStyle: styleDefaults.strokeStyle,
+      fontFamily: styleDefaults.fontFamily,
+      fontSize: styleDefaults.fontSize,
+      text: '',
+    };
+    onElementsCommit([...elementsRef.current, shape], [id]);
+    closeContextMenu();
+    onToolResetToSelect();
+  }, [closeContextMenu, contextMenu, onElementsCommit, onToolResetToSelect, styleDefaults]);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setContextMenu(null);
+      }
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      if (!target?.closest('[data-canvas-context-menu]')) setContextMenu(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [contextMenu]);
+
   const handleDoubleClick = useCallback(
     (e: React.MouseEvent<SVGSVGElement>) => {
       const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
@@ -1222,6 +1377,7 @@ export default function CanvasBoard({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onDoubleClick={handleDoubleClick}
+        onContextMenu={handleContextMenu}
       >
         <BackgroundGridLayer theme={theme} showGrid={showGrid} viewport={viewport} />
 
@@ -1251,6 +1407,78 @@ export default function CanvasBoard({
           />
         </g>
       </svg>
+
+      {contextMenu && (
+        <div
+          data-canvas-context-menu
+          role="menu"
+          aria-label="Actions du canevas"
+          className="koboyo-toolbar absolute z-40 min-w-44 p-1.5 flex flex-col gap-1"
+          style={{
+            left: Math.min(contextMenu.x, Math.max(8, canvasSize.width - 190)),
+            top: Math.min(contextMenu.y, Math.max(8, canvasSize.height - 230)),
+          }}
+        >
+          {contextMenu.elementId ? (
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onSelectIds([contextMenu.elementId!]);
+                  onStartEditing(contextMenu.elementId);
+                  closeContextMenu();
+                }}
+                className="koboyo-btn px-3 py-2 text-xs text-left hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+              >
+                Modifier le texte
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={duplicateContextElement}
+                className="koboyo-btn px-3 py-2 text-xs text-left hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+              >
+                Dupliquer
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => moveContextElement(true)}
+                className="koboyo-btn px-3 py-2 text-xs text-left hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+              >
+                Mettre au premier plan
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => moveContextElement(false)}
+                className="koboyo-btn px-3 py-2 text-xs text-left hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+              >
+                Envoyer à l'arrière-plan
+              </button>
+              <div className="h-px bg-black/10 dark:bg-white/10 my-0.5" />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={deleteContextElement}
+                className="koboyo-btn px-3 py-2 text-xs text-left text-red-500 hover:bg-red-500/10"
+              >
+                Supprimer
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={createContextShape}
+              className="koboyo-btn px-3 py-2 text-xs text-left hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+            >
+              Créer un rectangle ici
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Inline Text Editing Overlay */}
       {editingId && editingEl && editingRect && (
