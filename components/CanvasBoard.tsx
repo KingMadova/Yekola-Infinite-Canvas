@@ -731,6 +731,7 @@ export default function CanvasBoard({
       activeTool,
       drawSubTool,
       editingId,
+      elementBoundsMap,
       elementsMap,
       getLocalScreenPoint,
       onElementsCommit,
