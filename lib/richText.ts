@@ -37,3 +37,14 @@ export function parseInlineMarkdown(value: string): InlineTextRun[] {
   }
   return runs;
 }
+
+/** Return only safe external HTTP(S) links for SVG anchors. */
+export function getSafeExternalUrl(value?: string): string | undefined {
+  if (!value) return undefined;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
