@@ -1233,6 +1233,8 @@ export default function CanvasBoard({
         x: point.x + offset,
         y: point.y + offset,
       })),
+      groupId: source.groupId ? createId('group') : undefined,
+      diagramGroupId: undefined,
       startBindingId: null,
       endBindingId: null,
     };
