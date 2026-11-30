@@ -10,7 +10,7 @@ export interface InlineTextRun {
 
 /** Parse a deliberately small, safe Markdown subset for SVG text rendering. */
 export function parseInlineMarkdown(value: string): InlineTextRun[] {
-  const tokenPattern = /(\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|\*[^*]+\*|`[^`]+`)/g;
+  const tokenPattern = /(\[[^\]]+\]\((?:[^()]|\([^()]*\))+\)|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|\*[^*]+\*|`[^`]+`)/g;
   const runs: InlineTextRun[] = [];
   let cursor = 0;
 
