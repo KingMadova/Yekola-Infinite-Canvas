@@ -124,7 +124,9 @@ function CodePanelInner({
 
   const handleApply = (sourceToCompile = code) => {
     const ast = parseDiagramSource(sourceToCompile);
-    setDiagnostics(ast.diagnostics ?? []);
+    const nextDiagnostics = ast.diagnostics ?? [];
+    setDiagnostics(nextDiagnostics);
+    if (nextDiagnostics.some((diagnostic) => diagnostic.severity === 'error')) return;
     const parsed = compileDiagramToElements(sourceToCompile);
     if (parsed.length > 0) {
       onApplyElements(namespaceDiagramElements(parsed, diagramGroupId));
@@ -192,13 +194,16 @@ function CodePanelInner({
 
       {diagnostics.length > 0 && (
         <div
-          role="status"
+          role={diagnostics.some((diagnostic) => diagnostic.severity === 'error') ? 'alert' : 'status'}
           aria-live="polite"
-          className="max-h-28 overflow-y-auto px-4 py-2 border-t border-amber-500/20 bg-amber-500/5 text-[11px] space-y-1"
+          className={`max-h-28 overflow-y-auto px-4 py-2 border-t text-[11px] space-y-1 ${diagnostics.some((diagnostic) => diagnostic.severity === 'error') ? 'border-red-500/25 bg-red-500/5' : 'border-amber-500/20 bg-amber-500/5'}`}
         >
           {diagnostics.map((diagnostic, index) => (
             <p key={`${diagnostic.line}-${index}`}>
-              <span className="font-semibold">Ligne {diagnostic.line} :</span> {diagnostic.message}
+              <span className="font-semibold">
+                {diagnostic.severity === 'error' ? 'Erreur' : 'Avertissement'} · Ligne {diagnostic.line} :
+              </span>{' '}
+              {diagnostic.message}
             </p>
           ))}
         </div>
