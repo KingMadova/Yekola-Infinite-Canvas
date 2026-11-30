@@ -425,6 +425,19 @@ export function compileDiagramToElements(source: string): CanvasElement[] {
 }
 
 export function serializeElementsToKoboyoCode(elements: CanvasElement[]): string {
+  if (elements.length === 1 && elements[0].type === 'chart') {
+    const chart = elements[0];
+    const rows = (chart.text || '').split('\n').filter(Boolean);
+    return [
+      `chart ${chart.chartKind ?? 'bar'}`,
+      ...rows.map((row) => {
+        const [label = '', value = '0'] = row.split('\t');
+        const safeLabel = /^[A-Za-z0-9_-]+$/.test(label) ? label : JSON.stringify(label);
+        return `${safeLabel}: ${Number(value) || 0}`;
+      }),
+    ].join('\n');
+  }
+
   const lines: string[] = ['flowchart', ''];
   const nonConnectors = elements.filter(
     (el) => el.type !== 'connector' && el.type !== 'freehand' && el.type !== 'image'
