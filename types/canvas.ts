@@ -221,6 +221,7 @@ export interface CanvasElement {
   // Image-specific fields (assetId references IndexedDB Blob; imageDataUrl for runtime/export)
   assetId?: string;
   imageDataUrl?: string;
+  imageName?: string;
   // Icon-specific fields
   iconName?: string;
   /** Icon source; omitted on legacy documents and interpreted as 'lucide'. */
