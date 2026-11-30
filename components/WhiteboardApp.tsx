@@ -815,6 +815,9 @@ function WhiteboardWorkspace() {
           case 'h':
             setActiveTool('hand');
             break;
+          case 'q':
+            setActiveTool('lasso');
+            break;
           case 'r':
             setActiveTool('rectangle');
             break;
