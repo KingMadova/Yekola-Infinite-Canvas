@@ -93,7 +93,8 @@ export type ToolType =
   | 'icons'
   | 'laser'
   | 'table'
-  | 'chart';
+  | 'chart'
+  | 'embed';
 
 export type FillStyle = 'pastel' | 'solid' | 'outline' | 'hachure';
 export type StrokeStyle = 'solid' | 'dotted' | 'dashed';
@@ -197,6 +198,7 @@ export interface CanvasElement {
   /** HTTP(S) source URL for a sandboxed external web embed. */
   embedUrl?: string;
   chartKind?: 'bar' | 'line' | 'pie';
+  embedUrl?: string;
   opacity?: number;
   // Connector-specific fields
   startPoint?: Point;
