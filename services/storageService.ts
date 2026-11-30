@@ -591,6 +591,7 @@ const VALID_ELEMENT_TYPES = new Set<ElementType>([
   'image',
   'icon',
   'table',
+  'chart',
 ]);
 
 const VALID_FILL_STYLES = new Set<FillStyle>(['pastel', 'solid', 'outline', 'hachure']);
@@ -774,6 +775,9 @@ export function validateCanvasDocumentPayload(rawJson: string): ValidatedImportP
       if (typeof item.strikethrough === 'boolean') base.strikethrough = item.strikethrough;
       if (typeof item.linkUrl === 'string' && isSafeExternalUrl(item.linkUrl)) {
         base.linkUrl = item.linkUrl.slice(0, 2048);
+      }
+      if (item.chartKind === 'bar' || item.chartKind === 'line' || item.chartKind === 'pie') {
+        base.chartKind = item.chartKind;
       }
       if (typeof item.diagramGroupId === 'string' && item.diagramGroupId.trim()) {
         base.diagramGroupId = item.diagramGroupId.trim().slice(0, 128);
