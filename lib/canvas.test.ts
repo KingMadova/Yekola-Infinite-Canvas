@@ -27,6 +27,7 @@ import { buildCanvasSpatialIndex, queryCanvasSpatialIndex } from './spatialIndex
 import { mergeDiagramElements, namespaceDiagramElements } from './diagramApply';
 import { compileDiagramToElements, serializeElementsToKoboyoCode } from '../diagram/compiler';
 import { parseDiagramSource } from '../diagram/parser';
+import { parseDiagramSource } from '../diagram/parser';
 
 function makeRect(id: string, x: number, y: number, width = 160, height = 80): CanvasElement {
   return {
@@ -420,6 +421,20 @@ test('embed URLs reject unsafe schemes and normalize common share URLs', () => {
     getSafeEmbedUrl('https://youtu.be/abcdefghijk'),
     'https://www.youtube-nocookie.com/embed/abcdefghijk'
   );
+});
+
+test('Diagram-as-Code reports unclosed blocks, stray braces and malformed fields', () => {
+  const unclosed = parseDiagramSource('erd\\nUser = Utilisateur [rectangle] {\\n  id: uuid PK');
+  assert.equal(unclosed.diagnostics?.[0]?.severity, 'error');
+  assert.equal(unclosed.diagnostics?.[0]?.line, 2);
+
+  const malformed = parseDiagramSource('erd\\nUser = Utilisateur [rectangle] {\\n  champ invalide\\n}');
+  assert.equal(malformed.diagnostics?.[0]?.severity, 'warning');
+  assert.equal(malformed.diagnostics?.[0]?.line, 3);
+
+  const strayBrace = parseDiagramSource('}\\nA = Application');
+  assert.equal(strayBrace.diagnostics?.[0]?.severity, 'error');
+  assert.equal(strayBrace.diagnostics?.[0]?.line, 1);
 });
 
 test('inline Markdown parses safe text formatting without HTML', () => {
