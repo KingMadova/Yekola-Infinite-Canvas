@@ -213,7 +213,8 @@ export default function FloatingToolbars({
 
   const isMoreShapeActive = MORE_SHAPES.some((s) => s.type === activeTool);
   const primarySelected = selectedElements[0] ?? null;
-  const hasConnectorSelected = selectedElements.some((e) => e.type === 'connector');
+  const hasConnectorSelected =
+    selectedElements.length > 0 && selectedElements.every((e) => e.type === 'connector');
 
   const toolBtnBase =
     'koboyo-btn w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4DA1FF]';
@@ -1094,7 +1095,7 @@ export default function FloatingToolbars({
                   <>
                     <div>
                       <p className="text-xs font-medium mb-1.5 opacity-70">Tracé flèche</p>
-                      <div className="grid grid-cols-2 gap-1">
+                      <div className="grid grid-cols-3 gap-1">
                         <button
                           type="button"
                           onClick={() => onUpdateSelectedStyle({ connectorStyle: 'elbow' })}
@@ -1105,6 +1106,15 @@ export default function FloatingToolbars({
                           }`}
                         >
                           Coudée
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onUpdateSelectedStyle({ connectorStyle: 'curved' })}
+                          className={`koboyo-btn py-1.5 text-xs ${
+                            primarySelected.connectorStyle === 'curved' ? toolBtnActive : toolBtnIdle
+                          }`}
+                        >
+                          Courbe
                         </button>
                         <button
                           type="button"
