@@ -43,11 +43,18 @@ export interface DiagramEdgeAST {
   label: string;
 }
 
+export interface DiagramDiagnostic {
+  line: number;
+  severity: 'warning' | 'error';
+  message: string;
+}
+
 export interface DiagramAST {
   kind: DiagramKind;
   nodes: DiagramNodeAST[];
   edges: DiagramEdgeAST[];
   chartTitle?: string;
+  diagnostics?: DiagramDiagnostic[];
 }
 
 const COLOR_ALIAS_MAP: Record<string, string> = Object.fromEntries(
@@ -277,6 +284,7 @@ export function parseDiagramSource(source: string): DiagramAST {
   const nodes: DiagramNodeAST[] = [];
   const edges: DiagramEdgeAST[] = [];
   const nodeMap = new Map<string, DiagramNodeAST>();
+  const diagnostics: DiagramDiagnostic[] = [];
   let currentBlockNode: DiagramNodeAST | null = null;
 
   const ensureNode = (id: string): DiagramNodeAST => {
@@ -297,7 +305,7 @@ export function parseDiagramSource(source: string): DiagramAST {
     return created;
   };
 
-  for (const rawLine of lines) {
+  for (const [lineIndex, rawLine] of lines.entries()) {
     const trimmed = rawLine.trim();
     if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('#')) continue;
 
@@ -431,7 +439,14 @@ export function parseDiagramSource(source: string): DiagramAST {
     if (legacyMatch) {
       const [, rawKind, id, label, rawAttrs] = legacyMatch;
       const shape = SHAPE_ALIAS_MAP[rawKind.toLowerCase()];
-      if (!shape) continue;
+      if (!shape) {
+        diagnostics.push({
+          line: lineIndex + 1,
+          severity: 'warning',
+          message: `Forme inconnue « ${rawKind} » dans la syntaxe historique.`,
+        });
+        continue;
+      }
       const attrs = parseAttributes(rawAttrs);
       const node: DiagramNodeAST = {
         id,
@@ -450,8 +465,15 @@ export function parseDiagramSource(source: string): DiagramAST {
       } else {
         Object.assign(nodeMap.get(id)!, node);
       }
+      continue;
     }
+
+    diagnostics.push({
+      line: lineIndex + 1,
+      severity: 'warning',
+      message: 'Syntaxe non reconnue. Vérifie la forme du nœud, du lien ou de la ligne de données.',
+    });
   }
 
-  return { kind, nodes, edges };
+  return { kind, nodes, edges, diagnostics };
 }
