@@ -19,6 +19,7 @@ import {
 } from './diagramCode';
 import { CanvasElement, DEFAULT_STYLE, ShapeType } from './types';
 import { generateElementPaths } from './roughRenderer';
+import { parseInlineMarkdown } from './richText';
 import { mergeDiagramElements, namespaceDiagramElements } from './diagramApply';
 import { compileDiagramToElements } from '../diagram/compiler';
 
@@ -239,6 +240,22 @@ test('Diagram-as-Code parses and compiles expanded shape aliases', () => {
   assert.equal(shapes.length, 2);
   assert.equal(shapes[0].type, 'heart');
   assert.equal(shapes[1].type, 'manualInput');
+});
+
+test('inline Markdown parses safe text formatting without HTML', () => {
+  const runs = parseInlineMarkdown('A **bold** *italic* __underlined__ ~~removed~~ `code`');
+  assert.deepEqual(runs, [
+    { text: 'A ' },
+    { text: 'bold', bold: true },
+    { text: ' ' },
+    { text: 'italic', italic: true },
+    { text: ' ' },
+    { text: 'underlined', underline: true },
+    { text: ' ' },
+    { text: 'removed', strikethrough: true },
+    { text: ' ' },
+    { text: 'code', code: true },
+  ]);
 });
 
 test('expanded native shape catalog produces SVG paths', () => {
