@@ -19,10 +19,9 @@ import {
   serializeElementsToDiagramCode,
 } from './diagramCode';
 import { CanvasElement, DEFAULT_STYLE, ShapeType } from './types';
-import { generateElementPaths } from './roughRenderer';
+import { clearRoughCache, generateElementPaths, getRoughCacheStats, resetRoughCacheStats, setRoughCacheLimit } from './roughRenderer';
 import { parseInlineMarkdown } from './richText';
 import { buildCanvasSpatialIndex, queryCanvasSpatialIndex } from './spatialIndex';
-import { clearRoughCache, getRoughCacheStats, resetRoughCacheStats, setRoughCacheLimit } from './roughRenderer';
 import { mergeDiagramElements, namespaceDiagramElements } from './diagramApply';
 import { compileDiagramToElements, serializeElementsToKoboyoCode } from '../diagram/compiler';
 
