@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { getElementDefinition } from '@/lib/elementRegistry';
-import { getConnectorMidpoint, resolveStrokeColor } from '@/lib/geometry';
+import { getConnectorMidpoint, resolveFillColor, resolveStrokeColor } from '@/lib/geometry';
 import { CanvasIconSvg } from '@/lib/iconRegistry';
 import { generateElementPaths } from '@/lib/roughRenderer';
 import { CanvasElement, ThemeMode } from '@/lib/types';
