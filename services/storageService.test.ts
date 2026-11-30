@@ -221,6 +221,15 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
           connectorPoints: [{ x: 40, y: 10 }, { x: 60, y: 50 }],
         },
         {
+          id: 'embed-1',
+          type: 'embed',
+          x: 70,
+          y: 80,
+          width: 420,
+          height: 260,
+          embedUrl: 'https://example.com/embed',
+        },
+        {
           id: 'chart-1',
           type: 'chart',
           x: 50,
@@ -255,9 +264,11 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
   assert.equal(withRichText?.elements[1].type, 'table');
   assert.equal(withRichText?.elements[1].text, 'Nom\tValeur\nA\t10');
   assert.equal(withRichText?.elements[2].connectorStyle, 'multi');
-  assert.equal(withRichText?.elements[3].type, 'chart');
-  assert.equal(withRichText?.elements[3].chartKind, 'pie');
-  assert.equal(withRichText?.elements[3].text, 'A\t10\nB\t20');
+  assert.equal(withRichText?.elements[3].type, 'embed');
+  assert.equal(withRichText?.elements[3].embedUrl, 'https://example.com/embed');
+  assert.equal(withRichText?.elements[4].type, 'chart');
+  assert.equal(withRichText?.elements[4].chartKind, 'pie');
+  assert.equal(withRichText?.elements[4].text, 'A\t10\nB\t20');
   assert.equal(withRichText?.elements[4].type, 'embed');
   assert.equal(withRichText?.elements[4].embedUrl, 'https://www.youtube-nocookie.com/embed/AbCdEf12345');
   assert.deepEqual(withRichText?.elements[2].connectorPoints, [
