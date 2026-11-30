@@ -590,6 +590,7 @@ const VALID_ELEMENT_TYPES = new Set<ElementType>([
   'freehand',
   'image',
   'icon',
+  'table',
 ]);
 
 const VALID_FILL_STYLES = new Set<FillStyle>(['pastel', 'solid', 'outline', 'hachure']);
