@@ -865,6 +865,12 @@ export function generateElementPaths(
       };
       break;
     }
+    case 'stepBadge': {
+      const diameter = Math.min(w, h);
+      const badge = generator.ellipse(w / 2, h / 2, diameter, diameter, baseOpts);
+      result = { paths: drawableToSpecs(badge, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
     case 'cylinder': {
       const ry = Math.min(18, h * 0.16);
       const bodyPath = [
