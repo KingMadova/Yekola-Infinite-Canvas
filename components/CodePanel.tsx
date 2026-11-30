@@ -1,18 +1,23 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { Check, Code2, Play, X } from 'lucide-react';
 import {
   compileDiagramToElements,
   serializeElementsToKoboyoCode,
 } from '@/diagram/compiler';
 import { CanvasElement } from '@/types/canvas';
+import { namespaceDiagramElements } from '@/lib/diagramApply';
 
 interface CodePanelProps {
   open: boolean;
   elements: CanvasElement[];
   onClose: () => void;
   onApplyElements: (nextElements: CanvasElement[]) => void;
+}
+
+interface CodePanelInnerProps extends Omit<CodePanelProps, 'open'> {
+  diagramGroupId: string;
 }
 
 const DIAGRAM_TEMPLATES: { id: string; label: string; source: string }[] = [
@@ -104,7 +109,7 @@ function CodePanelInner({
   elements,
   onClose,
   onApplyElements,
-}: Omit<CodePanelProps, 'open'>) {
+}: CodePanelInnerProps) {
   const [code, setCode] = useState(() => serializeElementsToKoboyoCode(elements));
   const [appliedFlash, setAppliedFlash] = useState(false);
 
@@ -117,7 +122,7 @@ function CodePanelInner({
   const handleApply = (sourceToCompile = code) => {
     const parsed = compileDiagramToElements(sourceToCompile);
     if (parsed.length > 0) {
-      onApplyElements(parsed);
+      onApplyElements(namespaceDiagramElements(parsed, diagramGroupId));
       setAppliedFlash(true);
     }
   };
@@ -213,12 +218,16 @@ export default function CodePanel({
   onClose,
   onApplyElements,
 }: CodePanelProps) {
+  const reactId = useId();
+  const diagramGroupId = `diagram-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+
   if (!open) return null;
   return (
     <CodePanelInner
       elements={elements}
       onClose={onClose}
       onApplyElements={onApplyElements}
+      diagramGroupId={diagramGroupId}
     />
   );
 }
