@@ -821,6 +821,9 @@ function WhiteboardWorkspace() {
           case 'b':
             setActiveTool('stepBadge');
             break;
+          case 'e':
+            setActiveTool('eraser');
+            break;
           case 'r':
             setActiveTool('rectangle');
             break;
