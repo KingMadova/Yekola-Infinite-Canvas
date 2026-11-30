@@ -17,6 +17,7 @@ const SHORTCUT_GROUPS: {
     items: [
       { label: 'Sélectionner', keys: ['V'] },
       { label: 'Main (déplacer le canevas)', keys: ['H'] },
+      { label: 'Sélection au lasso', keys: ['Q'] },
       { label: 'Rectangle', keys: ['R'] },
       { label: 'Ellipse', keys: ['O'] },
       { label: 'Connecteur / Flèche', keys: ['A'] },
