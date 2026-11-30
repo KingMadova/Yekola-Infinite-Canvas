@@ -20,6 +20,7 @@ const SHORTCUT_GROUPS: {
       { label: 'Sélection au lasso', keys: ['Q'] },
       { label: 'Badge d’étape numéroté', keys: ['B'] },
       { label: 'Gomme', keys: ['E'] },
+      { label: 'Ajouter un commentaire', keys: ['C'] },
       { label: 'Rectangle', keys: ['R'] },
       { label: 'Ellipse', keys: ['O'] },
       { label: 'Connecteur / Flèche', keys: ['A'] },
