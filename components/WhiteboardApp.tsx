@@ -583,6 +583,7 @@ function WhiteboardWorkspace() {
             text: '',
             assetId,
             imageDataUrl: objectUrl,
+            imageName: file.name,
           };
           commitElements([...latest.elements, el], [id]);
           setActiveTool('select');
