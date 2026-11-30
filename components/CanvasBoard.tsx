@@ -294,10 +294,10 @@ export default function CanvasBoard({
 
     return elements.filter((element) => {
       if (selectedSet.has(element.id) || element.id === editingId) return true;
-      const bounds = getGroupBounds([element]) ?? getElementBounds(element);
+      const bounds = elementBoundsMap.get(element.id) ?? getElementBounds(element);
       return boundsIntersect(bounds, visibleBounds);
     });
-  }, [canvasSize, editingId, elements, selectedSet, viewport]);
+  }, [canvasSize, editingId, elementBoundsMap, elements, selectedSet, viewport]);
 
   // Track Spacebar for Space + Drag panning
   useEffect(() => {
