@@ -139,6 +139,8 @@ export interface CanvasElement {
   imageDataUrl?: string;
   // Icon-specific fields
   iconName?: string;
+  // Identifies elements generated together by one Diagram-as-Code panel.
+  diagramGroupId?: string;
 }
 
 export interface ViewportState {
