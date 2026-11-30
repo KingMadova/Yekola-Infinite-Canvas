@@ -6,9 +6,9 @@ import {
   type Bounds,
 } from './geometry';
 import { generateElementPaths, type RoughRenderResult } from './roughRenderer';
-import type { CanvasElement, ElementType, Point, ThemeMode } from './types';
+import { SHAPE_TYPES, type CanvasElement, type ElementType, type Point, type ThemeMode } from './types';
 
-export type ElementCategory = 'shape' | 'connector' | 'freehand' | 'text' | 'media';
+export type ElementCategory = 'shape' | 'connector' | 'freehand' | 'text' | 'media' | 'data';
 
 export interface ElementDefinition {
   type: ElementType;
@@ -31,73 +31,6 @@ export interface ElementDefinition {
   serialize: (el: CanvasElement) => CanvasElement;
   deserialize: (raw: CanvasElement) => CanvasElement;
 }
-
-const SHAPE_TYPES: ElementType[] = [
-  'rectangle',
-  'ellipse',
-  'diamond',
-  'triangle',
-  'cylinder',
-  'queue',
-  'sticky',
-  'cloud',
-  'star',
-  'speechBubble',
-  'parallelogram',
-  'trapezoid',
-  'hexagon',
-  'pentagon',
-  'octagon',
-  'heart',
-  'cross',
-  'plus',
-  'bolt',
-  'document',
-  'predefinedProcess',
-  'manualInput',
-  'checkbox',
-  'crossbox',
-  'arrowUp',
-  'arrowDown',
-  'arrowLeft',
-  'arrowRight',
-  'chevron',
-  'cube',
-  'actor',
-  'doubleCircle',
-  'card',
-  'delay',
-  'forkJoin',
-  'multiDocument',
-  'multiProcess',
-  'package',
-  'component',
-  'brace',
-  'phoneFrame',
-  'tabletFrame',
-  'browserFrame',
-  'desktopFrame',
-  'swimlane',
-  'verticalSwimlane',
-  'boundary',
-  'wireButton',
-  'wireInput',
-  'wireCheckbox',
-  'wireRadio',
-  'wireToggle',
-  'wireDropdown',
-  'wireCard',
-  'wireBadge',
-  'wireProgress',
-  'wireAlert',
-  'wireNavbar',
-  'wireTabs',
-  'wireAvatar',
-  'wireImage',
-  'wireTextArea',
-  'wireModal',
-  'stepBadge',
-];
 
 function createStandardDefinition(
   type: ElementType,
@@ -157,6 +90,16 @@ registryEntries.set('embed', {
 
 registryEntries.set('comment', {
   ...createStandardDefinition('comment', 'media', true, true),
+  generatePaths: () => ({ paths: [] }),
+});
+
+registryEntries.set('table', {
+  ...createStandardDefinition('table', 'data', true, true),
+  generatePaths: () => ({ paths: [] }),
+});
+
+registryEntries.set('chart', {
+  ...createStandardDefinition('chart', 'data', true, true),
   generatePaths: () => ({ paths: [] }),
 });
 
