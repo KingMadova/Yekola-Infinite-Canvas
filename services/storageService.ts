@@ -555,6 +555,36 @@ const VALID_ELEMENT_TYPES = new Set<ElementType>([
   'cloud',
   'star',
   'speechBubble',
+  'parallelogram',
+  'trapezoid',
+  'hexagon',
+  'pentagon',
+  'octagon',
+  'heart',
+  'cross',
+  'plus',
+  'bolt',
+  'document',
+  'predefinedProcess',
+  'manualInput',
+  'checkbox',
+  'crossbox',
+  'arrowUp',
+  'arrowDown',
+  'arrowLeft',
+  'arrowRight',
+  'chevron',
+  'cube',
+  'actor',
+  'doubleCircle',
+  'card',
+  'delay',
+  'forkJoin',
+  'multiDocument',
+  'multiProcess',
+  'package',
+  'component',
+  'brace',
   'connector',
   'text',
   'freehand',
@@ -564,7 +594,7 @@ const VALID_ELEMENT_TYPES = new Set<ElementType>([
 
 const VALID_FILL_STYLES = new Set<FillStyle>(['pastel', 'solid', 'outline', 'hachure']);
 const VALID_STROKE_STYLES = new Set<StrokeStyle>(['solid', 'dotted', 'dashed']);
-const VALID_CONNECTOR_STYLES = new Set<ConnectorStyle>(['straight', 'elbow']);
+const VALID_CONNECTOR_STYLES = new Set<ConnectorStyle>(['straight', 'elbow', 'curved', 'multi']);
 const VALID_FONT_FAMILIES = new Set(FONT_OPTIONS.map((f) => f.value));
 const MAX_IMPORTED_ELEMENTS = 50000;
 
@@ -582,6 +612,15 @@ function clampNumber(v: number, min: number, max: number): number {
 
 function isValidPoint(v: unknown): v is Point {
   return isPlainObject(v) && isFiniteNumber(v.x) && isFiniteNumber(v.y);
+}
+
+function isSafeExternalUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
 }
 
 export function isSafeImageDataUrl(url: string): boolean {
@@ -719,6 +758,22 @@ export function validateCanvasDocumentPayload(rawJson: string): ValidatedImportP
       if (isFiniteNumber(item.opacity)) {
         base.opacity = clampNumber(item.opacity, 0, 1);
       }
+      if (item.textAlign === 'left' || item.textAlign === 'center' || item.textAlign === 'right') {
+        base.textAlign = item.textAlign;
+      }
+      if (item.verticalAlign === 'top' || item.verticalAlign === 'middle' || item.verticalAlign === 'bottom') {
+        base.verticalAlign = item.verticalAlign;
+      }
+      if (isFiniteNumber(item.textPadding)) base.textPadding = clampNumber(item.textPadding, 0, 256);
+      if (isFiniteNumber(item.lineHeight)) base.lineHeight = clampNumber(item.lineHeight, 0.5, 4);
+      if (isFiniteNumber(item.letterSpacing)) base.letterSpacing = clampNumber(item.letterSpacing, -8, 16);
+      if (typeof item.bold === 'boolean') base.bold = item.bold;
+      if (typeof item.italic === 'boolean') base.italic = item.italic;
+      if (typeof item.underline === 'boolean') base.underline = item.underline;
+      if (typeof item.strikethrough === 'boolean') base.strikethrough = item.strikethrough;
+      if (typeof item.linkUrl === 'string' && isSafeExternalUrl(item.linkUrl)) {
+        base.linkUrl = item.linkUrl.slice(0, 2048);
+      }
       if (typeof item.diagramGroupId === 'string' && item.diagramGroupId.trim()) {
         base.diagramGroupId = item.diagramGroupId.trim().slice(0, 128);
       }
@@ -746,6 +801,14 @@ export function validateCanvasDocumentPayload(rawJson: string): ValidatedImportP
         }
         if (typeof item.connectorArrowEnd === 'boolean') {
           base.connectorArrowEnd = item.connectorArrowEnd;
+        }
+        if (Array.isArray(item.connectorPoints)) {
+          const routePoints = item.connectorPoints.slice(0, 64);
+          if (!routePoints.every(isValidPoint)) return null;
+          base.connectorPoints = routePoints.map((point) => ({
+            x: clampNumber(point.x, -1e6, 1e6),
+            y: clampNumber(point.y, -1e6, 1e6),
+          }));
         }
       } else if (elType === 'freehand') {
         if (!Array.isArray(item.points) || !item.points.every(isValidPoint)) {
