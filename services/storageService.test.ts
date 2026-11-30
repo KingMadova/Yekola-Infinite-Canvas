@@ -240,7 +240,7 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
           chartKind: 'pie',
         },
         {
-          id: 'embed-1',
+          id: 'youtube-embed',
           type: 'embed',
           x: 400,
           y: 80,
@@ -269,8 +269,8 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
   assert.equal(withRichText?.elements[4].type, 'chart');
   assert.equal(withRichText?.elements[4].chartKind, 'pie');
   assert.equal(withRichText?.elements[4].text, 'A\t10\nB\t20');
-  assert.equal(withRichText?.elements[4].type, 'embed');
-  assert.equal(withRichText?.elements[4].embedUrl, 'https://www.youtube-nocookie.com/embed/AbCdEf12345');
+  assert.equal(withRichText?.elements[5].type, 'embed');
+  assert.equal(withRichText?.elements[5].embedUrl, 'https://www.youtube-nocookie.com/embed/AbCdEf12345');
   assert.deepEqual(withRichText?.elements[2].connectorPoints, [
     { x: 40, y: 10 },
     { x: 60, y: 50 },
