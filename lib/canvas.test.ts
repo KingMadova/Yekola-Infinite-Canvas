@@ -572,6 +572,21 @@ test('inline Markdown parses safe text formatting without HTML', () => {
   ]);
 });
 
+test('inline Markdown links allow only safe HTTP and HTTPS destinations', () => {
+  assert.deepEqual(parseInlineMarkdown('Open [documentation](https://example.com/guide)'), [
+    { text: 'Open ' },
+    { text: 'documentation', href: 'https://example.com/guide' },
+  ]);
+
+  assert.deepEqual(parseInlineMarkdown('[unsafe](javascript:alert(1))'), [
+    { text: '[unsafe](javascript:alert(1))' },
+  ]);
+
+  assert.deepEqual(parseInlineMarkdown('[relative](../guide)'), [
+    { text: '[relative](../guide)' },
+  ]);
+});
+
 test('web embed URLs are normalized safely and reject executable schemes', () => {
   assert.equal(
     getSafeEmbedUrl('https://www.youtube.com/watch?v=AbCdEf12345'),
