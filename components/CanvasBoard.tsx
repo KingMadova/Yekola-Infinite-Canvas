@@ -854,31 +854,6 @@ export default function CanvasBoard({
         return;
       }
 
-      if (activeTool === 'embed') {
-        const id = createId('embed');
-        const embed: CanvasElement = {
-          id,
-          type: 'embed',
-          x: worldPt.x,
-          y: worldPt.y,
-          width: 420,
-          height: 260,
-          angle: 0,
-          seed: createSeed(),
-          strokeColor: styleDefaults.strokeColor,
-          fillColor: styleDefaults.fillColor,
-          fillStyle: 'outline',
-          strokeWidth: styleDefaults.strokeWidth,
-          strokeStyle: 'solid',
-          fontFamily: styleDefaults.fontFamily,
-          fontSize: 14,
-          embedUrl: '',
-        };
-        onElementsCommit([...elementsRef.current, embed], [id]);
-        onToolResetToSelect();
-        return;
-      }
-
       if (activeTool !== 'select' && activeTool !== 'image' && activeTool !== 'icons') {
         // Shape creation
         const id = createId('shape');
