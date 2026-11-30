@@ -78,13 +78,15 @@ export type ElementType =
   | 'icon'
   | 'table'
   | 'chart'
-  | 'embed';
+  | 'embed'
+  | 'comment';
 
 export type ToolType =
   | 'select'
   | 'hand'
   | 'lasso'
   | 'eraser'
+  | 'comment'
   | 'rectangle'
   | 'ellipse'
   | ShapeType
@@ -198,6 +200,8 @@ export interface CanvasElement {
   linkUrl?: string;
   /** HTTP(S) source URL for a sandboxed external web embed. */
   embedUrl?: string;
+  /** Local annotation status; comments are stored with the board. */
+  commentResolved?: boolean;
   chartKind?: 'bar' | 'line' | 'pie';
   embedUrl?: string;
   opacity?: number;
