@@ -395,8 +395,8 @@ export default function PresentationMode({
                     width={el.width}
                     height={el.height}
                     rx={12}
-                    fill={resolved ? '#F1F5F9' : '#FFFBEB'}
-                    stroke={resolved ? '#CBD5E1' : '#FCD34D'}
+                    fill={resolved ? '#F1F5F9' : el.fillColor === 'none' ? '#FFFBEB' : el.fillColor}
+                    stroke={resolved ? '#CBD5E1' : stroke}
                     strokeWidth={el.strokeWidth}
                   />
                   <rect width={5} height={el.height} rx={2.5} fill={accent} />
