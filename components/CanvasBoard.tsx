@@ -1505,6 +1505,7 @@ export default function CanvasBoard({
 
   const handleDoubleClick = useCallback(
     (e: React.MouseEvent<SVGSVGElement>) => {
+      if (activeTool !== 'select') return;
       const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
       const worldPt = screenToWorld(screenPt, viewport);
       const tolerance = 10 / viewport.zoom;
@@ -1528,7 +1529,7 @@ export default function CanvasBoard({
         }
       }
     },
-    [elementsMap, getLocalScreenPoint, onSelectIds, onStartEditing, spatialIndex, viewport]
+    [activeTool, elementsMap, getLocalScreenPoint, onSelectIds, onStartEditing, spatialIndex, viewport]
   );
 
   const cursorClass =
