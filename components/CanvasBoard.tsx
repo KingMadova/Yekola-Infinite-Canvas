@@ -16,6 +16,7 @@ import {
   screenToWorld,
   zoomAtPoint,
 } from '@/lib/geometry';
+import { buildCanvasSpatialIndex, queryCanvasSpatialIndex } from '@/lib/spatialIndex';
 import { getSafeExternalUrl } from '@/lib/richText';
 import {
   CanvasElement,
@@ -366,8 +367,34 @@ export default function CanvasBoard({
     return boundsById;
   }, [elements, elementsMap]);
 
+  const spatialIndex = useMemo(
+    () => buildCanvasSpatialIndex(elements, elementBoundsMap),
+    [elements, elementBoundsMap]
+  );
+
+  const findSnapTargetNear = useCallback(
+    (point: Point, candidates: CanvasElement[], excludeIds?: Set<string>) => {
+      const tolerance = 26;
+      const nearbyIds = new Set(
+        queryCanvasSpatialIndex(spatialIndex, {
+          x: point.x - tolerance,
+          y: point.y - tolerance,
+          width: tolerance * 2,
+          height: tolerance * 2,
+        }).map((element) => element.id)
+      );
+      return findSnapTarget(
+        point,
+        candidates.filter((element) => nearbyIds.has(element.id)),
+        excludeIds
+      );
+    },
+    [spatialIndex]
+  );
+
   // Render only elements near the visible viewport. Keep the full element map
-  // for connector bindings and the full collection for hit-testing/history.
+  // for connector bindings and history. The spatial index stays stable while
+  // the viewport pans or zooms, avoiding a full scan on every animation frame.
   const visibleElements = useMemo(() => {
     if (canvasSize.width <= 0 || canvasSize.height <= 0) return elements;
     const overscan = 240 / Math.max(0.15, viewport.zoom);
@@ -378,12 +405,20 @@ export default function CanvasBoard({
       height: canvasSize.height / viewport.zoom + overscan * 2,
     };
 
-    return elements.filter((element) => {
-      if (selectedSet.has(element.id) || element.id === editingId) return true;
-      const bounds = elementBoundsMap.get(element.id) ?? getElementBounds(element);
-      return boundsIntersect(bounds, visibleBounds);
-    });
-  }, [canvasSize, editingId, elementBoundsMap, elements, selectedSet, viewport]);
+    const candidates = queryCanvasSpatialIndex(spatialIndex, visibleBounds);
+    const candidateMap = new Map(candidates.map((element) => [element.id, element]));
+    for (const id of selectedSet) {
+      const selectedElement = elementsMap.get(id);
+      if (selectedElement) candidateMap.set(id, selectedElement);
+    }
+    if (editingId) {
+      const editingElement = elementsMap.get(editingId);
+      if (editingElement) candidateMap.set(editingId, editingElement);
+    }
+    return Array.from(candidateMap.values()).sort(
+      (a, b) => (spatialIndex.orderById.get(a.id) ?? 0) - (spatialIndex.orderById.get(b.id) ?? 0)
+    );
+  }, [canvasSize, editingId, elementsMap, selectedSet, spatialIndex, viewport]);
 
   // Track Spacebar for Space + Drag panning
   useEffect(() => {
@@ -679,7 +714,7 @@ export default function CanvasBoard({
 
       if (activeTool === 'connector') {
         const id = createId('conn');
-        const snapStart = findSnapTarget(worldPt, elementsRef.current);
+        const snapStart = findSnapTargetNear(worldPt, elementsRef.current);
         const newConn: CanvasElement = {
           id,
           type: 'connector',
@@ -749,21 +784,17 @@ export default function CanvasBoard({
         return;
       }
 
-      // Select tool hit-testing (topmost element first), with a bounds prefilter.
+      // Query nearby spatial cells, then run precise hit-testing topmost-first.
       let hit: CanvasElement | null = null;
       const hitTolerance = 8 / viewport.zoom;
-      for (let i = elementsRef.current.length - 1; i >= 0; i--) {
-        const candidate = elementsRef.current[i];
-        const bounds = elementBoundsMap.get(candidate.id);
-        if (
-          bounds &&
-          (worldPt.x < bounds.x - hitTolerance ||
-            worldPt.x > bounds.x + bounds.width + hitTolerance ||
-            worldPt.y < bounds.y - hitTolerance ||
-            worldPt.y > bounds.y + bounds.height + hitTolerance)
-        ) {
-          continue;
-        }
+      const hitCandidates = queryCanvasSpatialIndex(spatialIndex, {
+        x: worldPt.x - hitTolerance,
+        y: worldPt.y - hitTolerance,
+        width: hitTolerance * 2,
+        height: hitTolerance * 2,
+      });
+      for (let i = hitCandidates.length - 1; i >= 0; i--) {
+        const candidate = hitCandidates[i];
         if (isPointInElement(worldPt, candidate, elementsMap, hitTolerance)) {
           hit = candidate;
           break;
@@ -986,7 +1017,7 @@ export default function CanvasBoard({
       }
 
       if (state.mode === 'createConnector') {
-        const snap = findSnapTarget(worldPt, state.baseElements);
+        const snap = findSnapTargetNear(worldPt, state.baseElements);
         setSnapTargetId(snap?.id ?? null);
         const next = elementsRef.current.map((el) =>
           el.id === state.elementId
@@ -1020,7 +1051,7 @@ export default function CanvasBoard({
 
       if (state.mode === 'dragConnectorHandle') {
         state.hasMoved = true;
-        const snap = findSnapTarget(worldPt, state.initialElements, new Set([state.elementId]));
+        const snap = findSnapTargetNear(worldPt, state.initialElements, new Set([state.elementId]));
         setSnapTargetId(snap?.id ?? null);
         const next = state.initialElements.map((el) => {
           if (el.id !== state.elementId) return el;
@@ -1050,7 +1081,7 @@ export default function CanvasBoard({
         onElementsLiveUpdate(next);
       }
     },
-    [onElementsLiveUpdate, onSelectIds]
+    [findSnapTargetNear, onElementsLiveUpdate, onSelectIds]
   );
 
   const handlePointerMove = useCallback(
@@ -1181,16 +1212,14 @@ export default function CanvasBoard({
       const tolerance = 8 / viewportRef.current.zoom;
       let hit: CanvasElement | null = null;
 
-      for (let i = elementsRef.current.length - 1; i >= 0; i--) {
-        const candidate = elementsRef.current[i];
-        const bounds = elementBoundsMap.get(candidate.id);
-        if (
-          bounds &&
-          (worldPt.x < bounds.x - tolerance ||
-            worldPt.x > bounds.x + bounds.width + tolerance ||
-            worldPt.y < bounds.y - tolerance ||
-            worldPt.y > bounds.y + bounds.height + tolerance)
-        ) continue;
+      const candidates = queryCanvasSpatialIndex(spatialIndex, {
+        x: worldPt.x - tolerance,
+        y: worldPt.y - tolerance,
+        width: tolerance * 2,
+        height: tolerance * 2,
+      });
+      for (let i = candidates.length - 1; i >= 0; i--) {
+        const candidate = candidates[i];
         if (isPointInElement(worldPt, candidate, elementsMap, tolerance)) {
           hit = candidate;
           break;
@@ -1202,10 +1231,10 @@ export default function CanvasBoard({
     },
     [
       editingId,
-      elementBoundsMap,
       elementsMap,
       getLocalScreenPoint,
       onSelectIds,
+      spatialIndex,
       onStartEditing,
       selectedSet,
     ]
@@ -1323,18 +1352,16 @@ export default function CanvasBoard({
     (e: React.MouseEvent<SVGSVGElement>) => {
       const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
       const worldPt = screenToWorld(screenPt, viewport);
-      for (let i = elementsRef.current.length - 1; i >= 0; i--) {
-        const el = elementsRef.current[i];
+      const tolerance = 10 / viewport.zoom;
+      const candidates = queryCanvasSpatialIndex(spatialIndex, {
+        x: worldPt.x - tolerance,
+        y: worldPt.y - tolerance,
+        width: tolerance * 2,
+        height: tolerance * 2,
+      });
+      for (let i = candidates.length - 1; i >= 0; i--) {
+        const el = candidates[i];
         if (el.type === 'freehand' || el.type === 'image') continue;
-        const bounds = elementBoundsMap.get(el.id);
-        const tolerance = 10 / viewport.zoom;
-        if (
-          bounds &&
-          (worldPt.x < bounds.x - tolerance ||
-            worldPt.x > bounds.x + bounds.width + tolerance ||
-            worldPt.y < bounds.y - tolerance ||
-            worldPt.y > bounds.y + bounds.height + tolerance)
-        ) continue;
         if (isPointInElement(worldPt, el, elementsMap, tolerance)) {
           onSelectIds([el.id]);
           onStartEditing(el.id);
@@ -1342,7 +1369,7 @@ export default function CanvasBoard({
         }
       }
     },
-    [elementBoundsMap, elementsMap, getLocalScreenPoint, onSelectIds, onStartEditing, viewport]
+    [elementsMap, getLocalScreenPoint, onSelectIds, onStartEditing, spatialIndex, viewport]
   );
 
   const cursorClass =
