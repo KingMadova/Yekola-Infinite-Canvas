@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, Search, ImagePlus } from 'lucide-react';
 import type { CanvasElement } from '@/types/canvas';
 
@@ -23,13 +23,12 @@ export default function ImageLibraryModal({
     if (open) setQuery('');
   }, [open]);
 
-  const filteredImages = useMemo(() => {
-    const normalized = query.trim().toLocaleLowerCase();
-    if (!normalized) return images;
-    return images.filter((image) =>
-      (image.imageName || image.text || 'image').toLocaleLowerCase().includes(normalized)
-    );
-  }, [images, query]);
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const filteredImages = normalizedQuery
+    ? images.filter((image) =>
+        (image.imageName || image.text || 'image').toLocaleLowerCase().includes(normalizedQuery)
+      )
+    : images;
 
   if (!open) return null;
 
