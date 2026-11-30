@@ -43,7 +43,14 @@ export type ShapeType =
   | 'multiProcess'
   | 'package'
   | 'component'
-  | 'brace';
+  | 'brace'
+  | 'phoneFrame'
+  | 'tabletFrame'
+  | 'browserFrame'
+  | 'desktopFrame'
+  | 'swimlane'
+  | 'verticalSwimlane'
+  | 'boundary';
 
 export type ElementType =
   | ShapeType
