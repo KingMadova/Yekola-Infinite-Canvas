@@ -27,7 +27,7 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - [x] Étendre le catalogue de formes (parallélogramme, trapèze, hexagone, pentagone, octogone, cœur, croix, document, processus, entrée manuelle, composant, package, cube, acteur, délai, flèches, symboles UML, etc.).
 - [x] Enregistrer les nouvelles formes dans le registre et les rendre dans le canvas, la présentation et les exports.
 - [x] Ajouter des points d'ancrage polygonaux et des contours échantillonnés pour les formes étoile, cœur, nuage, cylindre, queue et bulle ; les autres contours courbes nécessitent encore une validation géométrique.
-- [ ] Adapter la barre de propriétés au type et à la sélection : forme, texte, connecteur, image, icône et sélection multiple.
+- [x] Adapter la barre de propriétés au type : masquer les contrôles sans effet sur images, textes, icônes, connecteurs et embeds ; conserver les commandes dédiées aux connecteurs, tableaux et graphiques. La sélection multiple applique les propriétés au groupe sélectionné.
 - [x] Ajouter le menu contextuel sur le canvas et les éléments (édition, duplication, ordre des calques, suppression, création).
 
 **Critère de sortie :** chaque forme est dessinable, sélectionnable, redimensionnable, éditable, exportable et restaurable.
@@ -87,7 +87,7 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - Base : branche `fix/p0-canvas-safety`.
 - Icônes : architecture multi-fournisseur préparée ; fournisseur Koboyo verrouillé en attente d'autorisation écrite.
 - P0 : culling viewport + marge, index spatial uniforme pour culling/hit-testing/snapping, tests LRU RoughJS et requête spatiale 1k éléments ; waypoints préservés au déplacement clavier ; benchmark navigateur 1k–10k et vérification visuelle des gestes encore nécessaires.
-- P1 : catalogue de formes étendu, registre et menu contextuel livrés ; ancres échantillonnées ajoutées pour plusieurs contours courbes, d'autres formes organiques restent à valider.
+- P1 : catalogue de formes étendu, registre, menu contextuel et barre de propriétés filtrée selon le type livrés ; ancres échantillonnées ajoutées pour plusieurs contours courbes, d'autres formes organiques restent à valider.
 - P2 : connecteurs courbes et multi-points, insertion/déplacement de waypoints, midpoint de libellé basé sur la longueur du trajet.
 - P3 : Markdown inline sûr, styles de texte, alignements, marges, espacement, opacité, géométrie et URL HTTP(S) ; champs conservés à l'import JSON.
 - P4 : tableaux, graphiques, frames appareils/navigateur, swimlanes, composants wireframe, sélection au lasso et aperçu web sandboxé ajoutés ; le contenu iframe n'est pas garanti hors ligne.
