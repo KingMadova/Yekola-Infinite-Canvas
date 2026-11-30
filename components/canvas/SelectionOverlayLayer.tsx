@@ -36,17 +36,9 @@ export const SelectionOverlayLayer = React.memo(function SelectionOverlayLayer({
   return (
     <g data-layer="selection-overlay" data-export-ignore="true">
       {showAnchorPreview && hoveredElement && hoveredElement.type !== 'connector' && (() => {
-        const cx = hoveredElement.x + hoveredElement.width / 2;
-        const cy = hoveredElement.y + hoveredElement.height / 2;
-        const reach = Math.max(hoveredElement.width, hoveredElement.height) + 80;
-        const anchors = [
-          { id: 'north', toward: { x: cx, y: cy - reach } },
-          { id: 'east', toward: { x: cx + reach, y: cy } },
-          { id: 'south', toward: { x: cx, y: cy + reach } },
-          { id: 'west', toward: { x: cx - reach, y: cy } },
-        ].map((item) => ({
-          id: item.id,
-          point: getNamedAnchorPoint(hoveredElement, item.id),
+        const anchors = (['north', 'east', 'south', 'west'] as const).map((id) => ({
+          id,
+          point: getNamedAnchorPoint(hoveredElement, id),
         }));
         return (
           <g data-anchor-preview={hoveredElement.id} pointerEvents="none">
