@@ -77,7 +77,8 @@ export type ElementType =
   | 'image'
   | 'icon'
   | 'table'
-  | 'chart';
+  | 'chart'
+  | 'embed';
 
 export type ToolType =
   | 'select'
@@ -193,6 +194,8 @@ export interface CanvasElement {
   underline?: boolean;
   strikethrough?: boolean;
   linkUrl?: string;
+  /** HTTP(S) source URL for a sandboxed external web embed. */
+  embedUrl?: string;
   chartKind?: 'bar' | 'line' | 'pie';
   opacity?: number;
   // Connector-specific fields
