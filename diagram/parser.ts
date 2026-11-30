@@ -128,7 +128,6 @@ const SHAPE_ALIAS_MAP: Record<string, ShapeType | 'text'> = {
   input: 'wireInput',
   wirebutton: 'wireButton',
   wireinput: 'wireInput',
-  checkbox: 'wireCheckbox',
   radiobutton: 'wireRadio',
   radio: 'wireRadio',
   toggle: 'wireToggle',
