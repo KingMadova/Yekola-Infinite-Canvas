@@ -279,6 +279,27 @@ function compileChart(ast: DiagramAST): CanvasElement[] {
   const items = ast.nodes.filter((n) => typeof n.numericValue === 'number');
   if (items.length === 0) return [];
 
+  const chartKind = ast.kind === 'chart-line' ? 'line' : ast.kind === 'chart-pie' ? 'pie' : 'bar';
+  return [{
+    id: 'diagram-chart',
+    type: 'chart',
+    x: 180,
+    y: 120,
+    width: 560,
+    height: 360,
+    angle: 0,
+    seed: 910,
+    strokeColor: DEFAULT_STYLE.strokeColor,
+    fillColor: PALETTE_COLORS[5].hex,
+    fillStyle: 'pastel',
+    strokeWidth: 2.5,
+    strokeStyle: 'solid',
+    fontFamily: DEFAULT_STYLE.fontFamily,
+    fontSize: 14,
+    text: items.map((item) => `${item.label}\\t${item.numericValue ?? 0}`).join('\\n'),
+    chartKind,
+  }];
+
   const maxVal = Math.max(1, ...items.map((n) => Math.abs(n.numericValue ?? 1)));
   const originX = 180;
   const baseY = 440;
