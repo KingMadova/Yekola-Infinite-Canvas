@@ -9,6 +9,8 @@ import {
   getConnectorPolyline,
   getElementBounds,
   getEdgeAnchorPoint,
+  isBoundsIntersectingPolygon,
+  isPolylineIntersectingPolygon,
   isPointInElement,
   screenToWorld,
   worldToScreen,
@@ -90,6 +92,19 @@ test('spatial index returns only intersecting elements in original z-order', () 
   const index = buildCanvasSpatialIndex(elements, bounds, 128);
   const visible = queryCanvasSpatialIndex(index, { x: 0, y: 0, width: 200, height: 200 });
   assert.deepEqual(visible.map((element) => element.id), ['near-a', 'near-b', 'oversized']);
+});
+
+test('lasso geometry detects rectangle overlap and connector crossings', () => {
+  const polygon = [
+    { x: 0, y: 0 },
+    { x: 100, y: 0 },
+    { x: 100, y: 100 },
+    { x: 0, y: 100 },
+  ];
+  assert.equal(isBoundsIntersectingPolygon({ x: 20, y: 20, width: 30, height: 30 }, polygon), true);
+  assert.equal(isBoundsIntersectingPolygon({ x: 140, y: 140, width: 30, height: 30 }, polygon), false);
+  assert.equal(isPolylineIntersectingPolygon([{ x: -20, y: 50 }, { x: 120, y: 50 }], polygon), true);
+  assert.equal(isPolylineIntersectingPolygon([{ x: -20, y: 140 }, { x: 120, y: 140 }], polygon), false);
 });
 
 test('screenToWorld and worldToScreen are exact inverses', () => {
