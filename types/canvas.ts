@@ -52,7 +52,8 @@ export type ElementType =
   | 'freehand'
   | 'image'
   | 'icon'
-  | 'table';
+  | 'table'
+  | 'chart';
 
 export type ToolType =
   | 'select'
@@ -66,7 +67,8 @@ export type ToolType =
   | 'image'
   | 'icons'
   | 'laser'
-  | 'table';
+  | 'table'
+  | 'chart';
 
 export type FillStyle = 'pastel' | 'solid' | 'outline' | 'hachure';
 export type StrokeStyle = 'solid' | 'dotted' | 'dashed';
@@ -167,6 +169,7 @@ export interface CanvasElement {
   underline?: boolean;
   strikethrough?: boolean;
   linkUrl?: string;
+  chartKind?: 'bar' | 'line' | 'pie';
   opacity?: number;
   // Connector-specific fields
   startPoint?: Point;
