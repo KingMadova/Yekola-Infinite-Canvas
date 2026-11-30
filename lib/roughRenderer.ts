@@ -489,6 +489,170 @@ export function generateElementPaths(
       result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
       break;
     }
+    case 'checkbox':
+    case 'crossbox': {
+      const box = generator.rectangle(0, 0, w, h, baseOpts);
+      const mark = el.type === 'checkbox'
+        ? generator.linearPath([[w * 0.2, h * 0.52], [w * 0.42, h * 0.76], [w * 0.82, h * 0.2]], {
+            ...baseOpts, seed: seed + 41, fill: undefined, strokeWidth: Math.max(2, el.strokeWidth),
+          })
+        : generator.linearPath([[w * 0.22, h * 0.22], [w * 0.78, h * 0.78], [w * 0.5, h * 0.5], [w * 0.78, h * 0.22], [w * 0.22, h * 0.78]], {
+            ...baseOpts, seed: seed + 42, fill: undefined, strokeWidth: Math.max(2, el.strokeWidth),
+          });
+      result = {
+        paths: [
+          ...drawableToSpecs(box, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(mark, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'arrowUp':
+    case 'arrowDown':
+    case 'arrowLeft':
+    case 'arrowRight': {
+      let points: [number, number][];
+      if (el.type === 'arrowUp') {
+        points = [[w / 2, 0], [w, h * 0.42], [w * 0.68, h * 0.42], [w * 0.68, h], [w * 0.32, h], [w * 0.32, h * 0.42], [0, h * 0.42]];
+      } else if (el.type === 'arrowDown') {
+        points = [[w * 0.32, 0], [w * 0.68, 0], [w * 0.68, h * 0.58], [w, h * 0.58], [w / 2, h], [0, h * 0.58], [w * 0.32, h * 0.58]];
+      } else if (el.type === 'arrowLeft') {
+        points = [[0, h / 2], [w * 0.42, 0], [w * 0.42, h * 0.32], [w, h * 0.32], [w, h * 0.68], [w * 0.42, h * 0.68], [w * 0.42, h]];
+      } else {
+        points = [[w, h / 2], [w * 0.58, 0], [w * 0.58, h * 0.32], [0, h * 0.32], [0, h * 0.68], [w * 0.58, h * 0.68], [w * 0.58, h]];
+      }
+      const d = generator.polygon(points, baseOpts);
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'chevron': {
+      const d = generator.polygon(
+        [[0, 0], [w * 0.56, 0], [w, h / 2], [w * 0.56, h], [0, h], [w * 0.44, h / 2]],
+        baseOpts
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'cube': {
+      const d = generator.path(
+        `M ${w / 2} 0 L ${w} ${h * 0.25} L ${w} ${h * 0.75} L ${w / 2} ${h} L 0 ${h * 0.75} L 0 ${h * 0.25} Z M 0 ${h * 0.25} L ${w / 2} ${h * 0.5} L ${w} ${h * 0.25} M ${w / 2} ${h * 0.5} L ${w / 2} ${h}`,
+        baseOpts
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'actor': {
+      const head = generator.ellipse(w / 2, h * 0.2, Math.min(w * 0.28, h * 0.28), Math.min(w * 0.28, h * 0.28), {
+        ...baseOpts, seed: seed + 51, fill: undefined,
+      });
+      const body = generator.path(
+        `M ${w / 2} ${h * 0.34} L ${w / 2} ${h * 0.7} M ${w * 0.2} ${h * 0.48} L ${w * 0.8} ${h * 0.48} M ${w / 2} ${h * 0.7} L ${w * 0.22} ${h} M ${w / 2} ${h * 0.7} L ${w * 0.78} ${h}`,
+        { ...baseOpts, seed: seed + 52, fill: undefined }
+      );
+      result = {
+        paths: [
+          ...drawableToSpecs(head, stroke, el.strokeWidth, null, dashArray),
+          ...drawableToSpecs(body, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'doubleCircle': {
+      const outer = generator.ellipse(w / 2, h / 2, w, h, baseOpts);
+      const inner = generator.ellipse(w / 2, h / 2, w * 0.78, h * 0.78, {
+        ...baseOpts, seed: seed + 61, fill: undefined,
+      });
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(inner, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'card': {
+      const fold = Math.min(w * 0.24, h * 0.24);
+      const d = generator.path(
+        `M 0 0 L ${w - fold} 0 L ${w} ${fold} L ${w} ${h} L 0 ${h} Z M ${w - fold} 0 L ${w - fold} ${fold} L ${w} ${fold}`,
+        baseOpts
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'delay': {
+      const r = h / 2;
+      const d = generator.path(
+        `M 0 0 L ${w - r} 0 A ${r} ${r} 0 0 1 ${w - r} ${h} L 0 ${h} Z`,
+        baseOpts
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'forkJoin': {
+      const outer = generator.rectangle(0, h * 0.36, w, h * 0.28, baseOpts);
+      result = { paths: drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'multiDocument': {
+      const back = generator.rectangle(w * 0.16, 0, w * 0.76, h * 0.78, {
+        ...baseOpts, seed: seed + 71, fill: undefined,
+      });
+      const middle = generator.rectangle(w * 0.08, h * 0.1, w * 0.76, h * 0.78, {
+        ...baseOpts, seed: seed + 72, fill: undefined,
+      });
+      const front = generator.rectangle(0, h * 0.2, w * 0.76, h * 0.78, baseOpts);
+      result = {
+        paths: [
+          ...drawableToSpecs(back, stroke, el.strokeWidth, null, dashArray),
+          ...drawableToSpecs(middle, stroke, el.strokeWidth, null, dashArray),
+          ...drawableToSpecs(front, stroke, el.strokeWidth, fill, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'multiProcess': {
+      const outer = generator.rectangle(0, 0, w, h, baseOpts);
+      const left = generator.line(w * 0.14, 0, w * 0.14, h, { ...baseOpts, seed: seed + 81, fill: undefined });
+      const right = generator.line(w * 0.86, 0, w * 0.86, h, { ...baseOpts, seed: seed + 82, fill: undefined });
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(left, stroke, el.strokeWidth, null, dashArray),
+          ...drawableToSpecs(right, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'package': {
+      const d = generator.path(
+        `M 0 ${h * 0.22} L ${w * 0.28} ${h * 0.22} L ${w * 0.4} 0 L ${w} 0 L ${w} ${h} L 0 ${h} Z M ${w * 0.28} ${h * 0.22} L ${w * 0.4} ${h * 0.44} L ${w} ${h * 0.44}`,
+        baseOpts
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'component': {
+      const outer = generator.rectangle(w * 0.12, 0, w * 0.76, h, baseOpts);
+      const tabs = generator.path(
+        `M 0 ${h * 0.25} L ${w * 0.12} ${h * 0.25} L ${w * 0.12} ${h * 0.75} L 0 ${h * 0.75} Z M ${w * 0.88} ${h * 0.25} L ${w} ${h * 0.25} L ${w} ${h * 0.75} L ${w * 0.88} ${h * 0.75} Z`,
+        { ...baseOpts, seed: seed + 91, fill: undefined }
+      );
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(tabs, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'brace': {
+      const d = generator.path(
+        `M ${w * 0.72} 0 C ${w * 0.32} 0 ${w * 0.62} ${h * 0.4} ${w * 0.28} ${h / 2} C ${w * 0.62} ${h * 0.6} ${w * 0.32} ${h} ${w * 0.72} ${h}`,
+        { ...baseOpts, fill: undefined }
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, null, dashArray) };
+      break;
+    }
     case 'cylinder': {
       const ry = Math.min(18, h * 0.16);
       const bodyPath = [
