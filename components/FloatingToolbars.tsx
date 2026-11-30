@@ -277,6 +277,19 @@ export default function FloatingToolbars({
   const primarySelected = selectedElements[0] ?? null;
   const hasConnectorSelected =
     selectedElements.length > 0 && selectedElements.every((e) => e.type === 'connector');
+  const hasMixedValue = (key: keyof CanvasElement) =>
+    selectedElements.length > 1 &&
+    primarySelected !== null &&
+    selectedElements.some((element) => element[key] !== primarySelected[key]);
+  const mixedStrokeColor = hasMixedValue('strokeColor');
+  const mixedFillColor = hasMixedValue('fillColor');
+  const mixedStrokeWidth = hasMixedValue('strokeWidth');
+  const mixedFontFamily = hasMixedValue('fontFamily');
+  const mixedFontSize = hasMixedValue('fontSize');
+  const mixedOpacity = hasMixedValue('opacity');
+  const hasMixedStyles =
+    mixedStrokeColor || mixedFillColor || mixedStrokeWidth || mixedFontFamily ||
+    mixedFontSize || mixedOpacity || hasMixedValue('fillStyle') || hasMixedValue('strokeStyle');
 
   const toolBtnBase =
     'koboyo-btn w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4DA1FF]';
@@ -1072,6 +1085,14 @@ export default function FloatingToolbars({
           aria-label="Propriétés de la sélection"
           className="koboyo-toolbar fixed bottom-14 sm:bottom-4 left-1/2 -translate-x-1/2 z-20 p-1 sm:p-1.5 flex flex-wrap sm:flex-nowrap items-center justify-center gap-1 sm:gap-1.5 max-w-[calc(100vw-1rem)] sm:max-w-[calc(100vw-24rem)]"
         >
+          <div className="flex items-center gap-1.5 px-2 text-[11px] font-medium whitespace-nowrap text-[#1F2937]/70 dark:text-[#D4D4D8]/70">
+            <span>{selectedElements.length} {selectedElements.length > 1 ? 'objets' : 'objet'}</span>
+            {hasMixedStyles && (
+              <span className="rounded-md bg-[#4DA1FF]/10 px-1.5 py-0.5 text-[#2563EB] dark:text-[#4DABF7]">
+                Styles mixtes
+              </span>
+            )}
+          </div>
           {primarySelected.type !== 'image' && (
             <>
           {/* Couleur de trait */}
@@ -1087,15 +1108,19 @@ export default function FloatingToolbars({
               <span
                 className="w-4 h-4 rounded-full border border-black/20 dark:border-white/25"
                 style={{
-                  backgroundColor:
-                    primarySelected.strokeColor === 'ink'
+                  backgroundColor: mixedStrokeColor
+                    ? 'transparent'
+                    : primarySelected.strokeColor === 'ink'
                       ? theme === 'light'
                         ? '#1F2937'
                         : '#D4D4D8'
                       : primarySelected.strokeColor,
+                  backgroundImage: mixedStrokeColor
+                    ? 'repeating-linear-gradient(135deg, #4DA1FF 0 4px, transparent 4px 8px)'
+                    : undefined,
                 }}
               />
-              <span className="hidden md:inline">Trait</span>
+              <span className="hidden md:inline">{mixedStrokeColor ? 'Trait · Mixte' : 'Trait'}</span>
               <ChevronDown className="w-3 h-3 opacity-60" />
             </button>
 
@@ -1135,6 +1160,16 @@ export default function FloatingToolbars({
                     />
                   ))}
                 </div>
+                <label className="mt-3 flex items-center justify-between gap-3 text-xs">
+                  Couleur personnalisée
+                  <input
+                    type="color"
+                    aria-label="Couleur personnalisée du trait"
+                    value={primarySelected.strokeColor === 'ink' ? (theme === 'light' ? '#1F2937' : '#D4D4D8') : primarySelected.strokeColor}
+                    onChange={(event) => onUpdateSelectedStyle({ strokeColor: event.target.value })}
+                    className="h-8 w-12 cursor-pointer rounded border-0 bg-transparent p-0"
+                  />
+                </label>
               </div>
             )}
           </div>
@@ -1157,13 +1192,17 @@ export default function FloatingToolbars({
               <span
                 className="w-4 h-4 rounded border border-black/20 dark:border-white/25"
                 style={{
-                  backgroundColor:
-                    primarySelected.fillStyle === 'outline' || primarySelected.fillColor === 'none'
+                  backgroundColor: mixedFillColor
+                    ? 'transparent'
+                    : primarySelected.fillStyle === 'outline' || primarySelected.fillColor === 'none'
                       ? 'transparent'
                       : primarySelected.fillColor,
+                  backgroundImage: mixedFillColor
+                    ? 'repeating-linear-gradient(135deg, #4DA1FF 0 4px, transparent 4px 8px)'
+                    : undefined,
                 }}
               />
-              <span className="hidden md:inline">Fond</span>
+              <span className="hidden md:inline">{mixedFillColor ? 'Fond · Mixte' : 'Fond'}</span>
               <ChevronDown className="w-3 h-3 opacity-60" />
             </button>
 
@@ -1172,6 +1211,15 @@ export default function FloatingToolbars({
                 <div>
                   <p className="text-xs font-medium mb-2 opacity-70">Couleur de fond</p>
                   <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      aria-label="Supprimer le fond"
+                      title="Sans fond"
+                      onClick={() => onUpdateSelectedStyle({ fillColor: 'none', fillStyle: 'outline' })}
+                      className="w-6 h-6 rounded-md border border-dashed border-black/30 dark:border-white/40 text-xs"
+                    >
+                      ∅
+                    </button>
                     {PALETTE_COLORS.map((c) => (
                       <button
                         key={c.id}
@@ -1188,6 +1236,16 @@ export default function FloatingToolbars({
                       />
                     ))}
                   </div>
+                  <label className="mt-3 flex items-center justify-between gap-3 text-xs">
+                    Couleur personnalisée
+                    <input
+                      type="color"
+                      aria-label="Couleur personnalisée du fond"
+                      value={primarySelected.fillColor === 'none' ? '#FFFFFF' : primarySelected.fillColor}
+                      onChange={(event) => onUpdateSelectedStyle({ fillColor: event.target.value })}
+                      className="h-8 w-12 cursor-pointer rounded border-0 bg-transparent p-0"
+                    />
+                  </label>
                 </div>
 
                 <div>
@@ -1234,7 +1292,7 @@ export default function FloatingToolbars({
               className="koboyo-btn h-8 sm:h-9 px-2 sm:px-2.5 flex items-center gap-1.5 text-xs font-medium hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
             >
               <Layers className="w-3.5 h-3.5" />
-              <span className="tabular-nums">{primarySelected.strokeWidth}px</span>
+              <span className="tabular-nums">{mixedStrokeWidth ? 'Mixte' : primarySelected.strokeWidth + 'px'}</span>
               <ChevronDown className="w-3 h-3 opacity-60" />
             </button>
 
@@ -1431,9 +1489,9 @@ export default function FloatingToolbars({
             >
               <Type className="w-3.5 h-3.5" />
               <span className="hidden lg:inline truncate max-w-24">
-                {primarySelected.fontFamily}
+                {mixedFontFamily ? 'Police mixte' : primarySelected.fontFamily}
               </span>
-              <span className="tabular-nums opacity-70">{primarySelected.fontSize}</span>
+              <span className="tabular-nums opacity-70">{mixedFontSize ? '—' : primarySelected.fontSize}</span>
               <ChevronDown className="w-3 h-3 opacity-60" />
             </button>
 
@@ -1445,7 +1503,7 @@ export default function FloatingToolbars({
                   </label>
                   <select
                     aria-label="Police du texte"
-                    value={primarySelected.fontFamily}
+                    value={mixedFontFamily ? '' : primarySelected.fontFamily}
                     onChange={(e) =>
                       onUpdateSelectedStyle({
                         fontFamily: e.target.value as FontFamilyName,
@@ -1453,6 +1511,7 @@ export default function FloatingToolbars({
                     }
                     className="w-full rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C1F] px-2.5 py-1.5 text-xs outline-none"
                   >
+                    {mixedFontFamily && <option value="" disabled>Plusieurs polices</option>}
                     {FONT_OPTIONS.map((f) => (
                       <option key={f.value} value={f.value}>
                         {f.label}
@@ -1603,25 +1662,7 @@ export default function FloatingToolbars({
                   </div>
                 )}
 
-                {primarySelected.type === 'embed' && (
-                  <div>
-                    <label className="text-xs font-medium mb-1.5 block opacity-70">Adresse de la page à intégrer</label>
-                    <input
-                      type="url"
-                      defaultValue={primarySelected.embedUrl ?? ''}
-                      placeholder="https://exemple.com"
-                      onBlur={(event) => {
-                        onUpdateSelectedStyle({
-                          embedUrl: getSafeExternalUrl(event.currentTarget.value) ?? '',
-                        });
-                      }}
-                      className="w-full rounded-lg border border-black/10 dark:border-white/10 bg-transparent px-2.5 py-2 text-xs outline-none focus:ring-2 focus:ring-blue-500/40"
-                    />
-                    <p className="text-[10px] opacity-55 mt-1">Certaines pages interdisent l&apos;affichage dans une iframe. Dans ce cas, ouvre le lien depuis le menu contextuel.</p>
-                  </div>
-                )}
-
-                {primarySelected.type === 'table' && (
+remove duplicate embed field                {primarySelected.type === 'table' && (
                   <p className="text-[10px] opacity-55">
                     Double-clique sur le tableau pour modifier son contenu : une ligne par rangée, les cellules séparées par une tabulation.
                   </p>
@@ -1750,7 +1791,7 @@ export default function FloatingToolbars({
               className={`koboyo-btn h-8 sm:h-9 px-2 flex items-center gap-1 text-xs ${activeStylePopover === 'opacity' ? toolBtnActive : toolBtnIdle}`}
             >
               <Circle className="w-3.5 h-3.5" />
-              <span>{Math.round((primarySelected.opacity ?? 1) * 100)}%</span>
+              <span>{mixedOpacity ? 'Mixte' : Math.round((primarySelected.opacity ?? 1) * 100) + '%'}</span>
             </button>
             {activeStylePopover === 'opacity' && (
               <div className="koboyo-toolbar absolute bottom-12 right-0 p-3 w-52 z-30 space-y-2">
