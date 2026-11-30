@@ -513,6 +513,16 @@ export default function CanvasBoard({
 
   // Native non-passive wheel listener for smooth cursor-anchored zoom without passive-listener errors
   useEffect(() => {
+    const cancelLasso = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || interactionRef.current.mode !== 'lasso') return;
+      interactionRef.current = { mode: 'idle' };
+      setLassoPoints([]);
+    };
+    window.addEventListener('keydown', cancelLasso);
+    return () => window.removeEventListener('keydown', cancelLasso);
+  }, []);
+
+  useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
