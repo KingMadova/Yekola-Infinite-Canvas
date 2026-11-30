@@ -42,7 +42,7 @@ const SHORTCUT_GROUPS: {
     items: [
       { label: 'Créer une forme liée à droite', keys: ['Tab'] },
       { label: 'Éditer le texte', keys: ['Entrée / Double-clic'] },
-      { label: 'Déplacer de 1 px / 10 px', keys: ['Flèches', 'Shift + Flèches'] },
+      { label: 'Déplacer de 1 / 10 / 100 px', keys: ['Flèches', 'Shift + Flèches', 'Ctrl + Shift + Flèches'] },
       { label: 'Dupliquer', keys: ['Ctrl', 'D'] },
       { label: 'Dupliquer au glisser', keys: ['Alt', 'Glisser'] },
       { label: 'Grouper / Dégrouper', keys: ['Ctrl', 'G / Shift + G'] },
