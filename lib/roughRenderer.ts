@@ -271,7 +271,8 @@ export function generateElementPaths(
     const showEndArrow = el.connectorArrowEnd !== false;
     const showStartArrow = el.connectorArrowStart === true;
     const seed = el.seed || 1;
-    const key = `conn|${theme}|${start.x},${start.y}|${end.x},${end.y}|${connStyle}|${showStartArrow ? 1 : 0}|${showEndArrow ? 1 : 0}|${stroke}|${el.strokeWidth}|${el.strokeStyle}|${seed}`;
+    const waypointKey = (el.connectorPoints ?? []).map((point) => `${point.x},${point.y}`).join(';');
+    const key = `conn|${theme}|${start.x},${start.y}|${end.x},${end.y}|${connStyle}|${waypointKey}|${showStartArrow ? 1 : 0}|${showEndArrow ? 1 : 0}|${stroke}|${el.strokeWidth}|${el.strokeStyle}|${seed}`;
 
     const cached = getFromLru(key);
     if (cached) return cached;
@@ -285,7 +286,7 @@ export function generateElementPaths(
       fill: undefined,
     };
 
-    const polyline = getConnectorPolyline(start, end, connStyle);
+    const polyline = getConnectorPolyline(start, end, connStyle, el.connectorPoints);
     const pairs: [number, number][] = polyline.map((p) => [p.x, p.y]);
     const drawable = generator.linearPath(pairs, baseOpts);
     const linePaths = drawableToSpecs(drawable, stroke, el.strokeWidth, null, dashArray);
