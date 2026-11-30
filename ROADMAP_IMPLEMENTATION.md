@@ -37,7 +37,7 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - [x] Ajouter des waypoints, les poignées de déplacement et le positionnement des libellés le long du trajet.
 - [x] Flèches de début/fin, ligne simple, pointillée et libellés.
 - [ ] Ancrages fiables sur les formes, recalculés après déplacement, redimensionnement et rotation.
-- [ ] Création rapide d'un nœud lié avec Tab et points d'ancrage visibles au survol.
+- [x] Création rapide d'un nœud lié avec Tab et points d'ancrage cardinaux visibles au survol avec l'outil connecteur.
 
 **Critère de sortie :** le chemin affiché, le hit-testing, les poignées, l'édition, l'export SVG/PNG et les bindings utilisent la même géométrie.
 
@@ -88,7 +88,7 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - Icônes : architecture multi-fournisseur préparée ; fournisseur Koboyo verrouillé en attente d'autorisation écrite.
 - P0 : culling viewport + marge, index spatial uniforme pour culling/hit-testing/snapping, tests LRU RoughJS et requête spatiale 1k éléments ; waypoints préservés au déplacement clavier ; benchmark navigateur 1k–10k et vérification visuelle des gestes encore nécessaires.
 - P1 : catalogue de formes étendu, registre, menu contextuel et barre de propriétés filtrée selon le type livrés ; ancres échantillonnées ajoutées pour plusieurs contours courbes, d'autres formes organiques restent à valider.
-- P2 : connecteurs courbes et multi-points, insertion/déplacement de waypoints, midpoint de libellé basé sur la longueur du trajet.
+- P2 : connecteurs courbes et multi-points, insertion/déplacement de waypoints, midpoint de libellé, flèches début/fin et prévisualisation des ancres cardinales au survol ; validation complète des contours après resize/rotation encore à faire.
 - P3 : Markdown inline sûr, styles de texte, alignements, marges, espacement, opacité, géométrie et URL HTTP(S) ; champs conservés à l'import JSON.
 - P4 : tableaux, graphiques, frames appareils/navigateur, swimlanes, composants wireframe, sélection au lasso et aperçu web sandboxé ajoutés ; le contenu iframe n'est pas garanti hors ligne.
 - P5 : référence DSL détaillée, diagnostics ligne par ligne, validation des blocs, alias BPMN/state-machine/wireframe, compilation chart vers objet éditable et sérialisation chart/flowchart ; synchronisation ciblée des groupes conservée. Aller-retour multi-types reste incomplet.
