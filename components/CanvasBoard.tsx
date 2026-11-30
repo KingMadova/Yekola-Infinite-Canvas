@@ -537,6 +537,7 @@ export default function CanvasBoard({
       const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
       const worldPt = screenToWorld(screenPt, viewport);
       if (e.button === 2) {
+        suppressContextMenuRef.current = false;
         e.currentTarget.setPointerCapture(e.pointerId);
         interactionRef.current = {
           mode: 'pan',
@@ -906,7 +907,10 @@ export default function CanvasBoard({
       if (state.mode === 'pan') {
         const dx = screenPt.x - state.startScreen.x;
         const dy = screenPt.y - state.startScreen.y;
-        if (Math.hypot(dx, dy) > 4) state.hasMoved = true;
+        if (Math.hypot(dx, dy) > 4) {
+          state.hasMoved = true;
+          if (state.button === 2) suppressContextMenuRef.current = true;
+        }
         const nextVp: ViewportState = {
           ...currentVp,
           panX: state.initialPan.x + dx,
@@ -1133,9 +1137,6 @@ export default function CanvasBoard({
         applyPointerMove(finalPt);
       }
 
-      if (state.mode === 'pan' && state.button === 2 && state.hasMoved) {
-        suppressContextMenuRef.current = true;
-      }
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
