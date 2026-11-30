@@ -777,6 +777,10 @@ export default function CanvasBoard({
             : [...selectedIds, hit.id];
         } else if (selectedSet.has(hit.id)) {
           nextSelected = selectedIds;
+        } else if (hit.groupId) {
+          nextSelected = elementsRef.current
+            .filter((element) => element.groupId === hit.groupId)
+            .map((element) => element.id);
         } else {
           nextSelected = [hit.id];
         }
