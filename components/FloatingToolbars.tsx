@@ -574,6 +574,19 @@ export default function FloatingToolbars({
 
         <button
           type="button"
+          aria-label="Commentaire (C)"
+          title="Ajouter un commentaire (C)"
+          onClick={() => {
+            closeLeftPopovers();
+            onSelectTool('comment');
+          }}
+          className={`${toolBtnBase} ${activeTool === 'comment' ? toolBtnActive : toolBtnIdle}`}
+        >
+          <MessageCircle className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
           aria-label="Insérer un tableau"
           title="Insérer un tableau"
           onClick={() => {
