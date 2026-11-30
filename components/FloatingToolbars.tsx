@@ -1260,7 +1260,7 @@ export default function FloatingToolbars({
             </button>
 
             {activeStylePopover === 'text' && (
-              <div className="koboyo-toolbar absolute bottom-12 right-0 sm:left-0 p-3 w-64 z-30 space-y-3">
+              <div className="koboyo-toolbar absolute bottom-12 right-0 sm:left-0 p-3 w-72 max-h-[70vh] overflow-y-auto z-30 space-y-3">
                 <div>
                   <label className="block text-xs font-medium mb-1.5 opacity-70">
                     Police
@@ -1298,6 +1298,103 @@ export default function FloatingToolbars({
                         {sz}
                       </button>
                     ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-xs font-medium mb-1.5 opacity-70">Format</p>
+                  <div className="grid grid-cols-4 gap-1">
+                    <button type="button" onClick={() => onUpdateSelectedStyle({ bold: !primarySelected.bold })} className={`koboyo-btn py-1.5 text-xs font-bold ${primarySelected.bold ? toolBtnActive : toolBtnIdle}`}>B</button>
+                    <button type="button" onClick={() => onUpdateSelectedStyle({ italic: !primarySelected.italic })} className={`koboyo-btn py-1.5 text-xs italic ${primarySelected.italic ? toolBtnActive : toolBtnIdle}`}>I</button>
+                    <button type="button" onClick={() => onUpdateSelectedStyle({ underline: !primarySelected.underline })} className={`koboyo-btn py-1.5 text-xs underline ${primarySelected.underline ? toolBtnActive : toolBtnIdle}`}>U</button>
+                    <button type="button" onClick={() => onUpdateSelectedStyle({ strikethrough: !primarySelected.strikethrough })} className={`koboyo-btn py-1.5 text-xs line-through ${primarySelected.strikethrough ? toolBtnActive : toolBtnIdle}`}>S</button>
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-xs font-medium mb-1.5 opacity-70">Alignement horizontal</p>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(['left', 'center', 'right'] as const).map((alignment) => (
+                      <button
+                        key={alignment}
+                        type="button"
+                        onClick={() => onUpdateSelectedStyle({ textAlign: alignment })}
+                        className={`koboyo-btn py-1.5 text-xs ${(primarySelected.textAlign ?? (primarySelected.type === 'text' ? 'left' : 'center')) === alignment ? toolBtnActive : toolBtnIdle}`}
+                      >
+                        {alignment === 'left' ? 'Gauche' : alignment === 'center' ? 'Centre' : 'Droite'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-xs font-medium mb-1.5 opacity-70">Alignement vertical</p>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(['top', 'middle', 'bottom'] as const).map((alignment) => (
+                      <button
+                        key={alignment}
+                        type="button"
+                        onClick={() => onUpdateSelectedStyle({ verticalAlign: alignment })}
+                        className={`koboyo-btn py-1.5 text-xs ${(primarySelected.verticalAlign ?? 'middle') === alignment ? toolBtnActive : toolBtnIdle}`}
+                      >
+                        {alignment === 'top' ? 'Haut' : alignment === 'middle' ? 'Milieu' : 'Bas'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-xs font-medium mb-1.5 opacity-70">Marge intérieure</p>
+                  <div className="grid grid-cols-3 gap-1">
+                    {([{ value: 6, label: 'S' }, { value: 16, label: 'M' }, { value: 32, label: 'L' }] as const).map((item) => (
+                      <button
+                        key={item.value}
+                        type="button"
+                        onClick={() => onUpdateSelectedStyle({ textPadding: item.value })}
+                        className={`koboyo-btn py-1.5 text-xs ${(primarySelected.textPadding ?? 8) === item.value ? toolBtnActive : toolBtnIdle}`}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-xs font-medium mb-1.5 opacity-70">Hauteur de ligne</p>
+                  <div className="grid grid-cols-4 gap-1">
+                    {[1, 1.25, 1.5, 2].map((value) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => onUpdateSelectedStyle({ lineHeight: value })}
+                        className={`koboyo-btn py-1.5 text-xs tabular-nums ${(primarySelected.lineHeight ?? 1.25) === value ? toolBtnActive : toolBtnIdle}`}
+                      >
+                        {value}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-xs font-medium mb-1.5 opacity-70">Espacement des lettres</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      aria-label="Réduire l'espacement des lettres"
+                      onClick={() => onUpdateSelectedStyle({ letterSpacing: Math.max(-1.5, (primarySelected.letterSpacing ?? 0) - 0.25) })}
+                      className={`koboyo-btn px-3 py-1.5 text-xs ${toolBtnIdle}`}
+                    >
+                      −
+                    </button>
+                    <span className="text-xs tabular-nums">{(primarySelected.letterSpacing ?? 0).toFixed(2)} px</span>
+                    <button
+                      type="button"
+                      aria-label="Augmenter l'espacement des lettres"
+                      onClick={() => onUpdateSelectedStyle({ letterSpacing: Math.min(4, (primarySelected.letterSpacing ?? 0) + 0.25) })}
+                      className={`koboyo-btn px-3 py-1.5 text-xs ${toolBtnIdle}`}
+                    >
+                      +
+                    </button>
                   </div>
                 </div>
               </div>
