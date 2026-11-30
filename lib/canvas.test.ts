@@ -397,6 +397,7 @@ test('expanded native shape catalog produces SVG paths', () => {
     'wireImage',
     'wireTextArea',
     'wireModal',
+    'stepBadge',
   ];
 
   for (const type of shapeTypes) {
