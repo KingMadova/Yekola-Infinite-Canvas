@@ -136,6 +136,14 @@ function InlineTextEditor({
   fontSize,
   color,
   backgroundColor,
+  textAlign,
+  textPadding,
+  lineHeight,
+  letterSpacing,
+  bold,
+  italic,
+  underline,
+  strikethrough,
   onCommit,
 }: {
   initialText: string;
@@ -144,6 +152,14 @@ function InlineTextEditor({
   fontSize: number;
   color: string;
   backgroundColor: string;
+  textAlign: 'left' | 'center' | 'right';
+  textPadding: number;
+  lineHeight: number;
+  letterSpacing: number;
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  strikethrough: boolean;
   onCommit: (nextText: string) => void;
 }) {
   const [text, setText] = useState(initialText);
@@ -154,6 +170,22 @@ function InlineTextEditor({
     textareaRef.current?.select();
   }, []);
 
+  const wrapSelection = (prefix: string, suffix = prefix) => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const selected = text.slice(start, end);
+    const nextText = `${text.slice(0, start)}${prefix}${selected}${suffix}${text.slice(end)}`;
+    setText(nextText);
+    const nextStart = start + prefix.length;
+    const nextEnd = nextStart + selected.length;
+    requestAnimationFrame(() => {
+      textarea.focus();
+      textarea.setSelectionRange(nextStart, nextEnd);
+    });
+  };
+
   return (
     <textarea
       ref={textareaRef}
@@ -162,6 +194,29 @@ function InlineTextEditor({
       onChange={(e) => setText(e.target.value)}
       onBlur={() => onCommit(text)}
       onKeyDown={(e) => {
+        if ((e.metaKey || e.ctrlKey) && !e.altKey) {
+          const key = e.key.toLowerCase();
+          if (key === 'b') {
+            e.preventDefault();
+            wrapSelection('**');
+            return;
+          }
+          if (key === 'i') {
+            e.preventDefault();
+            wrapSelection('*');
+            return;
+          }
+          if (key === 'u') {
+            e.preventDefault();
+            wrapSelection('__');
+            return;
+          }
+          if (key === 'x' && e.shiftKey) {
+            e.preventDefault();
+            wrapSelection('~~');
+            return;
+          }
+        }
         if (e.key === 'Escape') {
           e.preventDefault();
           onCommit(text);
@@ -179,7 +234,15 @@ function InlineTextEditor({
         transform: `rotate(${(editingRect.angle * 180) / Math.PI}deg)`,
         fontFamily,
         fontSize: `${fontSize}px`,
-        lineHeight: 1.25,
+        fontWeight: bold ? 'bold' : undefined,
+        fontStyle: italic ? 'italic' : undefined,
+        textDecoration: [underline ? 'underline' : null, strikethrough ? 'line-through' : null]
+          .filter(Boolean)
+          .join(' ') || undefined,
+        textAlign,
+        lineHeight,
+        letterSpacing: `${letterSpacing}px`,
+        padding: `${textPadding}px`,
         color,
         backgroundColor,
       }}
@@ -1199,6 +1262,14 @@ export default function CanvasBoard({
           fontSize={editingEl.fontSize * viewport.zoom}
           color={resolveStrokeColor(editingEl.strokeColor, theme)}
           backgroundColor={editingEl.type === 'connector' ? tokens.canvasBg : 'transparent'}
+          textAlign={editingEl.textAlign ?? (editingEl.type === 'text' ? 'left' : 'center')}
+          textPadding={(editingEl.textPadding ?? 8) * viewport.zoom}
+          lineHeight={editingEl.lineHeight ?? 1.25}
+          letterSpacing={editingEl.letterSpacing ?? 0}
+          bold={editingEl.bold ?? false}
+          italic={editingEl.italic ?? false}
+          underline={editingEl.underline ?? false}
+          strikethrough={editingEl.strikethrough ?? false}
           onCommit={commitInlineText}
         />
       )}
