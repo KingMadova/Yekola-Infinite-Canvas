@@ -291,6 +291,33 @@ test('Diagram-as-Code compiles chart directives into editable chart objects', ()
   }
 });
 
+test('BPMN and state-machine DSL map semantic nodes to native shapes', () => {
+  const bpmn = compileDiagramToElements([
+    'bpmn',
+    'Start [startEvent]',
+    'Review [userTask]',
+    'Decision [exclusiveGateway]',
+    'Finish [endEvent]',
+    'Start -> Review -> Decision -> Finish',
+  ].join('\n'));
+  assert.deepEqual(
+    bpmn.filter((element) => element.type !== 'connector').map((element) => element.type),
+    ['ellipse', 'rectangle', 'diamond', 'doubleCircle']
+  );
+
+  const stateMachine = compileDiagramToElements([
+    'statemachine',
+    'Initial [initialState]',
+    'Working [state]',
+    'Final [finalState]',
+    'Initial -> Working -> Final',
+  ].join('\n'));
+  assert.deepEqual(
+    stateMachine.filter((element) => element.type !== 'connector').map((element) => element.type),
+    ['ellipse', 'rectangle', 'doubleCircle']
+  );
+});
+
 test('inline Markdown parses safe text formatting without HTML', () => {
   const runs = parseInlineMarkdown('A **bold** *italic* __underlined__ ~~removed~~ `code`');
   assert.deepEqual(runs, [
