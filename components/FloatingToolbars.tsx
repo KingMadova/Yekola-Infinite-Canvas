@@ -82,7 +82,7 @@ import {
   ThemeMode,
   ToolType,
  } from '@/types/canvas';
-import { getSafeExternalUrl } from '@/lib/richText';
+import { getSafeEmbedUrl, getSafeExternalUrl } from '@/lib/richText';
 
 interface FloatingToolbarsProps {
   title: string;
@@ -1495,6 +1495,33 @@ export default function FloatingToolbars({
                   </label>
                   <p className="text-[10px] opacity-55">Seules les adresses HTTP et HTTPS sont acceptées.</p>
                 </div>
+
+                {primarySelected.type === 'embed' && (
+                  <div>
+                    <label className="block text-xs font-medium mb-1.5 opacity-70">
+                      Adresse du contenu intégré
+                      <input
+                        key={`${primarySelected.id}-embed-url`}
+                        type="url"
+                        defaultValue={primarySelected.embedUrl ?? ''}
+                        placeholder="https://…"
+                        onBlur={(event) => {
+                          const safeUrl = getSafeEmbedUrl(event.target.value.trim());
+                          if (safeUrl) {
+                            onUpdateSelectedStyle({
+                              embedUrl: safeUrl,
+                              text: new URL(safeUrl).hostname,
+                            });
+                          }
+                        }}
+                        className="mt-1 w-full rounded-md border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C1F] px-2 py-1.5 text-xs"
+                      />
+                    </label>
+                    <p className="text-[10px] opacity-55">
+                      Le site doit autoriser l’affichage dans une iframe.
+                    </p>
+                  </div>
+                )}
 
                 {primarySelected.type === 'table' && (
                   <p className="text-[10px] opacity-55">
