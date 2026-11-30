@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownToLine,
@@ -236,6 +236,7 @@ export default function FloatingToolbars({
   onSelectConnectorStyle,
   onOpenIcons,
   onImportImageFile,
+  onCreateEmbed,
   onUndo,
   onRedo,
   onZoomIn,
@@ -321,6 +322,26 @@ export default function FloatingToolbars({
     }
     return null;
   };
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'w' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
+        target?.isContentEditable
+      ) return;
+      event.preventDefault();
+      setEmbedError('');
+      setEmbedDialogOpen(true);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const canShowInstall = !isInstalled && (isInstallable || isIOS);
 
