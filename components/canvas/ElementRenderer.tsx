@@ -14,12 +14,14 @@ interface CanvasElementItemProps {
   element: CanvasElement;
   theme: ThemeMode;
   isEditing: boolean;
+  isSelected: boolean;
 }
 
 export const CanvasElementItem = React.memo(function CanvasElementItem({
   element: el,
   theme,
   isEditing,
+  isSelected,
 }: CanvasElementItemProps) {
   const stroke = resolveStrokeColor(el.strokeColor, theme);
 
@@ -317,7 +319,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
           <foreignObject x={2} y={2} width={Math.max(0, el.width - 4)} height={Math.max(0, el.height - 4)}>
             <div
               xmlns="http://www.w3.org/1999/xhtml"
-              style={{ width: '100%', height: '100%', overflow: 'hidden', pointerEvents: 'none' }}
+              style={{ width: '100%', height: '100%', overflow: 'hidden', pointerEvents: isSelected ? 'auto' : 'none' }}
             >
               <iframe
                 src={safeEmbedUrl}
@@ -325,7 +327,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
                 sandbox="allow-scripts allow-forms"
                 referrerPolicy="no-referrer"
                 loading="lazy"
-                style={{ width: '100%', height: '100%', border: 0, pointerEvents: 'none' }}
+                style={{ width: '100%', height: '100%', border: 0, pointerEvents: isSelected ? 'auto' : 'none' }}
               />
             </div>
           </foreignObject>
