@@ -27,6 +27,7 @@ import {
 } from '@/lib/geometry';
 import { exportCanvasAsPng, exportCanvasAsSvg, exportDocumentAsJson } from '@/lib/exportUtils';
 import { mergeDiagramElements } from '@/lib/diagramApply';
+import { getSafeEmbedUrl } from '@/lib/richText';
 import {
   bootstrapBoardsFromStorage,
   createNewBoardRecord,
@@ -594,6 +595,43 @@ function WhiteboardWorkspace() {
     [commitElements, styleDefaults.fontFamily]
   );
 
+  const handleCreateEmbed = useCallback(
+    (rawUrl: string) => {
+      const currentBoard = activeBoardRef.current;
+      const embedUrl = getSafeEmbedUrl(rawUrl);
+      if (!currentBoard || !embedUrl) return;
+
+      const cx = typeof window !== 'undefined' ? window.innerWidth / 2 : 720;
+      const cy = typeof window !== 'undefined' ? window.innerHeight / 2 : 450;
+      const worldCenter = screenToWorld({ x: cx, y: cy }, currentBoard.viewport);
+      const width = 480;
+      const height = 300;
+      const id = makeId('embed');
+      const newElement: CanvasElement = {
+        id,
+        type: 'embed',
+        x: worldCenter.x - width / 2,
+        y: worldCenter.y - height / 2,
+        width,
+        height,
+        angle: 0,
+        seed: makeSeed(),
+        strokeColor: styleDefaults.strokeColor,
+        fillColor: '#F8FAFC',
+        fillStyle: 'solid',
+        strokeWidth: 1.75,
+        strokeStyle: 'solid',
+        fontFamily: styleDefaults.fontFamily,
+        fontSize: 18,
+        text: new URL(embedUrl).hostname,
+        embedUrl,
+      };
+      commitElements([...currentBoard.elements, newElement], [id]);
+      setActiveTool('select');
+    },
+    [commitElements, styleDefaults.fontFamily, styleDefaults.strokeColor]
+  );
+
   // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1026,6 +1064,7 @@ function WhiteboardWorkspace() {
         }
         onOpenIcons={() => setIconsOpen(true)}
         onImportImageFile={(file) => void handleImportImageFile(file)}
+        onCreateEmbed={handleCreateEmbed}
         onUndo={handleUndo}
         onRedo={handleRedo}
         onZoomIn={() => handleZoomBy(1.15)}
