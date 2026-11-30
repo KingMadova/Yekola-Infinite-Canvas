@@ -8,6 +8,7 @@ import {
   getConnectorMidpoint,
   getConnectorPolyline,
   getElementBounds,
+  getGroupBounds,
   getEdgeAnchorPoint,
   isBoundsIntersectingPolygon,
   isPolylineIntersectingPolygon,
