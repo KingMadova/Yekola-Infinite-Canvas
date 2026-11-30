@@ -202,6 +202,15 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
           groupId: 'group-1',
         },
         {
+          id: 'table-1',
+          type: 'table',
+          x: 20,
+          y: 30,
+          width: 300,
+          height: 180,
+          text: 'Nom\tValeur\nA\t10',
+        },
+        {
           id: 'multi-connector',
           type: 'connector',
           x: 0,
@@ -223,8 +232,10 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
   assert.equal(withRichText?.elements[0].bold, true);
   assert.equal(withRichText?.elements[0].linkUrl, 'https://example.com');
   assert.equal(withRichText?.elements[0].groupId, 'group-1');
-  assert.equal(withRichText?.elements[1].connectorStyle, 'multi');
-  assert.deepEqual(withRichText?.elements[1].connectorPoints, [
+  assert.equal(withRichText?.elements[1].type, 'table');
+  assert.equal(withRichText?.elements[1].text, 'Nom\tValeur\nA\t10');
+  assert.equal(withRichText?.elements[2].connectorStyle, 'multi');
+  assert.deepEqual(withRichText?.elements[2].connectorPoints, [
     { x: 40, y: 10 },
     { x: 60, y: 50 },
   ]);
