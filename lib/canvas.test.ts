@@ -88,6 +88,23 @@ test('rotated elements expose conservative world bounds for culling and group fi
   assert.deepEqual(rotatedOnlyArea.map((element) => element.id), ['rotated']);
 });
 
+test('shape hit testing follows polygon outlines instead of rectangular bounds', () => {
+  const diamond = makeRect('diamond-hit', 0, 0, 100, 100);
+  diamond.type = 'diamond';
+  assert.equal(isPointInElement({ x: 5, y: 5 }, diamond, new Map()), false);
+  assert.equal(isPointInElement({ x: 50, y: 10 }, diamond, new Map()), true);
+
+  const triangle = makeRect('triangle-hit', 0, 0, 100, 100);
+  triangle.type = 'triangle';
+  assert.equal(isPointInElement({ x: 5, y: 5 }, triangle, new Map()), false);
+  assert.equal(isPointInElement({ x: 50, y: 10 }, triangle, new Map()), true);
+
+  const star = makeRect('star-hit', 0, 0, 100, 100);
+  star.type = 'star';
+  assert.equal(isPointInElement({ x: 50, y: 50 }, star, new Map()), true);
+  assert.equal(isPointInElement({ x: 2, y: 2 }, star, new Map()), false);
+});
+
 test('spatial index narrows a 1,000-element canvas to nearby candidates', () => {
   const elements = Array.from({ length: 1000 }, (_, index) =>
     makeRect(`grid-${index}`, (index % 50) * 220, Math.floor(index / 50) * 140)
