@@ -175,6 +175,72 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
     })
   );
   assert.equal(withDiagramGroup?.elements[0].diagramGroupId, 'diagram-panel-1');
+
+  const withRichText = validateCanvasDocumentPayload(
+    JSON.stringify({
+      title: 'Rich text and new shapes',
+      elements: [
+        {
+          id: 'heart-node',
+          type: 'heart',
+          x: 0,
+          y: 0,
+          width: 120,
+          height: 100,
+          text: '**Important**',
+          textAlign: 'right',
+          verticalAlign: 'bottom',
+          textPadding: 16,
+          lineHeight: 1.5,
+          letterSpacing: 0.5,
+          bold: true,
+          italic: true,
+          underline: true,
+          strikethrough: false,
+          opacity: 0.7,
+          linkUrl: 'https://example.com',
+        },
+        {
+          id: 'multi-connector',
+          type: 'connector',
+          x: 0,
+          y: 0,
+          width: 100,
+          height: 60,
+          connectorStyle: 'multi',
+          connectorPoints: [{ x: 40, y: 10 }, { x: 60, y: 50 }],
+        },
+      ],
+    })
+  );
+  assert.equal(withRichText?.elements[0].type, 'heart');
+  assert.equal(withRichText?.elements[0].textAlign, 'right');
+  assert.equal(withRichText?.elements[0].verticalAlign, 'bottom');
+  assert.equal(withRichText?.elements[0].textPadding, 16);
+  assert.equal(withRichText?.elements[0].lineHeight, 1.5);
+  assert.equal(withRichText?.elements[0].letterSpacing, 0.5);
+  assert.equal(withRichText?.elements[0].bold, true);
+  assert.equal(withRichText?.elements[0].linkUrl, 'https://example.com');
+  assert.equal(withRichText?.elements[1].connectorStyle, 'multi');
+  assert.deepEqual(withRichText?.elements[1].connectorPoints, [
+    { x: 40, y: 10 },
+    { x: 60, y: 50 },
+  ]);
+
+  const withUnsafeLink = validateCanvasDocumentPayload(
+    JSON.stringify({
+      elements: [{
+        id: 'unsafe-link',
+        type: 'rectangle',
+        x: 0,
+        y: 0,
+        width: 100,
+        height: 60,
+        linkUrl: 'javascript:alert(1)',
+      }],
+    })
+  );
+  assert.equal(withUnsafeLink?.elements[0].linkUrl, undefined);
 });
 
 test('validateAndMaterializeImportedJson imports valid board and materializes image blobs into IndexedDB', async () => {
