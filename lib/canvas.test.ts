@@ -305,6 +305,13 @@ test('expanded native shape catalog produces SVG paths', () => {
     'package',
     'component',
     'brace',
+    'phoneFrame',
+    'tabletFrame',
+    'browserFrame',
+    'desktopFrame',
+    'swimlane',
+    'verticalSwimlane',
+    'boundary',
   ];
 
   for (const type of shapeTypes) {
