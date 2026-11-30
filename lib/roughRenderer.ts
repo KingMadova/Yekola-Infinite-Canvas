@@ -730,6 +730,141 @@ export function generateElementPaths(
       result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, null, '8 6') };
       break;
     }
+    case 'wireButton':
+    case 'wireInput':
+    case 'wireDropdown':
+    case 'wireAlert':
+    case 'wireTextArea':
+    case 'wireModal':
+    case 'wireNavbar':
+    case 'wireTabs':
+    case 'wireCard': {
+      const outer = generator.rectangle(0, 0, w, h, baseOpts);
+      const detailsPath =
+        el.type === 'wireInput'
+          ? `M ${w * 0.08} ${h * 0.78} H ${w * 0.92}`
+          : el.type === 'wireDropdown'
+          ? `M ${w * 0.82} ${h * 0.42} L ${w * 0.9} ${h * 0.58} L ${w * 0.98} ${h * 0.42}`
+          : el.type === 'wireAlert'
+          ? `M ${w * 0.12} ${h * 0.28} V ${h * 0.58} M ${w * 0.12} ${h * 0.72} V ${h * 0.73}`
+          : el.type === 'wireTextArea'
+          ? `M ${w * 0.08} ${h * 0.24} H ${w * 0.92} M ${w * 0.08} ${h * 0.42} H ${w * 0.82} M ${w * 0.08} ${h * 0.6} H ${w * 0.9} M ${w * 0.08} ${h * 0.78} H ${w * 0.62}`
+          : el.type === 'wireModal'
+          ? `M 0 ${h * 0.2} H ${w} M ${w * 0.08} ${h * 0.4} H ${w * 0.92} M ${w * 0.08} ${h * 0.58} H ${w * 0.82} M ${w * 0.08} ${h * 0.76} H ${w * 0.88}`
+          : el.type === 'wireNavbar'
+          ? `M 0 ${h * 0.82} H ${w} M ${w * 0.2} 0 V ${h * 0.82} M ${w * 0.8} 0 V ${h * 0.82}`
+          : el.type === 'wireTabs'
+          ? `M 0 ${h * 0.28} H ${w} M ${w * 0.25} 0 V ${h * 0.28} M ${w * 0.5} 0 V ${h * 0.28} M ${w * 0.75} 0 V ${h * 0.28}`
+          : el.type === 'wireCard'
+          ? `M 0 ${h * 0.24} H ${w} M ${w * 0.08} ${h * 0.38} H ${w * 0.92} M ${w * 0.08} ${h * 0.52} H ${w * 0.78} M ${w * 0.08} ${h * 0.68} H ${w * 0.86}`
+          : '';
+      const details = detailsPath
+        ? generator.path(detailsPath, { ...baseOpts, seed: seed + 151, fill: undefined })
+        : null;
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray),
+          ...(details ? drawableToSpecs(details, stroke, el.strokeWidth, null, dashArray) : []),
+        ],
+      };
+      break;
+    }
+    case 'wireCheckbox': {
+      const box = generator.rectangle(0, 0, Math.min(w, h), Math.min(w, h), baseOpts);
+      const tick = generator.path(
+        `M ${w * 0.12} ${h * 0.52} L ${w * 0.28} ${h * 0.72} L ${w * 0.58} ${h * 0.24}`,
+        { ...baseOpts, seed: seed + 161, fill: undefined }
+      );
+      result = {
+        paths: [
+          ...drawableToSpecs(box, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(tick, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'wireRadio': {
+      const outer = generator.ellipse(Math.min(w, h) / 2, h / 2, Math.min(w, h) * 0.78, Math.min(w, h) * 0.78, baseOpts);
+      const inner = generator.ellipse(Math.min(w, h) / 2, h / 2, Math.min(w, h) * 0.34, Math.min(w, h) * 0.34, {
+        ...baseOpts, seed: seed + 162,
+      });
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(inner, stroke, el.strokeWidth, stroke, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'wireToggle': {
+      const r = h / 2;
+      const outer = generator.path(
+        `M ${r} 0 H ${w - r} A ${r} ${r} 0 0 1 ${w - r} ${h} H ${r} A ${r} ${r} 0 0 1 ${r} 0 Z`,
+        baseOpts
+      );
+      const knob = generator.ellipse(w - r, r, h * 0.72, h * 0.72, {
+        ...baseOpts, seed: seed + 163, fill: undefined,
+      });
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(knob, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'wireBadge': {
+      const r = h / 2;
+      const d = generator.path(
+        `M ${r} 0 H ${w - r} A ${r} ${r} 0 0 1 ${w - r} ${h} H ${r} A ${r} ${r} 0 0 1 ${r} 0 Z`,
+        baseOpts
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'wireProgress': {
+      const outer = generator.rectangle(0, 0, w, h, baseOpts);
+      const progress = generator.rectangle(w * 0.02, h * 0.12, w * 0.62, h * 0.76, {
+        ...baseOpts, seed: seed + 171,
+      });
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, null, dashArray),
+          ...drawableToSpecs(progress, stroke, 0, fill ?? stroke, undefined),
+        ],
+      };
+      break;
+    }
+    case 'wireAvatar': {
+      const head = generator.ellipse(w / 2, h * 0.3, w * 0.34, h * 0.34, {
+        ...baseOpts, seed: seed + 181, fill: undefined,
+      });
+      const shoulders = generator.path(
+        `M ${w * 0.16} ${h} C ${w * 0.16} ${h * 0.52} ${w * 0.84} ${h * 0.52} ${w * 0.84} ${h}`,
+        { ...baseOpts, seed: seed + 182, fill: undefined }
+      );
+      result = {
+        paths: [
+          ...drawableToSpecs(head, stroke, el.strokeWidth, null, dashArray),
+          ...drawableToSpecs(shoulders, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'wireImage': {
+      const outer = generator.rectangle(0, 0, w, h, baseOpts);
+      const imageMark = generator.path(
+        `M 0 ${h} L ${w * 0.42} ${h * 0.46} L ${w * 0.62} ${h * 0.68} L ${w * 0.78} ${h * 0.5} L ${w} ${h} M ${w * 0.18} ${h * 0.18} A ${Math.min(w, h) * 0.06} ${Math.min(w, h) * 0.06} 0 1 0 ${w * 0.3} ${h * 0.18}`,
+        { ...baseOpts, seed: seed + 183, fill: undefined }
+      );
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(imageMark, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
     case 'cylinder': {
       const ry = Math.min(18, h * 0.16);
       const bodyPath = [
