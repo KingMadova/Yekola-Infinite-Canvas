@@ -302,6 +302,7 @@ export default function CanvasBoard({
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
   const [spacePressed, setSpacePressed] = useState(false);
   const [snapTargetId, setSnapTargetId] = useState<string | null>(null);
+  const [hoveredElementId, setHoveredElementId] = useState<string | null>(null);
   const [activeEmbedId, setActiveEmbedId] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
@@ -1215,7 +1216,30 @@ export default function CanvasBoard({
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<SVGSVGElement>) => {
       const state = interactionRef.current;
-      if (state.mode === 'idle') return;
+      if (state.mode === 'idle') {
+        if (activeTool !== 'connector') {
+          setHoveredElementId(null);
+          return;
+        }
+        const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
+        const worldPt = screenToWorld(screenPt, viewportRef.current);
+        const tolerance = 10 / viewportRef.current.zoom;
+        const candidates = queryCanvasSpatialIndex(spatialIndex, {
+          x: worldPt.x - tolerance,
+          y: worldPt.y - tolerance,
+          width: tolerance * 2,
+          height: tolerance * 2,
+        });
+        let hovered: CanvasElement | null = null;
+        for (let i = candidates.length - 1; i >= 0; i--) {
+          if (isPointInElement(worldPt, candidates[i], elementsMap, tolerance)) {
+            hovered = candidates[i];
+            break;
+          }
+        }
+        setHoveredElementId(hovered?.id ?? null);
+        return;
+      }
 
       const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
       if (state.mode === 'drawFreehand') {
@@ -1242,7 +1266,7 @@ export default function CanvasBoard({
         });
       }
     },
-    [applyPointerMove, getLocalScreenPoint]
+    [activeTool, applyPointerMove, elementsMap, getLocalScreenPoint, spatialIndex]
   );
 
   const handlePointerUp = useCallback(
@@ -1598,6 +1622,7 @@ export default function CanvasBoard({
         className="w-full h-full touch-none block"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
+        onPointerLeave={() => setHoveredElementId(null)}
         onPointerUp={handlePointerUp}
         onDoubleClick={handleDoubleClick}
         onContextMenu={handleContextMenu}
@@ -1619,6 +1644,8 @@ export default function CanvasBoard({
             selectedElements={selectedElements}
             elementsMap={elementsMap}
             snapTargetId={snapTargetId}
+            hoveredElement={hoveredElementId ? elementsMap.get(hoveredElementId) ?? null : null}
+            showAnchorPreview={activeTool === 'connector'}
             theme={theme}
             zoom={viewport.zoom}
           />
