@@ -1362,6 +1362,22 @@ export default function CanvasBoard({
     [activeTool, applyPointerMove, elementsMap, getLocalScreenPoint, spatialIndex]
   );
 
+  const handlePointerCancel = useCallback(
+    (e: React.PointerEvent<SVGSVGElement>) => {
+      const state = interactionRef.current;
+      if (state.mode === 'erase') {
+        elementsRef.current = state.baseElements;
+        onElementsLiveUpdate(state.baseElements);
+      }
+      if (state.mode === 'lasso') setLassoPoints([]);
+      interactionRef.current = { mode: 'idle' };
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    },
+    [onElementsLiveUpdate]
+  );
+
   const handlePointerUp = useCallback(
     (e: React.PointerEvent<SVGSVGElement>) => {
       const state = interactionRef.current;
@@ -1730,6 +1746,7 @@ export default function CanvasBoard({
         onPointerMove={handlePointerMove}
         onPointerLeave={() => setHoveredElementId(null)}
         onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
         onDoubleClick={handleDoubleClick}
         onContextMenu={handleContextMenu}
       >
