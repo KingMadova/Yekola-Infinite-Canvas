@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'yekola-offline-v2';
+const CACHE_VERSION = 'yekola-offline-v3';
 const SHELL_ASSETS = [
   '/',
   '/manifest.webmanifest',
