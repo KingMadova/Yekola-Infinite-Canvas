@@ -34,7 +34,7 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 ### P2 — Connecteurs avancés
 - [x] Styles droit, coudé, courbe et multi-segments.
 - [x] Ajouter des waypoints, les poignées de déplacement et le positionnement des libellés le long du trajet.
-- [ ] Flèches de début/fin, ligne simple, pointillée et libellés.
+- [x] Flèches de début/fin, ligne simple, pointillée et libellés.
 - [ ] Ancrages fiables sur les formes, recalculés après déplacement, redimensionnement et rotation.
 - [ ] Création rapide d'un nœud lié avec Tab et points d'ancrage visibles au survol.
 
@@ -45,7 +45,7 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - [x] Alignement horizontal/vertical, padding, hauteur de ligne et espacement des lettres.
 - [x] Opacité, position X/Y, dimensions W/H, rotation et ordre des calques.
 - [x] Liens URL éditables et filtrés en HTTP(S) avant ouverture.
-- [ ] Édition adaptée aux formes, blocs de texte et libellés de connecteurs.
+- [x] Édition des textes de formes, blocs de texte et libellés de connecteurs ; tables/graphiques édités via TSV.
 
 **Critère de sortie :** les propriétés restent cohérentes après édition, duplication, undo/redo, sauvegarde, import et export.
 
@@ -63,10 +63,10 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 ### P5 — Diagram-as-Code complet
 - [ ] Syntaxe documentée et validation avec erreurs de ligne compréhensibles.
 - [ ] Flowchart, séquence, ERD, classes/UML, BPMN, mindmap, wireframe, organigramme et machine à états.
-- [ ] Graphiques barres/lignes/secteurs alimentés par des données structurées.
-- [ ] Attributs de formes, couleurs, remplissage, typographie et icônes autorisées.
-- [ ] Mise à jour ciblée d'un groupe de diagramme sans remplacer les autres éléments.
-- [ ] Sérialisation bidirectionnelle aussi fidèle que possible.
+- [x] Graphiques barres/lignes/secteurs alimentés par des lignes label/valeur et compilés en objets éditables.
+- [x] Attributs de formes, couleurs, remplissage, typographie et icônes autorisées.
+- [x] Mise à jour ciblée d'un groupe de diagramme sans remplacer les autres éléments.
+- [x] Sérialisation flowchart existante et aller-retour chart DSL ; sérialisation complète des autres types encore à faire.
 
 **Critère de sortie :** compiler, modifier dans le canvas, resynchroniser le code et recompiler ne détruit pas les éléments hors du groupe.
 
@@ -89,5 +89,5 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - P2 : connecteurs courbes et multi-points, insertion/déplacement de waypoints, midpoint de libellé basé sur la longueur du trajet.
 - P3 : Markdown inline sûr, styles de texte, alignements, marges, espacement, opacité, géométrie et URL HTTP(S) ; champs conservés à l'import JSON.
 - P4 : tableaux, graphiques, frames appareils/navigateur, swimlanes et composants wireframe ajoutés ; embed web reste à réaliser.
-- P5 : chart DSL compile vers un objet graphique éditable et se sérialise en retour ; alias BPMN/state-machine/wireframe ajoutés ; tableaux et diagrammes complexes multi-types restent à approfondir.
+- P5 : chart DSL compile vers un objet graphique éditable et se sérialise en retour ; alias BPMN/state-machine/wireframe ajoutés ; mise à jour ciblée des groupes déjà en place. Validation avec erreurs de ligne et sérialisation multi-types restent à faire.
 - P6 : raccourcis de groupement et de formatage documentés ; vérification PWA/offline et tests finaux encore à faire.
