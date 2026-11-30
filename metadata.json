@@ -1,5 +1,5 @@
 {
-  "name": "Koboyo Canvas",
+  "name": "Yekola | Infinite Canvas",
   "description": "Tableau blanc infini dessiné à la main avec rendu RoughJS, connecteurs intelligents, Diagram-as-Code et mode présentation.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

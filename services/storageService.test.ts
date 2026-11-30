@@ -1,0 +1,212 @@
+import 'fake-indexeddb/auto';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { db } from '../database/db';
+import {
+  cleanupOrphanedAssets,
+  createNewBoardRecord,
+  deleteBoard,
+  duplicateBoard,
+  getBoard,
+  saveBoard,
+  saveImageBlobAsset,
+  validateAndMaterializeImportedJson,
+  validateCanvasDocumentPayload,
+} from './storageService';
+import { CanvasElement, DEFAULT_STYLE } from '../types/canvas';
+
+async function resetIndexedDb() {
+  await db.transaction('rw', db.boards, db.assets, async () => {
+    await db.boards.clear();
+    await db.assets.clear();
+  });
+}
+
+function makeImageElement(id: string, assetId: string): CanvasElement {
+  return {
+    id,
+    type: 'image',
+    x: 40,
+    y: 40,
+    width: 120,
+    height: 90,
+    angle: 0,
+    seed: 123,
+    strokeColor: DEFAULT_STYLE.strokeColor,
+    fillColor: 'none',
+    fillStyle: 'outline',
+    strokeWidth: 2,
+    strokeStyle: 'solid',
+    fontFamily: DEFAULT_STYLE.fontFamily,
+    fontSize: 16,
+    text: '',
+    assetId,
+  };
+}
+
+test('duplicateBoard clones image blobs with independent assetIds and preserves source on delete', async () => {
+  await resetIndexedDb();
+
+  const source = createNewBoardRecord('Board Source', false);
+  const blob = new Blob([new Uint8Array([137, 80, 78, 71, 1, 2, 3])], { type: 'image/png' });
+  const { assetId } = await saveImageBlobAsset(source.id, blob);
+  source.elements = [makeImageElement('img_1', assetId)];
+  await saveBoard(source);
+
+  const dup = await duplicateBoard(source.id);
+  assert.ok(dup);
+  assert.notEqual(dup.id, source.id);
+  assert.equal(dup.title, 'Board Source (copie)');
+  assert.equal(dup.elements.length, 1);
+
+  const dupAssetId = dup.elements[0].assetId;
+  assert.ok(dupAssetId);
+  assert.notEqual(dupAssetId, assetId);
+
+  const sourceAssets = await db.assets.where('boardId').equals(source.id).toArray();
+  const dupAssets = await db.assets.where('boardId').equals(dup.id).toArray();
+  assert.equal(sourceAssets.length, 1);
+  assert.equal(dupAssets.length, 1);
+  assert.equal(dupAssets[0].id, dupAssetId);
+  assert.equal(dupAssets[0].blob.size, blob.size);
+
+  // Deleting source board leaves duplicate board and its cloned asset intact
+  await deleteBoard(source.id);
+  assert.equal(await getBoard(source.id), undefined);
+  assert.equal(await db.assets.get(assetId), undefined);
+
+  const survivingDup = await getBoard(dup.id);
+  const survivingDupAsset = await db.assets.get(dupAssetId);
+  assert.ok(survivingDup);
+  assert.ok(survivingDupAsset);
+});
+
+test('cleanupOrphanedAssets removes assets from deleted boards or unreferenced elements while keeping protected ids', async () => {
+  await resetIndexedDb();
+
+  const board = createNewBoardRecord('Active Board', false);
+  const activeAsset = await saveImageBlobAsset(board.id, new Blob(['active'], { type: 'image/png' }));
+  const undoDeletedAsset = await saveImageBlobAsset(board.id, new Blob(['undo'], { type: 'image/png' }));
+  const unreferencedAsset = await saveImageBlobAsset(board.id, new Blob(['orphan'], { type: 'image/png' }));
+  const missingBoardAsset = await saveImageBlobAsset('board_deleted', new Blob(['dead'], { type: 'image/png' }));
+
+  board.elements = [makeImageElement('img_active', activeAsset.assetId)];
+  await saveBoard(board);
+
+  const removedCount = await cleanupOrphanedAssets(new Set([undoDeletedAsset.assetId]));
+  assert.equal(removedCount, 2);
+
+  assert.ok(await db.assets.get(activeAsset.assetId));
+  assert.ok(await db.assets.get(undoDeletedAsset.assetId));
+  assert.equal(await db.assets.get(unreferencedAsset.assetId), undefined);
+  assert.equal(await db.assets.get(missingBoardAsset.assetId), undefined);
+});
+
+test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types, and XSS SVG data URLs', () => {
+  assert.equal(validateCanvasDocumentPayload('{bad json'), null);
+  assert.equal(validateCanvasDocumentPayload(JSON.stringify({ title: 'No elements' })), null);
+  assert.equal(
+    validateCanvasDocumentPayload(
+      JSON.stringify({
+        elements: [{ id: '1', type: 'unknown_shape', x: 0, y: 0, width: 100, height: 50 }],
+      })
+    ),
+    null
+  );
+  assert.equal(
+    validateCanvasDocumentPayload(
+      JSON.stringify({
+        elements: [{ id: '1', type: 'rectangle', x: null, y: 0, width: 100, height: 50 }],
+      })
+    ),
+    null
+  );
+
+  // Script-laden SVG data URL must be stripped safely
+  const maliciousSvg =
+    'data:image/svg+xml;utf8,' +
+    encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+  const withBadSvg = validateCanvasDocumentPayload(
+    JSON.stringify({
+      title: 'SVG Check',
+      elements: [
+        {
+          id: 'img_bad',
+          type: 'image',
+          x: 10,
+          y: 20,
+          width: 100,
+          height: 100,
+          imageDataUrl: maliciousSvg,
+        },
+        {
+          id: 'c_dangling',
+          type: 'connector',
+          x: 0,
+          y: 0,
+          width: 50,
+          height: 50,
+          startBindingId: 'non_existent',
+          endBindingId: 'c_dangling',
+        },
+      ],
+    })
+  );
+
+  assert.ok(withBadSvg);
+  assert.equal(withBadSvg.elements[0].imageDataUrl, undefined);
+  assert.equal(withBadSvg.elements[1].startBindingId, null);
+  assert.equal(withBadSvg.elements[1].endBindingId, null);
+});
+
+test('validateAndMaterializeImportedJson imports valid board and materializes image blobs into IndexedDB', async () => {
+  await resetIndexedDb();
+
+  // 1x1 transparent PNG base64
+  const pngDataUrl =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
+  const payload = JSON.stringify({
+    version: 1,
+    title: 'Import Validé',
+    theme: 'dark',
+    showGrid: false,
+    viewport: { panX: 50, panY: 80, zoom: 1.25 },
+    elements: [
+      {
+        id: 'n1',
+        type: 'rectangle',
+        x: 100,
+        y: 100,
+        width: 160,
+        height: 80,
+        text: 'Service',
+      },
+      {
+        id: 'img1',
+        type: 'image',
+        x: 320,
+        y: 100,
+        width: 64,
+        height: 64,
+        imageDataUrl: pngDataUrl,
+      },
+    ],
+  });
+
+  const imported = await validateAndMaterializeImportedJson(payload);
+  assert.ok(imported);
+  assert.equal(imported.board.title, 'Import Validé');
+  assert.equal(imported.theme, 'dark');
+  assert.equal(imported.showGrid, false);
+  assert.equal(imported.board.elements.length, 2);
+
+  const importedImg = imported.board.elements[1];
+  assert.ok(importedImg.assetId);
+  assert.equal(importedImg.imageDataUrl, undefined);
+
+  const storedAsset = await db.assets.get(importedImg.assetId);
+  assert.ok(storedAsset);
+  assert.equal(storedAsset.boardId, imported.board.id);
+  assert.ok(storedAsset.blob.size > 0);
+});

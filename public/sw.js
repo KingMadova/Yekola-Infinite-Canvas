@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'koboyo-offline-v1';
+const CACHE_VERSION = 'yekola-offline-v2';
 const SHELL_ASSETS = [
   '/',
   '/manifest.webmanifest',
@@ -10,7 +10,6 @@ const SHELL_ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
-  const isFirstInstall = !self.registration.active;
   event.waitUntil(
     caches
       .open(CACHE_VERSION)
@@ -27,11 +26,7 @@ self.addEventListener('install', (event) => {
           }
         }
       })
-      .then(() => {
-        if (isFirstInstall) {
-          return self.skipWaiting();
-        }
-      })
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -42,7 +37,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k.startsWith('koboyo-') && k !== CACHE_VERSION)
+            .filter((k) => (k.startsWith('koboyo-') || k.startsWith('yekola-')) && k !== CACHE_VERSION)
             .map((k) => caches.delete(k))
         )
       )
@@ -59,6 +54,10 @@ self.addEventListener('message', (event) => {
       caches.open(CACHE_VERSION).then(async (cache) => {
         for (const rawUrl of event.data.urls) {
           try {
+            const parsed = new URL(rawUrl, self.location.origin);
+            if (parsed.origin !== self.location.origin) continue;
+            // Do not precache volatile dev-mode query-busted assets
+            if (parsed.searchParams.has('v')) continue;
             const existing = await cache.match(rawUrl);
             if (!existing) {
               const res = await fetch(rawUrl);
@@ -75,19 +74,31 @@ self.addEventListener('message', (event) => {
   }
 });
 
-function isCacheableStaticRequest(url) {
+function isHashedOrStaticAsset(url) {
   const path = url.pathname;
+  if (url.searchParams.has('v')) return false;
+  if (path.startsWith('/_next/static/')) {
+    // Only treat content-hashed production Next.js chunks/media as immutable cache-first;
+    // unhashed dev bundles (webpack.js, main-app.js, app/page.js) must stay network-first.
+    return /[.-][0-9a-f]{8,}\./i.test(path) || path.startsWith('/_next/static/media/');
+  }
   return (
-    path.startsWith('/_next/static/') ||
-    path.startsWith('/_next/image') ||
     path.endsWith('.woff2') ||
     path.endsWith('.woff') ||
-    path.endsWith('.css') ||
-    path.endsWith('.js') ||
     path.endsWith('.png') ||
     path.endsWith('.svg') ||
     path.endsWith('.ico') ||
     path === '/manifest.webmanifest'
+  );
+}
+
+function isNextDevAsset(url) {
+  const path = url.pathname;
+  return (
+    path.startsWith('/_next/static/') ||
+    path.startsWith('/_next/image') ||
+    path.endsWith('.css') ||
+    path.endsWith('.js')
   );
 }
 
@@ -114,7 +125,7 @@ self.addEventListener('fetch', (event) => {
           const cached = (await cache.match(req)) || (await cache.match('/'));
           return (
             cached ||
-            new Response('<h1>Koboyo Hors ligne</h1><p>Rechargez après reconnexion.</p>', {
+            new Response('<h1>Yekola Hors ligne</h1><p>Rechargez après reconnexion.</p>', {
               status: 503,
               headers: { 'Content-Type': 'text/html; charset=utf-8' },
             })
@@ -124,8 +135,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static JS, CSS, local fonts, and icons: Cache-first + background network refresh
-  if (isCacheableStaticRequest(url)) {
+  // Immutable hashed production chunks, local fonts, and icons: Cache-first + background refresh
+  if (isHashedOrStaticAsset(url)) {
     event.respondWith(
       caches.open(CACHE_VERSION).then(async (cache) => {
         const cached = await cache.match(req);
@@ -140,6 +151,26 @@ self.addEventListener('fetch', (event) => {
 
         return cached || (await networkPromise) || new Response('', { status: 504 });
       })
+    );
+    return;
+  }
+
+  // Unhashed dev chunks (?v=..., webpack.js, main-app.js, etc.): Network-first to prevent stale mismatch
+  if (isNextDevAsset(url)) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok && !url.searchParams.has('v')) {
+            const copy = res.clone();
+            caches.open(CACHE_VERSION).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        })
+        .catch(async () => {
+          const cache = await caches.open(CACHE_VERSION);
+          const cached = await cache.match(req);
+          return cached || new Response('', { status: 504 });
+        })
     );
   }
 });

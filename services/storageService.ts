@@ -3,7 +3,13 @@ import {
   BoardRecord,
   CanvasDocument,
   CanvasElement,
+  ConnectorStyle,
   DEFAULT_STYLE,
+  ElementType,
+  FONT_OPTIONS,
+  FillStyle,
+  Point,
+  StrokeStyle,
   ThemeMode,
   UIPreferences,
 } from '@/types/canvas';
@@ -271,6 +277,115 @@ export async function deleteBoard(boardId: string): Promise<void> {
   });
 }
 
+function makeAssetId(): string {
+  return `asset_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function makeBoardId(): string {
+  return `board_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function cloneElementData(
+  el: CanvasElement,
+  assetIdMap?: Map<string, string>
+): CanvasElement {
+  const mappedAssetId =
+    el.type === 'image' && el.assetId && assetIdMap
+      ? assetIdMap.get(el.assetId)
+      : el.assetId;
+
+  const cloned: CanvasElement = {
+    ...el,
+    ...(el.startPoint ? { startPoint: { ...el.startPoint } } : {}),
+    ...(el.endPoint ? { endPoint: { ...el.endPoint } } : {}),
+    ...(el.points ? { points: el.points.map((p) => ({ ...p })) } : {}),
+    ...(mappedAssetId ? { assetId: mappedAssetId } : {}),
+  };
+
+  if (cloned.type === 'image' && cloned.assetId) {
+    delete cloned.imageDataUrl;
+  }
+  return cloned;
+}
+
+export async function duplicateBoard(boardId: string): Promise<BoardRecord | null> {
+  return db.transaction('rw', db.boards, db.assets, async () => {
+    const source = await db.boards.get(boardId);
+    if (!source) return null;
+
+    const sourceAssets = await db.assets.where('boardId').equals(boardId).toArray();
+    const now = Date.now();
+    const newBoardId = makeBoardId();
+    const assetIdMap = new Map<string, string>();
+    const clonedAssets: StoredAsset[] = [];
+
+    for (const asset of sourceAssets) {
+      const newAssetId = makeAssetId();
+      assetIdMap.set(asset.id, newAssetId);
+      const clonedBlob = asset.blob.slice(0, asset.blob.size, asset.mimeType || asset.blob.type);
+      clonedAssets.push({
+        id: newAssetId,
+        boardId: newBoardId,
+        mimeType: asset.mimeType || asset.blob.type || 'image/png',
+        blob: clonedBlob,
+        createdAt: now,
+      });
+    }
+
+    const clonedElements = source.elements.map((el) => cloneElementData(el, assetIdMap));
+    const dup: BoardRecord = {
+      id: newBoardId,
+      version: source.version,
+      title: `${source.title} (copie)`,
+      viewport: { ...source.viewport },
+      elements: clonedElements,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    if (clonedAssets.length > 0) {
+      await db.assets.bulkPut(clonedAssets);
+    }
+    await db.boards.put(dup);
+    return dup;
+  });
+}
+
+export async function cleanupOrphanedAssets(
+  protectedAssetIds?: Set<string>
+): Promise<number> {
+  return db.transaction('rw', db.boards, db.assets, async () => {
+    const [boards, assets] = await Promise.all([
+      db.boards.toArray(),
+      db.assets.toArray(),
+    ]);
+    if (assets.length === 0) return 0;
+
+    const existingBoardIds = new Set(boards.map((b) => b.id));
+    const referencedAssetIds = new Set<string>(protectedAssetIds ?? []);
+
+    for (const board of boards) {
+      for (const el of board.elements) {
+        if (el.type === 'image' && el.assetId) {
+          referencedAssetIds.add(el.assetId);
+        }
+      }
+    }
+
+    const orphanIds: string[] = [];
+    for (const asset of assets) {
+      if (!existingBoardIds.has(asset.boardId) || !referencedAssetIds.has(asset.id)) {
+        orphanIds.push(asset.id);
+      }
+    }
+
+    if (orphanIds.length > 0) {
+      await db.assets.bulkDelete(orphanIds);
+    }
+    return orphanIds.length;
+  });
+}
+
 export async function saveImageBlobAsset(
   boardId: string,
   blob: Blob
@@ -417,64 +532,310 @@ async function runBootstrapBoardsFromStorage(
     return { boards: [starter], activeBoard: starter };
   }
 
+  // Safe startup garbage collection: no Undo/Redo history exists in memory yet
+  try {
+    await cleanupOrphanedAssets();
+  } catch {
+    // Never fail board startup because of background orphan cleanup
+  }
+
   const active =
     (preferredBoardId && existing.find((b) => b.id === preferredBoardId)) || existing[0];
   return { boards: existing, activeBoard: active };
 }
 
+const VALID_ELEMENT_TYPES = new Set<ElementType>([
+  'rectangle',
+  'ellipse',
+  'diamond',
+  'triangle',
+  'cylinder',
+  'queue',
+  'sticky',
+  'cloud',
+  'star',
+  'speechBubble',
+  'connector',
+  'text',
+  'freehand',
+  'image',
+  'icon',
+]);
+
+const VALID_FILL_STYLES = new Set<FillStyle>(['pastel', 'solid', 'outline', 'hachure']);
+const VALID_STROKE_STYLES = new Set<StrokeStyle>(['solid', 'dotted', 'dashed']);
+const VALID_CONNECTOR_STYLES = new Set<ConnectorStyle>(['straight', 'elbow']);
+const VALID_FONT_FAMILIES = new Set(FONT_OPTIONS.map((f) => f.value));
+const MAX_IMPORTED_ELEMENTS = 50000;
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function isFiniteNumber(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v);
+}
+
+function clampNumber(v: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, v));
+}
+
+function isValidPoint(v: unknown): v is Point {
+  return isPlainObject(v) && isFiniteNumber(v.x) && isFiniteNumber(v.y);
+}
+
+export function isSafeImageDataUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i.test(trimmed)) {
+    return true;
+  }
+  if (/^data:image\/svg\+xml(;charset=utf-8)?(;base64)?,/i.test(trimmed)) {
+    let decoded = trimmed;
+    const commaIdx = trimmed.indexOf(',');
+    const header = trimmed.slice(0, commaIdx);
+    const body = trimmed.slice(commaIdx + 1);
+    try {
+      decoded = /;base64/i.test(header)
+        ? atob(body.replace(/\s+/g, ''))
+        : decodeURIComponent(body);
+    } catch {
+      return false;
+    }
+    if (
+      /<script\b|javascript:|<foreignObject\b|<iframe\b|\bon[a-z]+\s*=/i.test(decoded)
+    ) {
+      return false;
+    }
+    return /<svg\b/i.test(decoded);
+  }
+  return false;
+}
+
+export interface ValidatedImportPayload {
+  title: string;
+  viewport: { panX: number; panY: number; zoom: number };
+  elements: CanvasElement[];
+  theme?: ThemeMode;
+  showGrid?: boolean;
+}
+
+export function validateCanvasDocumentPayload(rawJson: string): ValidatedImportPayload | null {
+  try {
+    const parsed: unknown = JSON.parse(rawJson);
+    if (!isPlainObject(parsed) || !Array.isArray(parsed.elements)) {
+      return null;
+    }
+    if (parsed.elements.length > MAX_IMPORTED_ELEMENTS) {
+      return null;
+    }
+
+    const rawViewport = isPlainObject(parsed.viewport) ? parsed.viewport : {};
+    const viewport = {
+      panX: isFiniteNumber(rawViewport.panX) ? clampNumber(rawViewport.panX, -1e6, 1e6) : 0,
+      panY: isFiniteNumber(rawViewport.panY) ? clampNumber(rawViewport.panY, -1e6, 1e6) : 0,
+      zoom: isFiniteNumber(rawViewport.zoom) ? clampNumber(rawViewport.zoom, 0.15, 4) : 1,
+    };
+
+    const usedIds = new Set<string>();
+    const idRemap = new Map<string, string>();
+    const sanitized: CanvasElement[] = [];
+
+    for (let idx = 0; idx < parsed.elements.length; idx++) {
+      const item = parsed.elements[idx];
+      if (!isPlainObject(item)) return null;
+
+      const elType = item.type;
+      if (typeof elType !== 'string' || !VALID_ELEMENT_TYPES.has(elType as ElementType)) {
+        return null;
+      }
+      if (!isFiniteNumber(item.x) || !isFiniteNumber(item.y)) {
+        return null;
+      }
+
+      const rawId = typeof item.id === 'string' && item.id.trim() ? item.id.trim() : '';
+      let finalId = rawId || `imp_${idx}_${Math.random().toString(36).slice(2, 6)}`;
+      if (usedIds.has(finalId)) {
+        finalId = `${finalId}_${idx}`;
+      }
+      usedIds.add(finalId);
+      if (rawId) {
+        idRemap.set(rawId, finalId);
+      }
+
+      const width = isFiniteNumber(item.width)
+        ? clampNumber(Math.abs(item.width), elType === 'connector' || elType === 'freehand' ? 0 : 4, 100000)
+        : 160;
+      const height = isFiniteNumber(item.height)
+        ? clampNumber(Math.abs(item.height), elType === 'connector' || elType === 'freehand' ? 0 : 4, 100000)
+        : 80;
+
+      const fontFamily =
+        typeof item.fontFamily === 'string' &&
+        VALID_FONT_FAMILIES.has(item.fontFamily as CanvasElement['fontFamily'])
+          ? (item.fontFamily as CanvasElement['fontFamily'])
+          : DEFAULT_STYLE.fontFamily;
+
+      const fillStyle =
+        typeof item.fillStyle === 'string' && VALID_FILL_STYLES.has(item.fillStyle as FillStyle)
+          ? (item.fillStyle as FillStyle)
+          : DEFAULT_STYLE.fillStyle;
+
+      const strokeStyle =
+        typeof item.strokeStyle === 'string' && VALID_STROKE_STYLES.has(item.strokeStyle as StrokeStyle)
+          ? (item.strokeStyle as StrokeStyle)
+          : DEFAULT_STYLE.strokeStyle;
+
+      const base: CanvasElement = {
+        id: finalId,
+        type: elType as ElementType,
+        x: clampNumber(item.x, -1e6, 1e6),
+        y: clampNumber(item.y, -1e6, 1e6),
+        width,
+        height,
+        angle: isFiniteNumber(item.angle) ? item.angle : 0,
+        seed: isFiniteNumber(item.seed)
+          ? Math.max(1, Math.floor(Math.abs(item.seed)))
+          : Math.floor(Math.random() * 100000) + 1,
+        strokeColor:
+          typeof item.strokeColor === 'string' && item.strokeColor.trim()
+            ? item.strokeColor.trim().slice(0, 64)
+            : DEFAULT_STYLE.strokeColor,
+        fillColor:
+          typeof item.fillColor === 'string' && item.fillColor.trim()
+            ? item.fillColor.trim().slice(0, 64)
+            : DEFAULT_STYLE.fillColor,
+        fillStyle,
+        strokeWidth: isFiniteNumber(item.strokeWidth)
+          ? clampNumber(item.strokeWidth, 0.5, 24)
+          : DEFAULT_STYLE.strokeWidth,
+        strokeStyle,
+        fontFamily,
+        fontSize: isFiniteNumber(item.fontSize)
+          ? clampNumber(item.fontSize, 8, 144)
+          : DEFAULT_STYLE.fontSize,
+        text: typeof item.text === 'string' ? item.text.slice(0, 20000) : '',
+      };
+
+      if (isFiniteNumber(item.opacity)) {
+        base.opacity = clampNumber(item.opacity, 0, 1);
+      }
+
+      if (elType === 'connector') {
+        if (item.startPoint !== undefined && !isValidPoint(item.startPoint)) return null;
+        if (item.endPoint !== undefined && !isValidPoint(item.endPoint)) return null;
+        base.startPoint = isValidPoint(item.startPoint)
+          ? { x: item.startPoint.x, y: item.startPoint.y }
+          : { x: base.x, y: base.y };
+        base.endPoint = isValidPoint(item.endPoint)
+          ? { x: item.endPoint.x, y: item.endPoint.y }
+          : { x: base.x + width, y: base.y + height };
+        base.startBindingId =
+          typeof item.startBindingId === 'string' ? item.startBindingId : null;
+        base.endBindingId =
+          typeof item.endBindingId === 'string' ? item.endBindingId : null;
+        base.connectorStyle =
+          typeof item.connectorStyle === 'string' &&
+          VALID_CONNECTOR_STYLES.has(item.connectorStyle as ConnectorStyle)
+            ? (item.connectorStyle as ConnectorStyle)
+            : 'elbow';
+        if (typeof item.connectorArrowStart === 'boolean') {
+          base.connectorArrowStart = item.connectorArrowStart;
+        }
+        if (typeof item.connectorArrowEnd === 'boolean') {
+          base.connectorArrowEnd = item.connectorArrowEnd;
+        }
+      } else if (elType === 'freehand') {
+        if (!Array.isArray(item.points) || !item.points.every(isValidPoint)) {
+          return null;
+        }
+        base.points = item.points.map((p) => ({ x: p.x, y: p.y }));
+        if (typeof item.isHighlighter === 'boolean') {
+          base.isHighlighter = item.isHighlighter;
+        }
+      } else if (elType === 'image') {
+        if (typeof item.imageDataUrl === 'string' && isSafeImageDataUrl(item.imageDataUrl)) {
+          base.imageDataUrl = item.imageDataUrl;
+        }
+        // Do not preserve untrusted external assetId references across imports
+      } else if (elType === 'icon') {
+        if (typeof item.iconName === 'string' && item.iconName.trim()) {
+          base.iconName = item.iconName.trim().slice(0, 64);
+        }
+      }
+
+      sanitized.push(base);
+    }
+
+    // Remap and clean dangling connector bindings
+    for (const el of sanitized) {
+      if (el.type === 'connector') {
+        if (el.startBindingId) {
+          const mapped = idRemap.get(el.startBindingId) ?? el.startBindingId;
+          el.startBindingId = usedIds.has(mapped) && mapped !== el.id ? mapped : null;
+        }
+        if (el.endBindingId) {
+          const mapped = idRemap.get(el.endBindingId) ?? el.endBindingId;
+          el.endBindingId = usedIds.has(mapped) && mapped !== el.id ? mapped : null;
+        }
+      }
+    }
+
+    const title =
+      typeof parsed.title === 'string' && parsed.title.trim()
+        ? parsed.title.trim().slice(0, 160)
+        : 'Tableau importé';
+
+    return {
+      title,
+      viewport,
+      elements: sanitized,
+      theme: parsed.theme === 'dark' ? 'dark' : parsed.theme === 'light' ? 'light' : undefined,
+      showGrid: typeof parsed.showGrid === 'boolean' ? parsed.showGrid : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function validateAndMaterializeImportedJson(
   rawJson: string
 ): Promise<{ board: BoardRecord; theme?: ThemeMode; showGrid?: boolean } | null> {
+  const validated = validateCanvasDocumentPayload(rawJson);
+  if (!validated) return null;
+
+  const board = createNewBoardRecord(validated.title, false);
+  board.viewport = validated.viewport;
+
+  const createdAssetIds: string[] = [];
+  const materializedElements: CanvasElement[] = [];
+
   try {
-    const parsed = JSON.parse(rawJson) as Partial<CanvasDocument>;
-    if (!parsed || !Array.isArray(parsed.elements)) return null;
-
-    const board = createNewBoardRecord(
-      typeof parsed.title === 'string' && parsed.title.trim()
-        ? parsed.title
-        : 'Tableau importé',
-      false
-    );
-    board.viewport = {
-      panX: typeof parsed.viewport?.panX === 'number' ? parsed.viewport.panX : 0,
-      panY: typeof parsed.viewport?.panY === 'number' ? parsed.viewport.panY : 0,
-      zoom: typeof parsed.viewport?.zoom === 'number' ? parsed.viewport.zoom : 1,
-    };
-
-    const materializedElements: CanvasElement[] = [];
-    for (const el of parsed.elements) {
-      if (el.type === 'image' && el.imageDataUrl && el.imageDataUrl.startsWith('data:')) {
-        try {
-          const blob = await dataUrlToBlob(el.imageDataUrl);
-          const { assetId } = await saveImageBlobAsset(board.id, blob);
-          materializedElements.push({
-            ...DEFAULT_STYLE,
-            ...el,
-            assetId,
-            imageDataUrl: undefined,
-          });
-          continue;
-        } catch {
-          // Fall through if conversion fails
-        }
+    for (const el of validated.elements) {
+      if (el.type === 'image' && el.imageDataUrl) {
+        const blob = await dataUrlToBlob(el.imageDataUrl);
+        const { assetId } = await saveImageBlobAsset(board.id, blob);
+        createdAssetIds.push(assetId);
+        materializedElements.push({
+          ...el,
+          assetId,
+          imageDataUrl: undefined,
+        });
+        continue;
       }
-      materializedElements.push({
-        ...DEFAULT_STYLE,
-        ...el,
-        angle: typeof el.angle === 'number' ? el.angle : 0,
-        seed: typeof el.seed === 'number' ? el.seed : Math.floor(Math.random() * 100000),
-        text: typeof el.text === 'string' ? el.text : '',
-      });
+      materializedElements.push(el);
     }
 
     board.elements = materializedElements;
     await saveBoard(board);
     return {
       board,
-      theme: parsed.theme === 'dark' ? 'dark' : parsed.theme === 'light' ? 'light' : undefined,
-      showGrid: typeof parsed.showGrid === 'boolean' ? parsed.showGrid : undefined,
+      theme: validated.theme,
+      showGrid: validated.showGrid,
     };
   } catch {
+    if (createdAssetIds.length > 0) {
+      await db.assets.bulkDelete(createdAssetIds).catch(() => {});
+    }
     return null;
   }
 }

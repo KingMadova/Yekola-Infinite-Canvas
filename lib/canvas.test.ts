@@ -68,6 +68,11 @@ test('edge anchor snapping attaches connector to rectangle and ellipse boundarie
   const topEdge = getEdgeAnchorPoint(ellipse, { x: 200, y: 0 });
   assert.equal(Math.round(topEdge.x), 200);
   assert.equal(Math.round(topEdge.y), 100);
+
+  const triangle: CanvasElement = { ...rect, id: 't1', type: 'triangle' };
+  const apexEdge = getEdgeAnchorPoint(triangle, { x: 200, y: 0 });
+  assert.equal(Math.round(apexEdge.x), 200);
+  assert.equal(Math.round(apexEdge.y), 100);
 });
 
 test('elbow connector polyline routes cleanly through midpoint', () => {

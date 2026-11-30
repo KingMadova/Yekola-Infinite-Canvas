@@ -29,14 +29,14 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'Koboyo | Infinite Canvas — Tableau blanc infini Offline-First',
+  title: 'Yekola | Infinite Canvas — Tableau blanc infini Offline-First',
   description:
     'Tableau blanc infini dessiné à la main, Offline-First avec rendu RoughJS, IndexedDB et Diagram-as-Code.',
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Koboyo',
+    title: 'Yekola',
   },
   icons: {
     icon: [
@@ -46,14 +46,14 @@ export const metadata: Metadata = {
     apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
   openGraph: {
-    title: 'Koboyo | Infinite Canvas',
+    title: 'Yekola | Infinite Canvas',
     description:
       'Tableau blanc infini dessiné à la main, Offline-First avec rendu RoughJS, IndexedDB et Diagram-as-Code.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Koboyo | Infinite Canvas',
+    title: 'Yekola | Infinite Canvas',
     description:
       'Tableau blanc infini dessiné à la main, Offline-First avec rendu RoughJS, IndexedDB et Diagram-as-Code.',
   },

@@ -1298,7 +1298,7 @@ export default function FloatingToolbars({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Installer Koboyo sur iOS"
+          aria-label="Installer Yekola sur iOS"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 backdrop-blur-xs p-4"
           onClick={() => setIosGuideOpen(false)}
         >
@@ -1322,7 +1322,7 @@ export default function FloatingToolbars({
               <br />
               2. Faites défiler et choisissez <strong>Sur l&apos;écran d&apos;accueil</strong>.
               <br />
-              3. Confirmez avec <strong>Ajouter</strong> pour utiliser Koboyo hors ligne.
+              3. Confirmez avec <strong>Ajouter</strong> pour utiliser Yekola hors ligne.
             </p>
           </div>
         </div>

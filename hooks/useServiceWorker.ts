@@ -10,9 +10,10 @@ export function useServiceWorker() {
 
     let cancelled = false;
     let refreshing = false;
+    const hadController = Boolean(navigator.serviceWorker.controller);
 
     const handleControllerChange = () => {
-      if (refreshing) return;
+      if (!hadController || refreshing) return;
       refreshing = true;
       window.location.reload();
     };
@@ -25,6 +26,7 @@ export function useServiceWorker() {
         if (cancelled) return;
         setRegistration(reg);
         setSwReady(true);
+        void reg.update().catch(() => {});
 
         if (reg.waiting) {
           setWaitingWorker(reg.waiting);

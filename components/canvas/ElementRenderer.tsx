@@ -1,0 +1,243 @@
+'use client';
+
+import React, { useMemo } from 'react';
+import { getElementDefinition } from '@/lib/elementRegistry';
+import { getConnectorMidpoint, resolveStrokeColor } from '@/lib/geometry';
+import { CanvasIconSvg } from '@/lib/iconRegistry';
+import { generateElementPaths } from '@/lib/roughRenderer';
+import { CanvasElement, ThemeMode } from '@/lib/types';
+
+const EMPTY_ELEMENTS_MAP = new Map<string, CanvasElement>();
+
+interface CanvasElementItemProps {
+  element: CanvasElement;
+  theme: ThemeMode;
+  isEditing: boolean;
+}
+
+export const CanvasElementItem = React.memo(function CanvasElementItem({
+  element: el,
+  theme,
+  isEditing,
+}: CanvasElementItemProps) {
+  const stroke = resolveStrokeColor(el.strokeColor, theme);
+
+  const roughResult = useMemo(() => {
+    const def = getElementDefinition(el.type);
+    if (el.type === 'text' || el.type === 'image' || el.type === 'icon') {
+      return { paths: [] };
+    }
+    return def
+      ? def.generatePaths(el, theme, EMPTY_ELEMENTS_MAP)
+      : generateElementPaths(el, theme, EMPTY_ELEMENTS_MAP);
+  }, [el, theme]);
+
+  if (el.type === 'freehand') {
+    return (
+      <g
+        data-element-id={el.id}
+        data-element-type={el.type}
+        transform={`translate(${el.x}, ${el.y})`}
+        opacity={el.opacity ?? 1}
+      >
+        {roughResult.paths.map((p, idx) => (
+          <path
+            key={idx}
+            d={p.d}
+            stroke={p.stroke}
+            strokeWidth={p.strokeWidth}
+            fill="none"
+            strokeDasharray={p.strokeDasharray}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ))}
+      </g>
+    );
+  }
+
+  const cx = el.width / 2;
+  const cy = el.height / 2;
+  const rotateDeg = ((el.angle || 0) * 180) / Math.PI;
+  const transform = `translate(${el.x}, ${el.y}) rotate(${rotateDeg}, ${cx}, ${cy})`;
+
+  if (el.type === 'image') {
+    return (
+      <g data-element-id={el.id} data-element-type={el.type} transform={transform}>
+        {el.imageDataUrl && (
+          <image
+            href={el.imageDataUrl}
+            x={0}
+            y={0}
+            width={el.width}
+            height={el.height}
+            preserveAspectRatio="none"
+          />
+        )}
+      </g>
+    );
+  }
+
+  if (el.type === 'icon') {
+    const iconSize = Math.min(el.width, el.height) * 0.72;
+    return (
+      <g
+        data-element-id={el.id}
+        data-element-type={el.type}
+        transform={transform}
+        filter="url(#koboyo-shape-shadow)"
+      >
+        <g
+          transform={`translate(${(el.width - iconSize) / 2}, ${
+            (el.height - iconSize) / 2 - (el.text ? 8 : 0)
+          })`}
+        >
+          <CanvasIconSvg
+            name={el.iconName}
+            size={iconSize}
+            color={stroke}
+            strokeWidth={Math.max(1.5, el.strokeWidth * 0.85)}
+          />
+        </g>
+        {!isEditing && el.text && (
+          <text
+            x={el.width / 2}
+            y={el.height - 6}
+            textAnchor="middle"
+            fill={stroke}
+            fontFamily={el.fontFamily}
+            fontSize={Math.max(12, el.fontSize - 2)}
+          >
+            {el.text}
+          </text>
+        )}
+      </g>
+    );
+  }
+
+  const textLines = (el.text || '').split('\n');
+  const lineHeight = el.fontSize * 1.25;
+  const totalTextH = textLines.length * lineHeight;
+  const textStartY = el.height / 2 - totalTextH / 2 + el.fontSize * 0.85;
+  const textCenterX =
+    el.type === 'queue'
+      ? (el.width - Math.min(18, el.width * 0.14)) / 2
+      : el.width / 2;
+
+  return (
+    <g
+      data-element-id={el.id}
+      data-element-type={el.type}
+      transform={transform}
+      filter={el.type !== 'text' ? 'url(#koboyo-shape-shadow)' : undefined}
+    >
+      {roughResult.paths.map((p, idx) => (
+        <path
+          key={idx}
+          d={p.d}
+          stroke={p.stroke}
+          strokeWidth={p.strokeWidth}
+          fill={p.fill}
+          strokeDasharray={p.strokeDasharray}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ))}
+      {!isEditing && el.text && (
+        <text
+          x={textCenterX}
+          y={textStartY}
+          textAnchor="middle"
+          fill={stroke}
+          fontFamily={el.fontFamily}
+          fontSize={el.fontSize}
+          style={{ userSelect: 'none' }}
+        >
+          {textLines.map((line, i) => (
+            <tspan key={i} x={textCenterX} y={textStartY + i * lineHeight}>
+              {line || ' '}
+            </tspan>
+          ))}
+        </text>
+      )}
+    </g>
+  );
+});
+
+interface ConnectorElementItemProps {
+  element: CanvasElement;
+  startTarget?: CanvasElement;
+  endTarget?: CanvasElement;
+  theme: ThemeMode;
+  canvasBg: string;
+  isEditing: boolean;
+}
+
+export const ConnectorElementItem = React.memo(function ConnectorElementItem({
+  element: el,
+  startTarget,
+  endTarget,
+  theme,
+  canvasBg,
+  isEditing,
+}: ConnectorElementItemProps) {
+  const stroke = resolveStrokeColor(el.strokeColor, theme);
+
+  const { paths, polyline } = useMemo(() => {
+    const localMap = new Map<string, CanvasElement>();
+    if (startTarget) localMap.set(startTarget.id, startTarget);
+    if (endTarget) localMap.set(endTarget.id, endTarget);
+    return generateElementPaths(el, theme, localMap);
+  }, [el, startTarget, endTarget, theme]);
+
+  const mid = polyline ? getConnectorMidpoint(polyline) : { x: el.x, y: el.y };
+  const lines = (el.text || '').split('\n').filter((l) => l.length > 0);
+  const boxW = lines.reduce((m, l) => Math.max(m, l.length * el.fontSize * 0.58), 24) + 16;
+  const boxH = lines.length * el.fontSize * 1.25 + 8;
+
+  return (
+    <g data-element-id={el.id} data-element-type={el.type}>
+      {paths.map((p, idx) => (
+        <path
+          key={idx}
+          d={p.d}
+          stroke={p.stroke}
+          strokeWidth={p.strokeWidth}
+          fill={p.fill}
+          strokeDasharray={p.strokeDasharray}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ))}
+      {!isEditing && lines.length > 0 && (
+        <g transform={`translate(${mid.x}, ${mid.y})`}>
+          <rect
+            x={-boxW / 2}
+            y={-boxH / 2}
+            width={boxW}
+            height={boxH}
+            rx={6}
+            fill={canvasBg}
+          />
+          <text
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill={stroke}
+            fontFamily={el.fontFamily}
+            fontSize={el.fontSize}
+          >
+            {lines.map((line, i) => (
+              <tspan
+                key={i}
+                x={0}
+                dy={i === 0 ? `${-((lines.length - 1) * 0.6)}em` : '1.2em'}
+              >
+                {line}
+              </tspan>
+            ))}
+          </text>
+        </g>
+      )}
+    </g>
+  );
+});

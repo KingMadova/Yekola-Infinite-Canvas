@@ -16,7 +16,89 @@ export interface RenderedPathSpec {
   strokeDasharray?: string;
 }
 
+export interface RoughRenderResult {
+  paths: RenderedPathSpec[];
+  polyline?: Point[];
+}
+
+export interface RoughCacheStats {
+  size: number;
+  maxEntries: number;
+  hits: number;
+  misses: number;
+}
+
 const generator = rough.generator();
+const DEFAULT_MAX_CACHE_ENTRIES = 2000;
+let maxCacheEntries = DEFAULT_MAX_CACHE_ENTRIES;
+const roughCache = new Map<string, RoughRenderResult>();
+const pointsKeyCache = new WeakMap<Point[], string>();
+let cacheHits = 0;
+let cacheMisses = 0;
+
+export function getRoughCacheStats(): RoughCacheStats {
+  return {
+    size: roughCache.size,
+    maxEntries: maxCacheEntries,
+    hits: cacheHits,
+    misses: cacheMisses,
+  };
+}
+
+export function resetRoughCacheStats(): void {
+  cacheHits = 0;
+  cacheMisses = 0;
+}
+
+export function clearRoughCache(): void {
+  roughCache.clear();
+}
+
+export function setRoughCacheLimit(limit: number): void {
+  const normalized = Math.max(1, Math.floor(limit));
+  maxCacheEntries = normalized;
+  while (roughCache.size > maxCacheEntries) {
+    const oldestKey = roughCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    roughCache.delete(oldestKey);
+  }
+}
+
+function getPointsSignature(points: Point[]): string {
+  const cached = pointsKeyCache.get(points);
+  if (cached !== undefined) return cached;
+  let sig = '';
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    sig += `${i > 0 ? ';' : ''}${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+  }
+  pointsKeyCache.set(points, sig);
+  return sig;
+}
+
+function getFromLru(key: string): RoughRenderResult | undefined {
+  const hit = roughCache.get(key);
+  if (!hit) return undefined;
+  // Promote to most-recently-used position
+  roughCache.delete(key);
+  roughCache.set(key, hit);
+  cacheHits += 1;
+  return hit;
+}
+
+function putInLru(key: string, value: RoughRenderResult): RoughRenderResult {
+  cacheMisses += 1;
+  if (roughCache.has(key)) {
+    roughCache.delete(key);
+  } else if (roughCache.size >= maxCacheEntries) {
+    const oldestKey = roughCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      roughCache.delete(oldestKey);
+    }
+  }
+  roughCache.set(key, value);
+  return value;
+}
 
 function getDashArray(strokeStyle: CanvasElement['strokeStyle'], strokeWidth: number): string | undefined {
   if (strokeStyle === 'dotted') {
@@ -147,44 +229,35 @@ export function generateElementPaths(
   el: CanvasElement,
   theme: ThemeMode,
   elementsMap: Map<string, CanvasElement>
-): {
-  paths: RenderedPathSpec[];
-  polyline?: Point[];
-} {
+): RoughRenderResult {
   const stroke = resolveStrokeColor(el.strokeColor, theme);
   const fill = resolveFillColor(el.fillColor, el.fillStyle, theme);
   const dashArray = getDashArray(el.strokeStyle, el.strokeWidth);
 
-  const roughFillStyle =
-    el.fillStyle === 'hachure' ? 'hachure' : fill ? 'solid' : undefined;
-
-  const baseOpts: RoughOptions = {
-    seed: el.seed || 1,
-    roughness: el.type === 'sticky' ? 0.9 : 1.35,
-    bowing: 1.1,
-    stroke,
-    strokeWidth: el.strokeWidth,
-    fill: fill ?? undefined,
-    fillStyle: roughFillStyle,
-    fillWeight: el.fillStyle === 'hachure' ? 1.35 : undefined,
-    hachureGap: el.fillStyle === 'hachure' ? 8.5 : undefined,
-    hachureAngle: -41,
-  };
-
   if (el.type === 'connector') {
     const { start, end } = getConnectorEndpoints(el, elementsMap);
-    const polyline = getConnectorPolyline(start, end, el.connectorStyle ?? 'elbow');
-    const pairs: [number, number][] = polyline.map((p) => [p.x, p.y]);
-    const drawable = generator.linearPath(pairs, {
-      ...baseOpts,
-      fill: undefined,
-      roughness: 1.0,
-      bowing: 0.7,
-    });
-    const linePaths = drawableToSpecs(drawable, stroke, el.strokeWidth, null, dashArray);
-
+    const connStyle = el.connectorStyle ?? 'elbow';
     const showEndArrow = el.connectorArrowEnd !== false;
     const showStartArrow = el.connectorArrowStart === true;
+    const seed = el.seed || 1;
+    const key = `conn|${theme}|${start.x},${start.y}|${end.x},${end.y}|${connStyle}|${showStartArrow ? 1 : 0}|${showEndArrow ? 1 : 0}|${stroke}|${el.strokeWidth}|${el.strokeStyle}|${seed}`;
+
+    const cached = getFromLru(key);
+    if (cached) return cached;
+
+    const baseOpts: RoughOptions = {
+      seed,
+      roughness: 1.0,
+      bowing: 0.7,
+      stroke,
+      strokeWidth: el.strokeWidth,
+      fill: undefined,
+    };
+
+    const polyline = getConnectorPolyline(start, end, connStyle);
+    const pairs: [number, number][] = polyline.map((p) => [p.x, p.y]);
+    const drawable = generator.linearPath(pairs, baseOpts);
+    const linePaths = drawableToSpecs(drawable, stroke, el.strokeWidth, null, dashArray);
 
     const arrowPaths: RenderedPathSpec[] = [];
     if (showEndArrow && polyline.length >= 2) {
@@ -194,7 +267,7 @@ export function generateElementPaths(
           polyline[polyline.length - 2],
           stroke,
           el.strokeWidth,
-          (el.seed || 1) + 7,
+          seed + 7,
           baseOpts
         )
       );
@@ -206,49 +279,80 @@ export function generateElementPaths(
           polyline[1],
           stroke,
           el.strokeWidth,
-          (el.seed || 1) + 13,
+          seed + 13,
           baseOpts
         )
       );
     }
 
-    return {
+    return putInLru(key, {
       paths: [...linePaths, ...arrowPaths],
       polyline,
-    };
+    });
   }
 
   if (el.type === 'freehand') {
     const pts = el.points ?? [];
     if (pts.length < 2) return { paths: [] };
+    const ptsSig = getPointsSignature(pts);
+    const strokeCol = el.isHighlighter ? el.fillColor || '#FFD43B' : stroke;
+    const key = `free|${theme}|${el.isHighlighter ? 1 : 0}|${strokeCol}|${el.strokeWidth}|${el.strokeStyle}|${ptsSig}`;
+
+    const cached = getFromLru(key);
+    if (cached) return cached;
+
     const pathD = pts
       .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
       .join(' ');
-    return {
+    return putInLru(key, {
       paths: [
         {
           d: pathD,
-          stroke: el.isHighlighter ? el.fillColor || '#FFD43B' : stroke,
+          stroke: strokeCol,
           strokeWidth: el.isHighlighter ? Math.max(14, el.strokeWidth * 5) : el.strokeWidth,
           fill: 'none',
           strokeDasharray: dashArray,
         },
       ],
-    };
+    });
   }
 
   const w = Math.max(8, el.width);
   const h = Math.max(8, el.height);
+  const seed = el.seed || 1;
+  const shapeKey = `shape|${el.type}|${theme}|${w}|${h}|${stroke}|${fill ?? 'none'}|${el.fillStyle}|${el.strokeWidth}|${el.strokeStyle}|${seed}`;
 
+  const cachedShape = getFromLru(shapeKey);
+  if (cachedShape) return cachedShape;
+
+  const roughFillStyle =
+    el.fillStyle === 'hachure' ? 'hachure' : fill ? 'solid' : undefined;
+
+  const baseOpts: RoughOptions = {
+    seed,
+    roughness: el.type === 'sticky' ? 0.9 : 1.35,
+    bowing: 1.1,
+    stroke,
+    strokeWidth: el.strokeWidth,
+    fill: fill ?? undefined,
+    fillStyle: roughFillStyle,
+    fillWeight: el.fillStyle === 'hachure' ? 1.35 : undefined,
+    hachureGap: el.fillStyle === 'hachure' ? 8.5 : undefined,
+    hachureAngle: -41,
+  };
+
+  let result: RoughRenderResult;
   switch (el.type) {
     case 'rectangle':
     case 'sticky': {
       const d = generator.rectangle(0, 0, w, h, baseOpts);
-      return { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
     }
     case 'ellipse': {
       const d = generator.ellipse(w / 2, h / 2, w, h, baseOpts);
-      return { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
     }
     case 'diamond': {
       const d = generator.polygon(
@@ -260,7 +364,8 @@ export function generateElementPaths(
         ],
         baseOpts
       );
-      return { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
     }
     case 'triangle': {
       const d = generator.polygon(
@@ -271,7 +376,8 @@ export function generateElementPaths(
         ],
         baseOpts
       );
-      return { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
     }
     case 'cylinder': {
       const ry = Math.min(18, h * 0.16);
@@ -285,14 +391,15 @@ export function generateElementPaths(
       const bodyDrawable = generator.path(bodyPath, baseOpts);
       const topCap = generator.ellipse(w / 2, ry, w, ry * 2, {
         ...baseOpts,
-        seed: (el.seed || 1) + 19,
+        seed: seed + 19,
       });
-      return {
+      result = {
         paths: [
           ...drawableToSpecs(bodyDrawable, stroke, el.strokeWidth, fill, dashArray),
           ...drawableToSpecs(topCap, stroke, el.strokeWidth, fill, dashArray),
         ],
       };
+      break;
     }
     case 'queue': {
       const rx = Math.min(18, w * 0.14);
@@ -306,28 +413,34 @@ export function generateElementPaths(
       const bodyDrawable = generator.path(bodyPath, baseOpts);
       const rightCap = generator.ellipse(w - rx, h / 2, rx * 2, h, {
         ...baseOpts,
-        seed: (el.seed || 1) + 23,
+        seed: seed + 23,
       });
-      return {
+      result = {
         paths: [
           ...drawableToSpecs(bodyDrawable, stroke, el.strokeWidth, fill, dashArray),
           ...drawableToSpecs(rightCap, stroke, el.strokeWidth, fill, dashArray),
         ],
       };
+      break;
     }
     case 'cloud': {
       const d = generator.path(buildCloudPath(w, h), baseOpts);
-      return { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
     }
     case 'star': {
       const d = generator.polygon(buildStarPoints(w, h), baseOpts);
-      return { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
     }
     case 'speechBubble': {
       const d = generator.path(buildSpeechBubblePath(w, h), baseOpts);
-      return { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
     }
     default:
       return { paths: [] };
   }
+
+  return putInLru(shapeKey, result);
 }

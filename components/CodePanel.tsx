@@ -54,7 +54,7 @@ const DIAGRAM_TEMPLATES: { id: string; label: string; source: string }[] = [
     source: [
       'mindmap',
       '',
-      'root = Koboyo PWA [ellipse, blue, bold]',
+      'root = Yekola PWA [ellipse, blue, bold]',
       'a = Hors Ligne [rectangle, green]',
       'b = Dessin RoughJS [rectangle, orange]',
       'c = Diagram-as-Code [rectangle, purple]',

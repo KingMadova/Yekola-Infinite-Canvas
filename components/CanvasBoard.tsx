@@ -9,15 +9,12 @@ import {
   getConnectorMidpoint,
   getConnectorPolyline,
   getElementBounds,
-  getGroupBounds,
   isPointInElement,
   ResizeHandle,
   resolveStrokeColor,
   screenToWorld,
   zoomAtPoint,
 } from '@/lib/geometry';
-import { CanvasIconSvg } from '@/lib/iconRegistry';
-import { generateElementPaths } from '@/lib/roughRenderer';
 import {
   CanvasElement,
   DrawSubTool,
@@ -28,12 +25,11 @@ import {
   ToolType,
   ViewportState,
 } from '@/lib/types';
-
-interface LaserPoint {
-  x: number;
-  y: number;
-  t: number;
-}
+import { BackgroundGridLayer } from './canvas/BackgroundGridLayer';
+import { ConnectorsLayer } from './canvas/ConnectorsLayer';
+import { ElementsLayer } from './canvas/ElementsLayer';
+import { SelectionOverlayLayer } from './canvas/SelectionOverlayLayer';
+import { LaserPoint, TransientToolsLayer } from './canvas/TransientToolsLayer';
 
 interface CanvasBoardProps {
   svgRef: React.RefObject<SVGSVGElement | null>;
@@ -216,10 +212,24 @@ export default function CanvasBoard({
   });
   const interactionRef = useRef<InteractionState>({ mode: 'idle' });
   const elementsRef = useRef(elements);
+  const viewportRef = useRef(viewport);
+  const moveRafRef = useRef<number | null>(null);
+  const pendingScreenPtRef = useRef<Point | null>(null);
+  const wheelRafRef = useRef<number | null>(null);
+  const pendingViewportRef = useRef<ViewportState | null>(null);
+  const onViewportChangeRef = useRef(onViewportChange);
 
   useEffect(() => {
     elementsRef.current = elements;
   }, [elements]);
+
+  useEffect(() => {
+    viewportRef.current = viewport;
+  }, [viewport]);
+
+  useEffect(() => {
+    onViewportChangeRef.current = onViewportChange;
+  }, [onViewportChange]);
 
   const tokens = THEME_TOKENS[theme];
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
@@ -289,17 +299,51 @@ export default function CanvasBoard({
     [editingId, onElementsCommit, onStartEditing]
   );
 
-  const handleWheel = useCallback(
-    (e: React.WheelEvent<HTMLDivElement>) => {
+  // Native non-passive wheel listener for smooth cursor-anchored zoom without passive-listener errors
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const onNativeWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
-      // Pinch or wheel zoom at cursor
+      const rect = el.getBoundingClientRect();
+      const screenPt = { x: e.clientX - rect.left, y: e.clientY - rect.top };
       const zoomFactor = e.deltaY < 0 ? 1.09 : 0.91;
-      const nextVp = zoomAtPoint(viewport, screenPt, viewport.zoom * zoomFactor);
-      onViewportChange(nextVp);
-    },
-    [getLocalScreenPoint, onViewportChange, viewport]
-  );
+      const baseVp = pendingViewportRef.current ?? viewportRef.current;
+      const nextVp = zoomAtPoint(baseVp, screenPt, baseVp.zoom * zoomFactor);
+      viewportRef.current = nextVp;
+      pendingViewportRef.current = nextVp;
+
+      if (wheelRafRef.current === null) {
+        wheelRafRef.current = requestAnimationFrame(() => {
+          wheelRafRef.current = null;
+          const committed = pendingViewportRef.current;
+          pendingViewportRef.current = null;
+          if (committed) {
+            onViewportChangeRef.current(committed);
+          }
+        });
+      }
+    };
+
+    el.addEventListener('wheel', onNativeWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', onNativeWheel);
+      if (wheelRafRef.current !== null) {
+        cancelAnimationFrame(wheelRafRef.current);
+        wheelRafRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (moveRafRef.current !== null) {
+        cancelAnimationFrame(moveRafRef.current);
+        moveRafRef.current = null;
+      }
+    };
+  }, []);
 
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<SVGSVGElement>) => {
@@ -373,11 +417,17 @@ export default function CanvasBoard({
           }
 
           if (connEndpoint) {
+            const resolved = getConnectorEndpoints(targetObj, elementsMap);
+            const syncedInitial = elementsRef.current.map((item) =>
+              item.id === targetObj.id
+                ? { ...item, startPoint: resolved.start, endPoint: resolved.end }
+                : item
+            );
             interactionRef.current = {
               mode: 'dragConnectorHandle',
               elementId: targetObj.id,
               endpoint: connEndpoint,
-              initialElements: [...elementsRef.current],
+              initialElements: syncedInitial,
               hasMoved: false,
             };
             return;
@@ -579,11 +629,17 @@ export default function CanvasBoard({
         }
 
         onSelectIds(nextSelected);
+        const dragSet = new Set(nextSelected);
+        const syncedInitial = elementsRef.current.map((el) => {
+          if (el.type !== 'connector' || !dragSet.has(el.id)) return el;
+          const resolved = getConnectorEndpoints(el, elementsMap);
+          return { ...el, startPoint: resolved.start, endPoint: resolved.end };
+        });
         interactionRef.current = {
           mode: 'drag',
           startWorld: worldPt,
-          initialElements: [...elementsRef.current],
-          draggedIds: new Set(nextSelected),
+          initialElements: syncedInitial,
+          draggedIds: dragSet,
           hasMoved: false,
         };
       } else {
@@ -617,22 +673,24 @@ export default function CanvasBoard({
     ]
   );
 
-  const handlePointerMove = useCallback(
-    (e: React.PointerEvent<SVGSVGElement>) => {
+  const applyPointerMove = useCallback(
+    (screenPt: Point) => {
       const state = interactionRef.current;
       if (state.mode === 'idle') return;
 
-      const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
-      const worldPt = screenToWorld(screenPt, viewport);
+      const currentVp = viewportRef.current;
+      const worldPt = screenToWorld(screenPt, currentVp);
 
       if (state.mode === 'pan') {
         const dx = screenPt.x - state.startScreen.x;
         const dy = screenPt.y - state.startScreen.y;
-        onViewportChange({
-          ...viewport,
+        const nextVp: ViewportState = {
+          ...currentVp,
           panX: state.initialPan.x + dx,
           panY: state.initialPan.y + dy,
-        });
+        };
+        viewportRef.current = nextVp;
+        onViewportChangeRef.current(nextVp);
         return;
       }
 
@@ -681,12 +739,19 @@ export default function CanvasBoard({
               endPoint: el.endPoint
                 ? { x: el.endPoint.x + dx, y: el.endPoint.y + dy }
                 : undefined,
-              startBindingId: el.startBindingId && state.draggedIds.has(el.startBindingId) ? el.startBindingId : null,
-              endBindingId: el.endBindingId && state.draggedIds.has(el.endBindingId) ? el.endBindingId : null,
+              startBindingId:
+                el.startBindingId && state.draggedIds.has(el.startBindingId)
+                  ? el.startBindingId
+                  : null,
+              endBindingId:
+                el.endBindingId && state.draggedIds.has(el.endBindingId)
+                  ? el.endBindingId
+                  : null,
             };
           }
           return { ...el, x: el.x + dx, y: el.y + dy };
         });
+        elementsRef.current = next;
         onElementsLiveUpdate(next);
         return;
       }
@@ -699,6 +764,7 @@ export default function CanvasBoard({
         const next = state.initialElements.map((el) =>
           el.id === state.elementId ? { ...el, ...resized } : el
         );
+        elementsRef.current = next;
         onElementsLiveUpdate(next);
         return;
       }
@@ -710,6 +776,7 @@ export default function CanvasBoard({
         const next = state.initialElements.map((el) =>
           el.id === state.elementId ? { ...el, angle: nextAngle } : el
         );
+        elementsRef.current = next;
         onElementsLiveUpdate(next);
         return;
       }
@@ -722,6 +789,7 @@ export default function CanvasBoard({
         const next = elementsRef.current.map((el) =>
           el.id === state.elementId ? { ...el, x, y, width, height } : el
         );
+        elementsRef.current = next;
         onElementsLiveUpdate(next);
         return;
       }
@@ -740,6 +808,7 @@ export default function CanvasBoard({
               }
             : el
         );
+        elementsRef.current = next;
         onElementsLiveUpdate(next);
         return;
       }
@@ -763,11 +832,30 @@ export default function CanvasBoard({
             endBindingId: snap?.id ?? null,
           };
         });
+        elementsRef.current = next;
         onElementsLiveUpdate(next);
         return;
       }
 
       if (state.mode === 'drawFreehand') {
+        const next = elementsRef.current.map((el) =>
+          el.id === state.elementId ? { ...el, points: [...state.points] } : el
+        );
+        elementsRef.current = next;
+        onElementsLiveUpdate(next);
+      }
+    },
+    [onElementsLiveUpdate, onSelectIds]
+  );
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<SVGSVGElement>) => {
+      const state = interactionRef.current;
+      if (state.mode === 'idle') return;
+
+      const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
+      if (state.mode === 'drawFreehand') {
+        const worldPt = screenToWorld(screenPt, viewportRef.current);
         const relPt = {
           x: worldPt.x - state.origin.x,
           y: worldPt.y - state.origin.y,
@@ -775,20 +863,39 @@ export default function CanvasBoard({
         const last = state.points[state.points.length - 1];
         if (!last || Math.hypot(relPt.x - last.x, relPt.y - last.y) >= 2.5) {
           state.points.push(relPt);
-          const next = elementsRef.current.map((el) =>
-            el.id === state.elementId ? { ...el, points: [...state.points] } : el
-          );
-          onElementsLiveUpdate(next);
         }
       }
+
+      pendingScreenPtRef.current = screenPt;
+      if (moveRafRef.current === null) {
+        moveRafRef.current = requestAnimationFrame(() => {
+          moveRafRef.current = null;
+          const pt = pendingScreenPtRef.current;
+          pendingScreenPtRef.current = null;
+          if (pt) {
+            applyPointerMove(pt);
+          }
+        });
+      }
     },
-    [getLocalScreenPoint, onElementsLiveUpdate, onSelectIds, onViewportChange, viewport]
+    [applyPointerMove, getLocalScreenPoint]
   );
 
   const handlePointerUp = useCallback(
     (e: React.PointerEvent<SVGSVGElement>) => {
       const state = interactionRef.current;
       if (state.mode === 'idle') return;
+
+      if (moveRafRef.current !== null) {
+        cancelAnimationFrame(moveRafRef.current);
+        moveRafRef.current = null;
+      }
+      if (pendingScreenPtRef.current) {
+        const finalPt = pendingScreenPtRef.current;
+        pendingScreenPtRef.current = null;
+        applyPointerMove(finalPt);
+      }
+
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
@@ -845,7 +952,7 @@ export default function CanvasBoard({
 
       interactionRef.current = { mode: 'idle' };
     },
-    [onElementsCommit, onElementsLiveUpdate, onToolResetToSelect, selectedIds]
+    [applyPointerMove, onElementsCommit, onElementsLiveUpdate, onToolResetToSelect, selectedIds]
   );
 
   const handleDoubleClick = useCallback(
@@ -865,12 +972,6 @@ export default function CanvasBoard({
     [elementsMap, getLocalScreenPoint, onSelectIds, onStartEditing, viewport]
   );
 
-  // Infinite dot grid pattern synced to zoom & pan
-  const gridSpacing = 24 * viewport.zoom;
-  const gridOffsetX = ((viewport.panX % gridSpacing) + gridSpacing) % gridSpacing;
-  const gridOffsetY = ((viewport.panY % gridSpacing) + gridSpacing) % gridSpacing;
-  const dotRadius = Math.max(0.9, Math.min(1.6, 1.25 * viewport.zoom));
-
   const cursorClass =
     spacePressed || activeTool === 'hand'
       ? 'cursor-grab active:cursor-grabbing'
@@ -880,9 +981,10 @@ export default function CanvasBoard({
       ? 'cursor-text'
       : 'cursor-crosshair';
 
-  const selectedElements = elements.filter((el) => selectedSet.has(el.id));
-  const singleSelected = selectedElements.length === 1 ? selectedElements[0] : null;
-  const groupBounds = selectedElements.length > 1 ? getGroupBounds(selectedElements) : null;
+  const selectedElements = useMemo(
+    () => (selectedSet.size === 0 ? [] : elements.filter((el) => selectedSet.has(el.id))),
+    [elements, selectedSet]
+  );
 
   // Editing textarea screen bounds
   const editingEl = editingId ? elementsMap.get(editingId) : undefined;
@@ -912,7 +1014,6 @@ export default function CanvasBoard({
   return (
     <div
       ref={containerRef}
-      onWheel={handleWheel}
       className={`relative w-full h-full overflow-hidden ${cursorClass}`}
       style={{ backgroundColor: tokens.canvasBg }}
       data-testid="canvas-container"
@@ -926,442 +1027,32 @@ export default function CanvasBoard({
         onPointerUp={handlePointerUp}
         onDoubleClick={handleDoubleClick}
       >
-        <defs>
-          <filter id="koboyo-shape-shadow" x="-15%" y="-15%" width="130%" height="130%">
-            <feDropShadow
-              dx="0"
-              dy="1"
-              stdDeviation="2"
-              floodColor="#000000"
-              floodOpacity={theme === 'light' ? '0.09' : '0.32'}
-            />
-          </filter>
-          {showGrid && (
-            <pattern
-              id="koboyo-dot-grid"
-              x={gridOffsetX}
-              y={gridOffsetY}
-              width={gridSpacing}
-              height={gridSpacing}
-              patternUnits="userSpaceOnUse"
-            >
-              <circle cx={1} cy={1} r={dotRadius} fill={tokens.dotColor} />
-            </pattern>
-          )}
-        </defs>
-
-        {showGrid && (
-          <rect
-            data-export-ignore="true"
-            x={0}
-            y={0}
-            width="100%"
-            height="100%"
-            fill="url(#koboyo-dot-grid)"
-          />
-        )}
+        <BackgroundGridLayer theme={theme} showGrid={showGrid} viewport={viewport} />
 
         <g
           data-world-group="true"
           transform={`translate(${viewport.panX}, ${viewport.panY}) scale(${viewport.zoom})`}
         >
-          {elements.map((el) => {
-            const isEditing = el.id === editingId;
-            const stroke = resolveStrokeColor(el.strokeColor, theme);
-
-            if (el.type === 'connector') {
-              const { paths, polyline } = generateElementPaths(el, theme, elementsMap);
-              const mid = polyline ? getConnectorMidpoint(polyline) : { x: el.x, y: el.y };
-              const lines = (el.text || '').split('\n').filter((l) => l.length > 0);
-              const boxW = lines.reduce((m, l) => Math.max(m, l.length * el.fontSize * 0.58), 24) + 16;
-              const boxH = lines.length * el.fontSize * 1.25 + 8;
-
-              return (
-                <g key={el.id} data-element-id={el.id} data-element-type={el.type}>
-                  {paths.map((p, idx) => (
-                    <path
-                      key={idx}
-                      d={p.d}
-                      stroke={p.stroke}
-                      strokeWidth={p.strokeWidth}
-                      fill={p.fill}
-                      strokeDasharray={p.strokeDasharray}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  ))}
-                  {!isEditing && lines.length > 0 && (
-                    <g transform={`translate(${mid.x}, ${mid.y})`}>
-                      <rect
-                        x={-boxW / 2}
-                        y={-boxH / 2}
-                        width={boxW}
-                        height={boxH}
-                        rx={6}
-                        fill={tokens.canvasBg}
-                      />
-                      <text
-                        textAnchor="middle"
-                        dominantBaseline="central"
-                        fill={stroke}
-                        fontFamily={el.fontFamily}
-                        fontSize={el.fontSize}
-                      >
-                        {lines.map((line, i) => (
-                          <tspan
-                            key={i}
-                            x={0}
-                            dy={i === 0 ? `${-((lines.length - 1) * 0.6)}em` : '1.2em'}
-                          >
-                            {line}
-                          </tspan>
-                        ))}
-                      </text>
-                    </g>
-                  )}
-                </g>
-              );
-            }
-
-            if (el.type === 'freehand') {
-              const { paths } = generateElementPaths(el, theme, elementsMap);
-              return (
-                <g
-                  key={el.id}
-                  data-element-id={el.id}
-                  data-element-type={el.type}
-                  transform={`translate(${el.x}, ${el.y})`}
-                  opacity={el.opacity ?? 1}
-                >
-                  {paths.map((p, idx) => (
-                    <path
-                      key={idx}
-                      d={p.d}
-                      stroke={p.stroke}
-                      strokeWidth={p.strokeWidth}
-                      fill="none"
-                      strokeDasharray={p.strokeDasharray}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  ))}
-                </g>
-              );
-            }
-
-            const cx = el.width / 2;
-            const cy = el.height / 2;
-            const rotateDeg = ((el.angle || 0) * 180) / Math.PI;
-            const transform = `translate(${el.x}, ${el.y}) rotate(${rotateDeg}, ${cx}, ${cy})`;
-
-            if (el.type === 'image') {
-              return (
-                <g key={el.id} data-element-id={el.id} data-element-type={el.type} transform={transform}>
-                  {el.imageDataUrl && (
-                    <image
-                      href={el.imageDataUrl}
-                      x={0}
-                      y={0}
-                      width={el.width}
-                      height={el.height}
-                      preserveAspectRatio="none"
-                    />
-                  )}
-                </g>
-              );
-            }
-
-            if (el.type === 'icon') {
-              const iconSize = Math.min(el.width, el.height) * 0.72;
-              return (
-                <g
-                  key={el.id}
-                  data-element-id={el.id}
-                  data-element-type={el.type}
-                  transform={transform}
-                  filter="url(#koboyo-shape-shadow)"
-                >
-                  <g transform={`translate(${(el.width - iconSize) / 2}, ${(el.height - iconSize) / 2 - (el.text ? 8 : 0)})`}>
-                    <CanvasIconSvg
-                      name={el.iconName}
-                      size={iconSize}
-                      color={stroke}
-                      strokeWidth={Math.max(1.5, el.strokeWidth * 0.85)}
-                    />
-                  </g>
-                  {!isEditing && el.text && (
-                    <text
-                      x={el.width / 2}
-                      y={el.height - 6}
-                      textAnchor="middle"
-                      fill={stroke}
-                      fontFamily={el.fontFamily}
-                      fontSize={Math.max(12, el.fontSize - 2)}
-                    >
-                      {el.text}
-                    </text>
-                  )}
-                </g>
-              );
-            }
-
-            const { paths } = el.type === 'text' ? { paths: [] } : generateElementPaths(el, theme, elementsMap);
-            const textLines = (el.text || '').split('\n');
-            const lineHeight = el.fontSize * 1.25;
-            const totalTextH = textLines.length * lineHeight;
-            const textStartY = el.height / 2 - totalTextH / 2 + el.fontSize * 0.85;
-            const textCenterX =
-              el.type === 'queue'
-                ? (el.width - Math.min(18, el.width * 0.14)) / 2
-                : el.width / 2;
-
-            return (
-              <g
-                key={el.id}
-                data-element-id={el.id}
-                data-element-type={el.type}
-                transform={transform}
-                filter={el.type !== 'text' ? 'url(#koboyo-shape-shadow)' : undefined}
-              >
-                {paths.map((p, idx) => (
-                  <path
-                    key={idx}
-                    d={p.d}
-                    stroke={p.stroke}
-                    strokeWidth={p.strokeWidth}
-                    fill={p.fill}
-                    strokeDasharray={p.strokeDasharray}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                ))}
-                {!isEditing && el.text && (
-                  <text
-                    x={textCenterX}
-                    y={textStartY}
-                    textAnchor="middle"
-                    fill={stroke}
-                    fontFamily={el.fontFamily}
-                    fontSize={el.fontSize}
-                    style={{ userSelect: 'none' }}
-                  >
-                    {textLines.map((line, i) => (
-                      <tspan key={i} x={textCenterX} y={textStartY + i * lineHeight}>
-                        {line || ' '}
-                      </tspan>
-                    ))}
-                  </text>
-                )}
-              </g>
-            );
-          })}
-
-          {/* Snap target highlight when drawing connectors */}
-          {snapTargetId && elementsMap.get(snapTargetId) && (
-            (() => {
-              const target = elementsMap.get(snapTargetId)!;
-              return (
-                <rect
-                  data-export-ignore="true"
-                  x={target.x - 6}
-                  y={target.y - 6}
-                  width={target.width + 12}
-                  height={target.height + 12}
-                  rx={8}
-                  fill="none"
-                  stroke={tokens.selection}
-                  strokeWidth={2 / viewport.zoom}
-                  strokeDasharray={`${5 / viewport.zoom} ${4 / viewport.zoom}`}
-                />
-              );
-            })()
-          )}
-
-          {/* Selection Overlay */}
-          {singleSelected && singleSelected.type === 'connector' && (
-            (() => {
-              const { start, end } = getConnectorEndpoints(singleSelected, elementsMap);
-              const r = 5.5 / viewport.zoom;
-              return (
-                <g data-export-ignore="true">
-                  <circle
-                    cx={start.x}
-                    cy={start.y}
-                    r={r}
-                    fill="#FFFFFF"
-                    stroke={tokens.selection}
-                    strokeWidth={2 / viewport.zoom}
-                    className="cursor-move"
-                    data-target-id={singleSelected.id}
-                    data-connector-endpoint="start"
-                  />
-                  <circle
-                    cx={end.x}
-                    cy={end.y}
-                    r={r}
-                    fill="#FFFFFF"
-                    stroke={tokens.selection}
-                    strokeWidth={2 / viewport.zoom}
-                    className="cursor-move"
-                    data-target-id={singleSelected.id}
-                    data-connector-endpoint="end"
-                  />
-                </g>
-              );
-            })()
-          )}
-
-          {singleSelected && singleSelected.type !== 'connector' && (
-            (() => {
-              const b = getElementBounds(singleSelected);
-              const pad = 5 / viewport.zoom;
-              const hs = 8 / viewport.zoom;
-              const cx = b.x + b.width / 2;
-              const cy = b.y + b.height / 2;
-              const deg = ((singleSelected.angle || 0) * 180) / Math.PI;
-              const handles: { id: ResizeHandle; hx: number; hy: number; cursor: string }[] = [
-                { id: 'nw', hx: b.x - pad, hy: b.y - pad, cursor: 'nwse-resize' },
-                { id: 'n', hx: cx, hy: b.y - pad, cursor: 'ns-resize' },
-                { id: 'ne', hx: b.x + b.width + pad, hy: b.y - pad, cursor: 'nesw-resize' },
-                { id: 'e', hx: b.x + b.width + pad, hy: cy, cursor: 'ew-resize' },
-                { id: 'se', hx: b.x + b.width + pad, hy: b.y + b.height + pad, cursor: 'nwse-resize' },
-                { id: 's', hx: cx, hy: b.y + b.height + pad, cursor: 'ns-resize' },
-                { id: 'sw', hx: b.x - pad, hy: b.y + b.height + pad, cursor: 'nesw-resize' },
-                { id: 'w', hx: b.x - pad, hy: cy, cursor: 'ew-resize' },
-              ];
-              const rotY = b.y - pad - 24 / viewport.zoom;
-
-              return (
-                <g data-export-ignore="true" transform={`rotate(${deg}, ${cx}, ${cy})`}>
-                  <rect
-                    x={b.x - pad}
-                    y={b.y - pad}
-                    width={b.width + pad * 2}
-                    height={b.height + pad * 2}
-                    fill="none"
-                    stroke={tokens.selection}
-                    strokeWidth={1.5 / viewport.zoom}
-                    pointerEvents="none"
-                  />
-                  {singleSelected.type !== 'freehand' && (
-                    <>
-                      <line
-                        x1={cx}
-                        y1={b.y - pad}
-                        x2={cx}
-                        y2={rotY}
-                        stroke={tokens.selection}
-                        strokeWidth={1.5 / viewport.zoom}
-                      />
-                      <circle
-                        cx={cx}
-                        cy={rotY}
-                        r={5.5 / viewport.zoom}
-                        fill="#FFFFFF"
-                        stroke={tokens.selection}
-                        strokeWidth={1.8 / viewport.zoom}
-                        className="cursor-grab"
-                        data-target-id={singleSelected.id}
-                        data-rotate-handle="true"
-                      />
-                      {handles.map((h) => (
-                        <rect
-                          key={h.id}
-                          x={h.hx - hs / 2}
-                          y={h.hy - hs / 2}
-                          width={hs}
-                          height={hs}
-                          rx={2 / viewport.zoom}
-                          fill="#FFFFFF"
-                          stroke={tokens.selection}
-                          strokeWidth={1.6 / viewport.zoom}
-                          style={{ cursor: h.cursor }}
-                          data-target-id={singleSelected.id}
-                          data-resize-handle={h.id}
-                        />
-                      ))}
-                    </>
-                  )}
-                </g>
-              );
-            })()
-          )}
-
-          {groupBounds && (
-            <g data-export-ignore="true">
-              {selectedElements.map((el) => {
-                const b = getElementBounds(el);
-                return (
-                  <rect
-                    key={`sel_${el.id}`}
-                    x={b.x - 3 / viewport.zoom}
-                    y={b.y - 3 / viewport.zoom}
-                    width={b.width + 6 / viewport.zoom}
-                    height={b.height + 6 / viewport.zoom}
-                    fill="none"
-                    stroke={tokens.groupSelection}
-                    strokeWidth={1 / viewport.zoom}
-                    strokeDasharray={`${4 / viewport.zoom} ${3 / viewport.zoom}`}
-                    pointerEvents="none"
-                  />
-                );
-              })}
-              <rect
-                x={groupBounds.x - 7 / viewport.zoom}
-                y={groupBounds.y - 7 / viewport.zoom}
-                width={groupBounds.width + 14 / viewport.zoom}
-                height={groupBounds.height + 14 / viewport.zoom}
-                fill="none"
-                stroke={tokens.groupSelection}
-                strokeWidth={1.75 / viewport.zoom}
-                pointerEvents="none"
-              />
-            </g>
-          )}
-
-          {/* Marquee Selection Box */}
-          {marqueeBox && (
-            <rect
-              data-export-ignore="true"
-              x={marqueeBox.x}
-              y={marqueeBox.y}
-              width={marqueeBox.width}
-              height={marqueeBox.height}
-              fill={`${tokens.selection}1A`}
-              stroke={tokens.selection}
-              strokeWidth={1.25 / viewport.zoom}
-            />
-          )}
-
-          {/* Laser Pointer Fading Red Trail */}
-          {laserState.trail.length > 1 && (
-            <g data-export-ignore="true" pointerEvents="none">
-              {laserState.trail.slice(1).map((pt, i) => {
-                const prev = laserState.trail[i];
-                const age = Math.min(1, (laserState.now - pt.t) / 850);
-                const alpha = Math.max(0, 1 - age);
-                return (
-                  <line
-                    key={`${pt.t}_${i}`}
-                    x1={prev.x}
-                    y1={prev.y}
-                    x2={pt.x}
-                    y2={pt.y}
-                    stroke="#EF4444"
-                    strokeOpacity={alpha}
-                    strokeWidth={(5.5 * alpha + 1.5) / viewport.zoom}
-                    strokeLinecap="round"
-                  />
-                );
-              })}
-              <circle
-                cx={laserState.trail[laserState.trail.length - 1].x}
-                cy={laserState.trail[laserState.trail.length - 1].y}
-                r={5 / viewport.zoom}
-                fill="#EF4444"
-              />
-            </g>
-          )}
+          <ElementsLayer elements={elements} theme={theme} editingId={editingId} />
+          <ConnectorsLayer
+            elements={elements}
+            elementsMap={elementsMap}
+            theme={theme}
+            editingId={editingId}
+          />
+          <SelectionOverlayLayer
+            selectedElements={selectedElements}
+            elementsMap={elementsMap}
+            snapTargetId={snapTargetId}
+            theme={theme}
+            zoom={viewport.zoom}
+          />
+          <TransientToolsLayer
+            marqueeBox={marqueeBox}
+            laserState={laserState}
+            theme={theme}
+            zoom={viewport.zoom}
+          />
         </g>
       </svg>
 

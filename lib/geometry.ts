@@ -245,6 +245,34 @@ export function getEdgeAnchorPoint(target: CanvasElement, toward: Point): Point 
       x: cx + ldx * scale,
       y: cy + ldy * scale,
     };
+  } else if (target.type === 'triangle') {
+    // Ray from center (cx, cy) along (ldx, ldy) intersected with triangle edges
+    const verts: Point[] = [
+      { x: target.x + hw, y: target.y },
+      { x: target.x + target.width, y: target.y + target.height },
+      { x: target.x, y: target.y + target.height },
+    ];
+    let bestT = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const a = verts[i];
+      const b = verts[(i + 1) % 3];
+      const ex = b.x - a.x;
+      const ey = b.y - a.y;
+      const denom = ldx * ey - ldy * ex;
+      if (Math.abs(denom) < 1e-6) continue;
+      const ax = a.x - cx;
+      const ay = a.y - cy;
+      const t = (ax * ey - ay * ex) / denom;
+      const u = (ax * ldy - ay * ldx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < bestT) {
+        bestT = t;
+      }
+    }
+    const scale = Number.isFinite(bestT) ? bestT : 1;
+    localAnchor = {
+      x: cx + ldx * scale,
+      y: cy + ldy * scale,
+    };
   } else {
     // Axis-aligned rectangle perimeter intersection
     const tx = Math.abs(ldx) > 0.0001 ? hw / Math.abs(ldx) : Infinity;

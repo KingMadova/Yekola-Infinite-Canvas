@@ -7,7 +7,7 @@ function slugifyTitle(title: string): string {
     title
       .toLowerCase()
       .replace(/[^a-z0-9]+/gi, '-')
-      .replace(/(^-|-$)/g, '') || 'koboyo-canvas'
+      .replace(/(^-|-$)/g, '') || 'yekola-canvas'
   );
 }
 
@@ -60,6 +60,200 @@ async function inlineBlobImages(clone: SVGSVGElement): Promise<void> {
   );
 }
 
+const fontDataUrlCache = new Map<string, Promise<string | null>>();
+
+function normalizeFontFamilyName(raw: string): string {
+  return raw.replace(/['"]/g, '').trim().toLowerCase();
+}
+
+function parseUnicodeRangeToken(token: string): [number, number] | null {
+  const cleaned = token.trim().replace(/^U\+/i, '');
+  if (!cleaned) return null;
+  if (cleaned.includes('-')) {
+    const [startHex, endHex] = cleaned.split('-');
+    const start = Number.parseInt(startHex, 16);
+    const end = Number.parseInt(endHex, 16);
+    if (Number.isNaN(start) || Number.isNaN(end)) return null;
+    return [start, end];
+  }
+  if (cleaned.includes('?')) {
+    const start = Number.parseInt(cleaned.replace(/\?/g, '0'), 16);
+    const end = Number.parseInt(cleaned.replace(/\?/g, 'f'), 16);
+    if (Number.isNaN(start) || Number.isNaN(end)) return null;
+    return [start, end];
+  }
+  const single = Number.parseInt(cleaned, 16);
+  if (Number.isNaN(single)) return null;
+  return [single, single];
+}
+
+function unicodeRangeMatchesCodePoints(unicodeRange: string, codePoints: number[]): boolean {
+  if (!unicodeRange.trim() || codePoints.length === 0) return true;
+  const ranges = unicodeRange
+    .split(',')
+    .map(parseUnicodeRangeToken)
+    .filter((r): r is [number, number] => r !== null);
+  if (ranges.length === 0) return true;
+
+  for (const cp of codePoints) {
+    for (const [start, end] of ranges) {
+      if (cp >= start && cp <= end) return true;
+    }
+  }
+  return false;
+}
+
+function extractPreferredFontSource(
+  srcValue: string,
+  baseHref: string
+): { resolvedUrl: string; format: string } | null {
+  const candidates: { resolvedUrl: string; format: string; priority: number }[] = [];
+  const regex = /url\(\s*['"]?([^'")]+)['"]?\s*\)(?:\s*format\(\s*['"]?([^'")]+)['"]?\s*\))?/gi;
+  let match: RegExpExecArray | null;
+
+  while ((match = regex.exec(srcValue)) !== null) {
+    const rawUrl = match[1]?.trim();
+    if (!rawUrl) continue;
+    const explicitFormat = match[2]?.toLowerCase() ?? '';
+    let resolvedUrl = rawUrl;
+
+    if (!rawUrl.startsWith('data:')) {
+      try {
+        const parsed = new URL(rawUrl, baseHref);
+        // Offline-first guard: only resolve same-origin local/SW-cached fonts, never external CDNs
+        if (typeof window !== 'undefined' && parsed.origin !== window.location.origin) {
+          continue;
+        }
+        resolvedUrl = parsed.toString();
+      } catch {
+        continue;
+      }
+    }
+
+    const isWoff2 = explicitFormat === 'woff2' || /\.woff2(\?|$)/i.test(rawUrl);
+    const isWoff = explicitFormat === 'woff' || /\.woff(\?|$)/i.test(rawUrl);
+    const format = isWoff2 ? 'woff2' : isWoff ? 'woff' : explicitFormat || 'woff2';
+    const priority = rawUrl.startsWith('data:') ? 3 : isWoff2 ? 2 : isWoff ? 1 : 0;
+    candidates.push({ resolvedUrl, format, priority });
+  }
+
+  candidates.sort((a, b) => b.priority - a.priority);
+  return candidates[0] ?? null;
+}
+
+async function fetchFontAsDataUrl(url: string): Promise<string | null> {
+  if (url.startsWith('data:')) return url;
+  const cached = fontDataUrlCache.get(url);
+  if (cached) return cached;
+
+  const task = (async () => {
+    try {
+      const res = await fetch(url, { cache: 'force-cache' });
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      const dataUrl = await blobToDataUrl(blob);
+      return dataUrl || null;
+    } catch {
+      return null;
+    }
+  })();
+
+  fontDataUrlCache.set(url, task);
+  return task;
+}
+
+function collectFontFaceRulesFromRuleList(
+  rules: CSSRuleList,
+  baseHref: string,
+  out: { rule: CSSFontFaceRule; baseHref: string }[]
+): void {
+  for (let i = 0; i < rules.length; i++) {
+    const rule = rules[i];
+    if (typeof CSSFontFaceRule !== 'undefined' && rule instanceof CSSFontFaceRule) {
+      out.push({ rule, baseHref });
+    } else if ('cssRules' in rule) {
+      try {
+        const nested = (rule as CSSGroupingRule).cssRules;
+        if (nested) {
+          collectFontFaceRulesFromRuleList(nested, baseHref, out);
+        }
+      } catch {
+        // Ignore restricted grouping rules
+      }
+    }
+  }
+}
+
+async function buildEmbeddedFontCss(doc: CanvasDocument): Promise<string> {
+  if (typeof document === 'undefined') return '';
+
+  const textChunks: string[] = [];
+  const usedFamilies = new Set<string>();
+
+  for (const el of doc.elements) {
+    if (el.text && el.text.trim().length > 0) {
+      textChunks.push(el.text);
+      usedFamilies.add(normalizeFontFamilyName(el.fontFamily || 'Balsamiq Sans'));
+    }
+  }
+
+  if (usedFamilies.size === 0 || textChunks.length === 0) {
+    return '';
+  }
+
+  const allText = textChunks.join('');
+  const codePoints = Array.from(allText)
+    .map((ch) => ch.codePointAt(0))
+    .filter((cp): cp is number => cp !== undefined);
+
+  const fontFaceRules: { rule: CSSFontFaceRule; baseHref: string }[] = [];
+  for (let i = 0; i < document.styleSheets.length; i++) {
+    const sheet = document.styleSheets[i];
+    try {
+      const baseHref = sheet.href || window.location.href;
+      if (sheet.href) {
+        const parsed = new URL(sheet.href, window.location.href);
+        if (parsed.origin !== window.location.origin) continue;
+      }
+      if (sheet.cssRules) {
+        collectFontFaceRulesFromRuleList(sheet.cssRules, baseHref, fontFaceRules);
+      }
+    } catch {
+      // Skip stylesheets that do not allow cssRules access
+    }
+  }
+
+  const resolvedCssBlocks = await Promise.all(
+    fontFaceRules.map(async ({ rule, baseHref }) => {
+      const style = rule.style;
+      const familyRaw = style.getPropertyValue('font-family');
+      if (!familyRaw || !usedFamilies.has(normalizeFontFamilyName(familyRaw))) {
+        return null;
+      }
+
+      const unicodeRange = style.getPropertyValue('unicode-range');
+      if (unicodeRange && !unicodeRangeMatchesCodePoints(unicodeRange, codePoints)) {
+        return null;
+      }
+
+      const srcValue = style.getPropertyValue('src');
+      const source = extractPreferredFontSource(srcValue, baseHref);
+      if (!source) return null;
+
+      const dataUrl = await fetchFontAsDataUrl(source.resolvedUrl);
+      if (!dataUrl) return null;
+
+      const fontStyle = style.getPropertyValue('font-style') || 'normal';
+      const fontWeight = style.getPropertyValue('font-weight') || '400';
+      const unicodeLine = unicodeRange ? `\n  unicode-range: ${unicodeRange};` : '';
+
+      return `@font-face {\n  font-family: ${familyRaw};\n  font-style: ${fontStyle};\n  font-weight: ${fontWeight};\n  src: url("${dataUrl}") format("${source.format}");${unicodeLine}\n}`;
+    })
+  );
+
+  return resolvedCssBlocks.filter((block): block is string => Boolean(block)).join('\n');
+}
+
 async function buildStandaloneSvgMarkup(
   svgElement: SVGSVGElement,
   doc: CanvasDocument
@@ -83,7 +277,23 @@ async function buildStandaloneSvgMarkup(
     worldGroup.removeAttribute('transform');
   }
 
-  await inlineBlobImages(clone);
+  const [, embeddedFontCss] = await Promise.all([
+    inlineBlobImages(clone),
+    buildEmbeddedFontCss(doc),
+  ]);
+
+  if (embeddedFontCss) {
+    const svgNs = 'http://www.w3.org/2000/svg';
+    let defs = clone.querySelector('defs');
+    if (!defs) {
+      defs = document.createElementNS(svgNs, 'defs');
+      clone.insertBefore(defs, clone.firstChild);
+    }
+    const styleEl = document.createElementNS(svgNs, 'style');
+    styleEl.setAttribute('type', 'text/css');
+    styleEl.textContent = embeddedFontCss;
+    defs.appendChild(styleEl);
+  }
 
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   clone.setAttribute('width', String(width));
@@ -118,6 +328,9 @@ export async function exportCanvasAsPng(
   doc: CanvasDocument
 ): Promise<void> {
   if (!svgElement) return;
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    await document.fonts.ready;
+  }
   const { markup, width, height } = await buildStandaloneSvgMarkup(svgElement, doc);
   const svgBlob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(svgBlob);
@@ -130,6 +343,9 @@ export async function exportCanvasAsPng(
       img.onerror = () => reject(new Error('Image load failed'));
       img.src = url;
     });
+    if (typeof img.decode === 'function') {
+      await img.decode().catch(() => {});
+    }
 
     const scale = 2; // High-DPI export
     const canvas = document.createElement('canvas');

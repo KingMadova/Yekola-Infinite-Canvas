@@ -21,6 +21,7 @@ import { useServiceWorker } from '@/hooks/useServiceWorker';
 import {
   computeFitViewport,
   createLinkedShapeToRight,
+  getConnectorEndpoints,
   screenToWorld,
   zoomAtPoint,
 } from '@/lib/geometry';
@@ -29,6 +30,7 @@ import {
   bootstrapBoardsFromStorage,
   createNewBoardRecord,
   deleteBoard,
+  duplicateBoard,
   getBoard,
   hydrateBoardAssets,
   listBoards,
@@ -72,7 +74,11 @@ export default function WhiteboardApp() {
 
   if (!isClient) {
     return (
-      <main className="relative w-screen h-screen overflow-hidden bg-white dark:bg-[#1C1C1F]" />
+      <main className="relative w-screen h-screen overflow-hidden bg-white dark:bg-[#1C1C1F] flex items-center justify-center">
+        <div className="text-sm text-[#1F2937]/60 dark:text-[#D4D4D8]/60 font-medium">
+          Chargement de Yekola…
+        </div>
+      </main>
     );
   }
 
@@ -133,19 +139,42 @@ function WhiteboardWorkspace() {
       const { elements, createdUrls } = await hydrateBoardAssets(record);
       revokeHydratedUrls();
       hydratedUrlsRef.current = createdUrls;
-      return { ...record, elements };
+      const vp = record.viewport;
+      const safeViewport: ViewportState = {
+        panX: vp && Number.isFinite(vp.panX) ? vp.panX : 80,
+        panY: vp && Number.isFinite(vp.panY) ? vp.panY : 30,
+        zoom: vp && Number.isFinite(vp.zoom) && vp.zoom >= 0.15 && vp.zoom <= 4 ? vp.zoom : 1,
+      };
+      return { ...record, viewport: safeViewport, elements };
     },
     [revokeHydratedUrls]
   );
 
-  // Bootstrap boards from IndexedDB on initial mount
+  // Bootstrap boards from IndexedDB on initial mount (with safety timeout fallback)
   useEffect(() => {
     let cancelled = false;
+    let settled = false;
+
+    const applyFallbackBoard = (status: SaveStatus) => {
+      if (cancelled || settled) return;
+      settled = true;
+      const fallback = createNewBoardRecord('Tableau local', true);
+      setBoards([fallback]);
+      setActiveBoard(fallback);
+      setSaveStatus(status);
+    };
+
+    const watchdogTimer = setTimeout(() => {
+      applyFallbackBoard('error');
+    }, 3500);
+
     bootstrapBoardsFromStorage(prefsRef.current.activeBoardId)
       .then(async ({ boards: allBoards, activeBoard: initial, migratedTheme, migratedGrid }) => {
         if (cancelled) return;
         const hydrated = await loadHydratedBoard(initial);
-        if (cancelled) return;
+        if (cancelled || settled) return;
+        settled = true;
+        clearTimeout(watchdogTimer);
         setBoards(allBoards);
         setActiveBoard(hydrated);
         setSaveStatus('saved');
@@ -157,16 +186,13 @@ function WhiteboardWorkspace() {
         }));
       })
       .catch(() => {
-        if (!cancelled) {
-          const fallback = createNewBoardRecord('Tableau local', true);
-          setBoards([fallback]);
-          setActiveBoard(fallback);
-          setSaveStatus('error');
-        }
+        clearTimeout(watchdogTimer);
+        applyFallbackBoard('error');
       });
 
     return () => {
       cancelled = true;
+      clearTimeout(watchdogTimer);
       revokeHydratedUrls();
     };
   }, [loadHydratedBoard, revokeHydratedUrls]);
@@ -652,19 +678,25 @@ function WhiteboardWorkspace() {
         const step = e.shiftKey ? 10 : 1;
         const dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0;
         const dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0;
+        const currentMap = new Map(currentBoard.elements.map((item) => [item.id, item]));
         const next = currentBoard.elements.map((el) => {
           if (!selectedSet.has(el.id)) return el;
           if (el.type === 'connector') {
+            const { start, end } = getConnectorEndpoints(el, currentMap);
             return {
               ...el,
               x: el.x + dx,
               y: el.y + dy,
-              startPoint: el.startPoint
-                ? { x: el.startPoint.x + dx, y: el.startPoint.y + dy }
-                : undefined,
-              endPoint: el.endPoint
-                ? { x: el.endPoint.x + dx, y: el.endPoint.y + dy }
-                : undefined,
+              startPoint: { x: start.x + dx, y: start.y + dy },
+              endPoint: { x: end.x + dx, y: end.y + dy },
+              startBindingId:
+                el.startBindingId && selectedSet.has(el.startBindingId)
+                  ? el.startBindingId
+                  : null,
+              endBindingId:
+                el.endBindingId && selectedSet.has(el.endBindingId)
+                  ? el.endBindingId
+                  : null,
             };
           }
           return { ...el, x: el.x + dx, y: el.y + dy };
@@ -760,24 +792,12 @@ function WhiteboardWorkspace() {
     [flushSaveNow, loadHydratedBoard]
   );
 
-  const handleDuplicateBoard = useCallback(
-    async (boardId: string) => {
-      const source = await getBoard(boardId);
-      if (!source) return;
-      const now = Date.now();
-      const dup: BoardRecord = {
-        ...source,
-        id: `board_${now.toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
-        title: `${source.title} (copie)`,
-        createdAt: now,
-        updatedAt: now,
-      };
-      await saveBoard(dup);
-      const updatedList = await listBoards();
-      setBoards(updatedList);
-    },
-    []
-  );
+  const handleDuplicateBoard = useCallback(async (boardId: string) => {
+    const duplicated = await duplicateBoard(boardId);
+    if (!duplicated) return;
+    const updatedList = await listBoards();
+    setBoards(updatedList);
+  }, []);
 
   const handleRenameBoard = useCallback(
     async (boardId: string, newTitle: string) => {
@@ -836,9 +856,24 @@ function WhiteboardWorkspace() {
     [loadHydratedBoard]
   );
 
+  const handleViewportChange = useCallback(
+    (vp: ViewportState) => {
+      updateActiveBoard((prev) => ({ ...prev, viewport: vp }));
+    },
+    [updateActiveBoard]
+  );
+
+  const handleToolResetToSelect = useCallback(() => {
+    setActiveTool('select');
+  }, []);
+
   if (!activeBoard) {
     return (
-      <main className="relative w-screen h-screen overflow-hidden bg-white dark:bg-[#1C1C1F]" />
+      <main className="relative w-screen h-screen overflow-hidden bg-white dark:bg-[#1C1C1F] flex items-center justify-center">
+        <div className="text-sm text-[#1F2937]/60 dark:text-[#D4D4D8]/60 font-medium">
+          Chargement du tableau…
+        </div>
+      </main>
     );
   }
 
@@ -874,13 +909,11 @@ function WhiteboardWorkspace() {
         styleDefaults={styleDefaults}
         editingId={editingId}
         onSelectIds={setSelectedIds}
-        onViewportChange={(vp: ViewportState) =>
-          updateActiveBoard((prev) => ({ ...prev, viewport: vp }))
-        }
+        onViewportChange={handleViewportChange}
         onElementsCommit={commitElements}
         onElementsLiveUpdate={liveUpdateElements}
         onStartEditing={setEditingId}
-        onToolResetToSelect={() => setActiveTool('select')}
+        onToolResetToSelect={handleToolResetToSelect}
       />
 
       <FloatingToolbars
