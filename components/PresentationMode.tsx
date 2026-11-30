@@ -421,6 +421,54 @@ export default function PresentationMode({
               );
             }
 
+            if (el.type === 'embed') {
+              const safeEmbedUrl = getSafeEmbedUrl(el.embedUrl);
+              const embedFill = resolveFillColor(el.fillColor, el.fillStyle, theme) ?? (theme === 'dark' ? '#202124' : '#FFFFFF');
+              return (
+                <g key={el.id} transform={transform} opacity={el.opacity ?? 1}>
+                  <rect
+                    x={0}
+                    y={0}
+                    width={el.width}
+                    height={el.height}
+                    rx={6}
+                    fill={embedFill}
+                    stroke={stroke}
+                    strokeWidth={el.strokeWidth}
+                  />
+                  {safeEmbedUrl ? (
+                    <foreignObject x={2} y={2} width={Math.max(0, el.width - 4)} height={Math.max(0, el.height - 4)}>
+                      <div
+                        xmlns="http://www.w3.org/1999/xhtml"
+                        style={{ width: '100%', height: '100%', overflow: 'hidden', pointerEvents: 'none' }}
+                      >
+                        <iframe
+                          src={safeEmbedUrl}
+                          title="Page web intégrée"
+                          sandbox="allow-scripts allow-forms"
+                          referrerPolicy="no-referrer"
+                          loading="lazy"
+                          style={{ width: '100%', height: '100%', border: 0, pointerEvents: 'none' }}
+                        />
+                      </div>
+                    </foreignObject>
+                  ) : (
+                    <text
+                      x={el.width / 2}
+                      y={el.height / 2}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      fill={stroke}
+                      fontFamily={el.fontFamily}
+                      fontSize={Math.max(11, el.fontSize)}
+                    >
+                      Ajoute une URL dans la barre de propriétés
+                    </text>
+                  )}
+                </g>
+              );
+            }
+
             if (el.type === 'image') {
               return (
                 <g key={el.id} transform={transform} opacity={el.opacity ?? 1}>
