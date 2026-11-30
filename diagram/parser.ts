@@ -157,6 +157,9 @@ const SHAPE_ALIAS_MAP: Record<string, ShapeType | 'text'> = {
   imageplaceholder: 'wireImage',
   textarea: 'wireTextArea',
   modal: 'wireModal',
+  step: 'stepBadge',
+  stepbadge: 'stepBadge',
+  numberedstep: 'stepBadge',
   callout: 'speechBubble',
   text: 'text',
 };
