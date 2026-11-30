@@ -859,6 +859,9 @@ export function validateCanvasDocumentPayload(rawJson: string): ValidatedImportP
         if (typeof item.imageDataUrl === 'string' && isSafeImageDataUrl(item.imageDataUrl)) {
           base.imageDataUrl = item.imageDataUrl;
         }
+        if (typeof item.imageName === 'string') {
+          base.imageName = item.imageName.slice(0, 180);
+        }
         // Do not preserve untrusted external assetId references across imports
       } else if (elType === 'icon') {
         if (typeof item.iconName === 'string' && item.iconName.trim()) {
