@@ -80,6 +80,22 @@ const SHAPE_TYPES: ElementType[] = [
   'swimlane',
   'verticalSwimlane',
   'boundary',
+  'wireButton',
+  'wireInput',
+  'wireCheckbox',
+  'wireRadio',
+  'wireToggle',
+  'wireDropdown',
+  'wireCard',
+  'wireBadge',
+  'wireProgress',
+  'wireAlert',
+  'wireNavbar',
+  'wireTabs',
+  'wireAvatar',
+  'wireImage',
+  'wireTextArea',
+  'wireModal',
 ];
 
 function createStandardDefinition(
