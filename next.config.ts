@@ -5,7 +5,8 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: false,
   },
-  turbopack: {},
+  // Keep Next.js rooted in this app instead of detecting a parent lockfile.
+  turbopack: { root: process.cwd() },
   // Allow access to remote image placeholder.
   images: {
     remotePatterns: [
