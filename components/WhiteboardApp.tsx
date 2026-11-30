@@ -354,7 +354,7 @@ function WhiteboardWorkspace() {
     const currentBoard = activeBoardRef.current;
     if (!currentBoard || selectedIds.length === 0) return;
     const selectedElements = currentBoard.elements.filter((el) => selectedSet.has(el.id));
-    const idMap = new Map(selectedElements.map((el) => [el.id, makeId('dup')]));
+    const idMap = new Map(selectedElements.map((el) => [el.id, makeId('dup')] as const));
     const groupIdMap = new Map<string, string>();
     const clones = selectedElements.map((el) => {
       let groupId: string | undefined;
