@@ -1075,7 +1075,12 @@ export default function CanvasBoard({
     if (!editingEl) return null;
     if (editingEl.type === 'connector') {
       const { start, end } = getConnectorEndpoints(editingEl, elementsMap);
-      const poly = getConnectorPolyline(start, end, editingEl.connectorStyle ?? 'elbow');
+      const poly = getConnectorPolyline(
+        start,
+        end,
+        editingEl.connectorStyle ?? 'elbow',
+        editingEl.connectorPoints
+      );
       const mid = getConnectorMidpoint(poly);
       return {
         left: (mid.x - 80) * viewport.zoom + viewport.panX,
