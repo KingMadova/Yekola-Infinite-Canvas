@@ -266,12 +266,20 @@ export default function CanvasBoard({
     for (const element of elements) {
       if (element.type === 'connector') {
         const { start, end } = getConnectorEndpoints(element, elementsMap);
-        const padding = Math.max(10, element.strokeWidth * 3);
+        const routePoints = [start, ...(element.connectorPoints ?? []), end];
+        const padding = Math.max(
+          element.connectorStyle === 'curved' ? 48 : 10,
+          element.strokeWidth * 3
+        );
+        const minX = Math.min(...routePoints.map((point) => point.x));
+        const minY = Math.min(...routePoints.map((point) => point.y));
+        const maxX = Math.max(...routePoints.map((point) => point.x));
+        const maxY = Math.max(...routePoints.map((point) => point.y));
         boundsById.set(element.id, {
-          x: Math.min(start.x, end.x) - padding,
-          y: Math.min(start.y, end.y) - padding,
-          width: Math.abs(end.x - start.x) + padding * 2,
-          height: Math.abs(end.y - start.y) + padding * 2,
+          x: minX - padding,
+          y: minY - padding,
+          width: maxX - minX + padding * 2,
+          height: maxY - minY + padding * 2,
         });
       } else {
         boundsById.set(element.id, getGroupBounds([element]) ?? getElementBounds(element));
