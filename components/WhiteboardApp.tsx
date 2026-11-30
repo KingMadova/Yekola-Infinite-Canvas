@@ -1037,6 +1037,7 @@ function WhiteboardWorkspace() {
         codeOpen={codeOpen}
         saveStatus={saveStatus}
         isOnline={isOnline}
+        presentationOpen={presentOpen}
         boardsCount={boards.length}
         isInstallable={isInstallable}
         isInstalled={isInstalled}
