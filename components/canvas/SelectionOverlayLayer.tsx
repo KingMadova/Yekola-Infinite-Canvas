@@ -3,6 +3,7 @@
 import React from 'react';
 import {
   getConnectorEndpoints,
+  getEdgeAnchorPoint,
   getElementBounds,
   getGroupBounds,
   ResizeHandle,
@@ -13,6 +14,8 @@ interface SelectionOverlayLayerProps {
   selectedElements: CanvasElement[];
   elementsMap: Map<string, CanvasElement>;
   snapTargetId: string | null;
+  hoveredElement: CanvasElement | null;
+  showAnchorPreview: boolean;
   theme: ThemeMode;
   zoom: ViewportState['zoom'];
 }
@@ -21,6 +24,8 @@ export const SelectionOverlayLayer = React.memo(function SelectionOverlayLayer({
   selectedElements,
   elementsMap,
   snapTargetId,
+  hoveredElement,
+  showAnchorPreview,
   theme,
   zoom,
 }: SelectionOverlayLayerProps) {
@@ -31,6 +36,43 @@ export const SelectionOverlayLayer = React.memo(function SelectionOverlayLayer({
 
   return (
     <g data-layer="selection-overlay" data-export-ignore="true">
+      {showAnchorPreview && hoveredElement && hoveredElement.type !== 'connector' && (() => {
+        const cx = hoveredElement.x + hoveredElement.width / 2;
+        const cy = hoveredElement.y + hoveredElement.height / 2;
+        const reach = Math.max(hoveredElement.width, hoveredElement.height) + 80;
+        const anchors = [
+          { id: 'north', toward: { x: cx, y: cy - reach } },
+          { id: 'east', toward: { x: cx + reach, y: cy } },
+          { id: 'south', toward: { x: cx, y: cy + reach } },
+          { id: 'west', toward: { x: cx - reach, y: cy } },
+        ].map((item) => ({
+          id: item.id,
+          point: getEdgeAnchorPoint(hoveredElement, item.toward),
+        }));
+        return (
+          <g data-anchor-preview={hoveredElement.id} pointerEvents="none">
+            {anchors.map(({ id, point }) => (
+              <g key={id}>
+                <circle
+                  cx={point.x}
+                  cy={point.y}
+                  r={7 / zoom}
+                  fill="#FFFFFF"
+                  stroke={tokens.selection}
+                  strokeWidth={1.8 / zoom}
+                />
+                <circle
+                  cx={point.x}
+                  cy={point.y}
+                  r={2.4 / zoom}
+                  fill={tokens.selection}
+                />
+              </g>
+            ))}
+          </g>
+        );
+      })()}
+
       {snapTarget && (
         <rect
           x={snapTarget.x - 6}
