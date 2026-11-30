@@ -23,7 +23,7 @@ import { generateElementPaths } from './roughRenderer';
 import { parseInlineMarkdown } from './richText';
 import { buildCanvasSpatialIndex, queryCanvasSpatialIndex } from './spatialIndex';
 import { mergeDiagramElements, namespaceDiagramElements } from './diagramApply';
-import { compileDiagramToElements } from '../diagram/compiler';
+import { compileDiagramToElements, serializeElementsToKoboyoCode } from '../diagram/compiler';
 
 function makeRect(id: string, x: number, y: number, width = 160, height = 80): CanvasElement {
   return {
@@ -288,6 +288,14 @@ test('Diagram-as-Code compiles chart directives into editable chart objects', ()
     assert.equal(elements[0].type, 'chart');
     assert.equal(elements[0].chartKind, item.kind);
     assert.equal(elements[0].text, 'January\t10\nFebruary\t20');
+    if (item.kind === 'line') {
+      const serialized = serializeElementsToKoboyoCode(elements);
+      assert.match(serialized, /^chart line/);
+      const roundTrip = compileDiagramToElements(serialized);
+      assert.equal(roundTrip[0].type, 'chart');
+      assert.equal(roundTrip[0].chartKind, 'line');
+      assert.equal(roundTrip[0].text, elements[0].text);
+    }
   }
 });
 
