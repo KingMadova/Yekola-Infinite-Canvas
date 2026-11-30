@@ -388,7 +388,7 @@ export default function PresentationMode({
             if (el.type === 'comment') {
               const resolved = el.commentResolved === true;
               const accent = resolved ? '#94A3B8' : '#F59E0B';
-              const lines = (el.text || 'Nouveau commentaire').split('\\n').slice(0, 5);
+              const lines = (el.text || 'Nouveau commentaire').split('\n').slice(0, 5);
               return (
                 <g key={el.id} transform={transform} opacity={el.opacity ?? 1}>
                   <rect
