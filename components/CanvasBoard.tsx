@@ -1618,7 +1618,7 @@ export default function CanvasBoard({
                 Modifier le texte
               </button>
               {getSafeExternalUrl(
-                elementsMap.get(contextMenu.elementId!)?.linkUrl
+                elementsMap.get(contextMenu.elementId!)?.linkUrl ?? elementsMap.get(contextMenu.elementId!)?.embedUrl
               ) && (
                 <a
                   href={getSafeExternalUrl(elementsMap.get(contextMenu.elementId!)?.linkUrl)}
