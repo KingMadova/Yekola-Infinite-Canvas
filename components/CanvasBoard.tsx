@@ -823,6 +823,33 @@ export default function CanvasBoard({
         return;
       }
 
+      if (activeTool === 'comment') {
+        const id = createId('comment');
+        const comment: CanvasElement = {
+          id,
+          type: 'comment',
+          x: worldPt.x,
+          y: worldPt.y,
+          width: 260,
+          height: 140,
+          angle: 0,
+          seed: createSeed(),
+          strokeColor: styleDefaults.strokeColor,
+          fillColor: '#FFFBEB',
+          fillStyle: 'solid',
+          strokeWidth: 1.5,
+          strokeStyle: 'solid',
+          fontFamily: styleDefaults.fontFamily,
+          fontSize: 14,
+          text: 'Nouveau commentaire',
+          commentResolved: false,
+        };
+        onElementsCommit([...elementsRef.current, comment], [id]);
+        onToolResetToSelect();
+        onStartEditing(id);
+        return;
+      }
+
       if (activeTool === 'connector') {
         const id = createId('conn');
         const snapStart = findSnapTargetNear(worldPt, elementsRef.current);
@@ -1858,6 +1885,25 @@ export default function CanvasBoard({
                 >
                   Ouvrir le lien
                 </a>
+              )}
+              {elementsMap.get(contextMenu.elementId)?.type === 'comment' && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const targetId = contextMenu.elementId;
+                    const next = elementsRef.current.map((element) =>
+                      element.id === targetId
+                        ? { ...element, commentResolved: element.commentResolved !== true }
+                        : element
+                    );
+                    onElementsCommit(next, [targetId]);
+                    closeContextMenu();
+                  }}
+                  className="koboyo-btn px-3 py-2 text-xs text-left hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+                >
+                  {elementsMap.get(contextMenu.elementId)?.commentResolved ? 'Rouvrir le commentaire' : 'Marquer comme résolu'}
+                </button>
               )}
               {elementsMap.get(contextMenu.elementId)?.type === 'embed' &&
                 getSafeEmbedUrl(elementsMap.get(contextMenu.elementId)?.embedUrl) && (
