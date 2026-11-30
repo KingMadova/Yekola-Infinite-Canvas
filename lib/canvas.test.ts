@@ -305,6 +305,8 @@ test('createLinkedShapeToRight positions new shape to the right with bound conne
   assert.equal(shape.y, 100);
   assert.equal(connector.startBindingId, 's1');
   assert.equal(connector.endBindingId, 's2');
+  assert.equal(connector.startAnchorId, 'east');
+  assert.equal(connector.endAnchorId, 'west');
 });
 
 
@@ -328,6 +330,8 @@ test('connector snapping chooses the nearest explicit port and ignores shape int
   assert.equal(east?.anchorId, 'east');
   assert.deepEqual(east?.point, { x: 100, y: 30 });
   assert.equal(findSnapAnchor({ x: 50, y: 30 }, [rect]), null);
+  const compact = makeRect('compact-port', 200, 0, 30, 30);
+  assert.equal(findSnapAnchor({ x: 215, y: 15 }, [compact]), null);
 });
 
 test('bound connector cardinal ports follow move, resize and rotation', () => {
