@@ -19,13 +19,14 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - [x] Tester la réutilisation du cache RoughJS et sa limite LRU ; vérifier visuellement l'invalidation pendant déplacement/redimensionnement reste à faire.
 - [x] Ajouter des tests de non-régression sur les ancres, les trajets de connecteurs, les limites et l'index spatial.
 - [ ] Mesurer les performances en navigateur sur 1 000 à 10 000 éléments réels (le test unitaire 1 000 éléments est ajouté).
+- [x] Corriger le déplacement clavier des connecteurs en décalant aussi leurs waypoints ; ajouter le pas de 100 px avec Ctrl/Cmd+Shift+flèches.
 
 **Critère de sortie :** les tableaux denses restent manipulables, sans perte d'éléments, de connecteurs liés ou de sélection lors du pan/zoom.
 
 ### P1 — Formes et barre d'outils contextuelle
 - [x] Étendre le catalogue de formes (parallélogramme, trapèze, hexagone, pentagone, octogone, cœur, croix, document, processus, entrée manuelle, composant, package, cube, acteur, délai, flèches, symboles UML, etc.).
 - [x] Enregistrer les nouvelles formes dans le registre et les rendre dans le canvas, la présentation et les exports.
-- [x] Ajouter des points d'ancrage polygonaux pour les nouvelles formes géométriques ; les formes organiques gardent encore un ancrage approximatif.
+- [x] Ajouter des points d'ancrage polygonaux et des contours échantillonnés pour les formes étoile, cœur, nuage, cylindre, queue et bulle ; les autres contours courbes nécessitent encore une validation géométrique.
 - [ ] Adapter la barre de propriétés au type et à la sélection : forme, texte, connecteur, image, icône et sélection multiple.
 - [x] Ajouter le menu contextuel sur le canvas et les éléments (édition, duplication, ordre des calques, suppression, création).
 
@@ -56,12 +57,13 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - [x] Frames téléphone/tablette/navigateur/desktop, swimlanes et frontière.
 - [x] Composants wireframe natifs (bouton, input, checkbox, radio, toggle, dropdown, carte, badge, progression, alerte, navbar, tabs, avatar, image placeholder, textarea, modal) et badge d'étape numéroté.
 - [x] Intégration web via iframe sandboxée, URL HTTP(S) validée, normalisation YouTube/Maps ; sites qui bloquent l'iframe et accès hors ligne restent dépendants du site.
+- [x] Sélection libre au lasso avec intersections de formes et de trajets de connecteurs ; raccourci Q.
 - [x] Import local d'images avec persistance Blob et export autonome (fonction existante, conservée).
 
 **Critère de sortie :** les objets avancés sont manipulables comme des éléments natifs et ne disparaissent pas lors d'un cycle sauvegarde/export/import.
 
 ### P5 — Diagram-as-Code complet
-- [x] Syntaxe de base documentée dans le panneau et diagnostics de syntaxe avec numéros de ligne.
+- [x] Syntaxe détaillée documentée dans `docs/DIAGRAM_AS_CODE.md` ; diagnostics avec numéros de ligne, erreurs de blocs non terminés et avertissements sur les champs invalides.
 - [x] Flowchart, séquence, ERD, classes/UML, BPMN, mindmap, wireframe, organigramme et machine à états (compilation existante, alias sémantiques ajoutés).
 - [x] Graphiques barres/lignes/secteurs alimentés par des lignes label/valeur et compilés en objets éditables.
 - [x] Attributs de formes, couleurs, remplissage, typographie et icônes autorisées.
@@ -84,10 +86,10 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 
 - Base : branche `fix/p0-canvas-safety`.
 - Icônes : architecture multi-fournisseur préparée ; fournisseur Koboyo verrouillé en attente d'autorisation écrite.
-- P0 : culling viewport + marge, index spatial uniforme pour culling/hit-testing/snapping, tests LRU RoughJS et requête spatiale 1k éléments ; benchmark navigateur 1k–10k et vérification visuelle des gestes encore nécessaires.
-- P1 : catalogue de formes étendu, registre et menu contextuel livrés ; les formes organiques nécessitent encore des ancres spécifiques.
+- P0 : culling viewport + marge, index spatial uniforme pour culling/hit-testing/snapping, tests LRU RoughJS et requête spatiale 1k éléments ; waypoints préservés au déplacement clavier ; benchmark navigateur 1k–10k et vérification visuelle des gestes encore nécessaires.
+- P1 : catalogue de formes étendu, registre et menu contextuel livrés ; ancres échantillonnées ajoutées pour plusieurs contours courbes, d'autres formes organiques restent à valider.
 - P2 : connecteurs courbes et multi-points, insertion/déplacement de waypoints, midpoint de libellé basé sur la longueur du trajet.
 - P3 : Markdown inline sûr, styles de texte, alignements, marges, espacement, opacité, géométrie et URL HTTP(S) ; champs conservés à l'import JSON.
-- P4 : tableaux, graphiques, frames appareils/navigateur, swimlanes, composants wireframe et aperçu web sandboxé ajoutés.
-- P5 : diagnostics ligne par ligne dans le panneau, alias BPMN/state-machine/wireframe, compilation chart vers objet éditable et sérialisation chart/flowchart ; synchronisation ciblée des groupes conservée. Aller-retour multi-types reste incomplet.
+- P4 : tableaux, graphiques, frames appareils/navigateur, swimlanes, composants wireframe, sélection au lasso et aperçu web sandboxé ajoutés ; le contenu iframe n'est pas garanti hors ligne.
+- P5 : référence DSL détaillée, diagnostics ligne par ligne, validation des blocs, alias BPMN/state-machine/wireframe, compilation chart vers objet éditable et sérialisation chart/flowchart ; synchronisation ciblée des groupes conservée. Aller-retour multi-types reste incomplet.
 - P6 : raccourcis de groupement et de formatage documentés ; vérification PWA/offline et tests finaux encore à faire.
