@@ -94,6 +94,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
         >
           <CanvasIconSvg
             name={el.iconName}
+            provider={el.iconProvider ?? 'lucide'}
             size={iconSize}
             color={stroke}
             strokeWidth={Math.max(1.5, el.strokeWidth * 0.85)}
