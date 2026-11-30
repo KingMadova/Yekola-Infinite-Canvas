@@ -1303,7 +1303,7 @@ export default function CanvasBoard({
         onElementsLiveUpdate(next);
       }
     },
-    [findSnapTargetNear, onElementsLiveUpdate, onSelectIds]
+    [findSnapTargetNear, onElementsLiveUpdate, onSelectIds, spatialIndex]
   );
 
   const handlePointerMove = useCallback(
