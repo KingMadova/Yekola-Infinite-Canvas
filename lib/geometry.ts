@@ -472,9 +472,12 @@ export function findSnapAnchor(
       continue;
     }
 
+    const pointerInsideShape = isPointInElement(point, element, new Map(), 0);
     for (const anchorId of anchorIds) {
       const anchor = getNamedAnchorPoint(element, anchorId);
       const distance = Math.hypot(point.x - anchor.x, point.y - anchor.y);
+      // Avoid snapping from the middle of compact shapes; inside, only the port itself is magnetic.
+      if (pointerInsideShape && distance > 8) continue;
       if (distance <= snapRadius && (!best || distance < best.distance - 0.001)) {
         best = { element, anchorId, point: anchor, distance };
       }
