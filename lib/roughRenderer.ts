@@ -653,6 +653,83 @@ export function generateElementPaths(
       result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, null, dashArray) };
       break;
     }
+    case 'phoneFrame':
+    case 'tabletFrame': {
+      const radius = Math.min(w * 0.1, h * 0.08);
+      const outer = generator.path(
+        `M ${radius} 0 H ${w - radius} Q ${w} 0 ${w} ${radius} V ${h - radius} Q ${w} ${h} ${w - radius} ${h} H ${radius} Q 0 ${h} 0 ${h - radius} V ${radius} Q 0 0 ${radius} 0 Z`,
+        baseOpts
+      );
+      const details = el.type === 'phoneFrame'
+        ? generator.path(
+            `M ${w * 0.38} ${h * 0.055} H ${w * 0.62} M ${w * 0.48} ${h * 0.93} H ${w * 0.52}`,
+            { ...baseOpts, seed: seed + 101, fill: undefined }
+          )
+        : generator.path(
+            `M ${w * 0.46} ${h * 0.045} H ${w * 0.54} M ${w * 0.48} ${h * 0.95} H ${w * 0.52}`,
+            { ...baseOpts, seed: seed + 102, fill: undefined }
+          );
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(details, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'browserFrame': {
+      const outer = generator.rectangle(0, 0, w, h, baseOpts);
+      const header = generator.path(
+        `M 0 ${h * 0.17} H ${w} M ${w * 0.2} ${h * 0.085} H ${w * 0.92}`,
+        { ...baseOpts, seed: seed + 111, fill: undefined }
+      );
+      const dots = [0.07, 0.12, 0.17].map((ratio, index) =>
+        generator.ellipse(w * ratio, h * 0.085, 5, 5, {
+          ...baseOpts, seed: seed + 112 + index, fill: undefined,
+        })
+      );
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(header, stroke, el.strokeWidth, null, dashArray),
+          ...dots.flatMap((dot) => drawableToSpecs(dot, stroke, el.strokeWidth, null, dashArray)),
+        ],
+      };
+      break;
+    }
+    case 'desktopFrame': {
+      const screen = generator.rectangle(0, 0, w, h * 0.72, baseOpts);
+      const stand = generator.path(
+        `M ${w / 2} ${h * 0.72} V ${h * 0.9} M ${w * 0.34} ${h * 0.9} H ${w * 0.66}`,
+        { ...baseOpts, seed: seed + 121, fill: undefined }
+      );
+      result = {
+        paths: [
+          ...drawableToSpecs(screen, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(stand, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'swimlane':
+    case 'verticalSwimlane': {
+      const outer = generator.rectangle(0, 0, w, h, baseOpts);
+      const divider = el.type === 'swimlane'
+        ? generator.line(w * 0.22, 0, w * 0.22, h, { ...baseOpts, seed: seed + 131, fill: undefined })
+        : generator.line(0, h * 0.22, w, h * 0.22, { ...baseOpts, seed: seed + 132, fill: undefined });
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(divider, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'boundary': {
+      const d = generator.rectangle(0, 0, w, h, { ...baseOpts, fill: undefined });
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, null, '8 6') };
+      break;
+    }
     case 'cylinder': {
       const ry = Math.min(18, h * 0.16);
       const bodyPath = [
