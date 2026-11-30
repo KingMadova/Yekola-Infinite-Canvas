@@ -1,0 +1,315 @@
+'use client';
+
+import React, { useEffect, useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
+import {
+  computeFitViewport,
+  getConnectorMidpoint,
+  getElementBounds,
+  resolveStrokeColor,
+} from '@/lib/geometry';
+import { CanvasIconSvg } from '@/lib/iconRegistry';
+import { generateElementPaths } from '@/lib/roughRenderer';
+import { CanvasElement, THEME_TOKENS, ThemeMode } from '@/lib/types';
+
+interface PresentationModeProps {
+  open: boolean;
+  title: string;
+  elements: CanvasElement[];
+  theme: ThemeMode;
+  onClose: () => void;
+}
+
+export default function PresentationMode({
+  open,
+  title,
+  elements,
+  theme,
+  onClose,
+}: PresentationModeProps) {
+  const [slideIndex, setSlideIndex] = useState(0);
+
+  const focusableShapes = useMemo(
+    () => elements.filter((e) => e.type !== 'connector' && e.type !== 'freehand'),
+    [elements]
+  );
+
+  // Slide 0 = Full overview, Slides 1..N = Each shape focused
+  const totalSlides = 1 + focusableShapes.length;
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      } else if (e.key === 'ArrowRight' || e.key === ' ') {
+        e.preventDefault();
+        setSlideIndex((i) => Math.min(totalSlides - 1, i + 1));
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setSlideIndex((i) => Math.max(0, i - 1));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose, open, totalSlides]);
+
+  const elementsMap = useMemo(
+    () => new Map(elements.map((e) => [e.id, e])),
+    [elements]
+  );
+
+  const viewport = useMemo(() => {
+    if (typeof window === 'undefined') {
+      return { panX: 0, panY: 0, zoom: 1 };
+    }
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (slideIndex === 0 || !focusableShapes[slideIndex - 1]) {
+      return computeFitViewport(elements, w, h, 80);
+    }
+    const target = focusableShapes[slideIndex - 1];
+    const b = getElementBounds(target);
+    return computeFitViewport(
+      [{ ...target, x: b.x - 100, y: b.y - 70, width: b.width + 200, height: b.height + 140 }],
+      w,
+      h,
+      90
+    );
+  }, [elements, focusableShapes, slideIndex]);
+
+  if (!open) return null;
+
+  const tokens = THEME_TOKENS[theme];
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Mode Présentation"
+      className="fixed inset-0 z-50 flex flex-col"
+      style={{ backgroundColor: tokens.canvasBg }}
+    >
+      <svg className="w-full h-full">
+        <defs>
+          <filter id="koboyo-present-shadow" x="-15%" y="-15%" width="130%" height="130%">
+            <feDropShadow
+              dx="0"
+              dy="1"
+              stdDeviation="2"
+              floodColor="#000000"
+              floodOpacity={theme === 'light' ? '0.09' : '0.32'}
+            />
+          </filter>
+        </defs>
+        <g
+          style={{ transition: 'transform 320ms cubic-bezier(0.16, 1, 0.3, 1)' }}
+          transform={`translate(${viewport.panX}, ${viewport.panY}) scale(${viewport.zoom})`}
+        >
+          {elements.map((el) => {
+            const stroke = resolveStrokeColor(el.strokeColor, theme);
+            if (el.type === 'connector') {
+              const { paths, polyline } = generateElementPaths(el, theme, elementsMap);
+              const mid = polyline ? getConnectorMidpoint(polyline) : { x: el.x, y: el.y };
+              const connLines = (el.text || '').split('\n').filter((l) => l.length > 0);
+              const boxW =
+                connLines.reduce((m, l) => Math.max(m, l.length * el.fontSize * 0.58), 24) + 16;
+              const boxH = connLines.length * el.fontSize * 1.25 + 8;
+
+              return (
+                <g key={el.id}>
+                  {paths.map((p, idx) => (
+                    <path
+                      key={idx}
+                      d={p.d}
+                      stroke={p.stroke}
+                      strokeWidth={p.strokeWidth}
+                      fill={p.fill}
+                      strokeDasharray={p.strokeDasharray}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  ))}
+                  {connLines.length > 0 && (
+                    <g transform={`translate(${mid.x}, ${mid.y})`}>
+                      <rect
+                        x={-boxW / 2}
+                        y={-boxH / 2}
+                        width={boxW}
+                        height={boxH}
+                        rx={6}
+                        fill={tokens.canvasBg}
+                      />
+                      <text
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fill={stroke}
+                        fontFamily={el.fontFamily}
+                        fontSize={el.fontSize}
+                      >
+                        {connLines.map((line, i) => (
+                          <tspan
+                            key={i}
+                            x={0}
+                            dy={i === 0 ? `${-((connLines.length - 1) * 0.6)}em` : '1.2em'}
+                          >
+                            {line}
+                          </tspan>
+                        ))}
+                      </text>
+                    </g>
+                  )}
+                </g>
+              );
+            }
+            if (el.type === 'freehand') {
+              const { paths } = generateElementPaths(el, theme, elementsMap);
+              return (
+                <g key={el.id} transform={`translate(${el.x}, ${el.y})`} opacity={el.opacity ?? 1}>
+                  {paths.map((p, idx) => (
+                    <path
+                      key={idx}
+                      d={p.d}
+                      stroke={p.stroke}
+                      strokeWidth={p.strokeWidth}
+                      fill="none"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  ))}
+                </g>
+              );
+            }
+
+            const cx = el.width / 2;
+            const cy = el.height / 2;
+            const deg = ((el.angle || 0) * 180) / Math.PI;
+            const transform = `translate(${el.x}, ${el.y}) rotate(${deg}, ${cx}, ${cy})`;
+
+            if (el.type === 'image') {
+              return (
+                <g key={el.id} transform={transform}>
+                  {el.imageDataUrl && (
+                    <image href={el.imageDataUrl} width={el.width} height={el.height} preserveAspectRatio="none" />
+                  )}
+                </g>
+              );
+            }
+
+            if (el.type === 'icon') {
+              const iconSize = Math.min(el.width, el.height) * 0.72;
+              return (
+                <g key={el.id} transform={transform}>
+                  <g transform={`translate(${(el.width - iconSize) / 2}, ${(el.height - iconSize) / 2})`}>
+                    <CanvasIconSvg name={el.iconName} size={iconSize} color={stroke} />
+                  </g>
+                </g>
+              );
+            }
+
+            const { paths } = el.type === 'text' ? { paths: [] } : generateElementPaths(el, theme, elementsMap);
+            const lines = (el.text || '').split('\n');
+            const lineHeight = el.fontSize * 1.25;
+            const startY = el.height / 2 - (lines.length * lineHeight) / 2 + el.fontSize * 0.85;
+            const textCenterX =
+              el.type === 'queue'
+                ? (el.width - Math.min(18, el.width * 0.14)) / 2
+                : el.width / 2;
+
+            return (
+              <g
+                key={el.id}
+                transform={transform}
+                filter={el.type !== 'text' ? 'url(#koboyo-present-shadow)' : undefined}
+              >
+                {paths.map((p, idx) => (
+                  <path
+                    key={idx}
+                    d={p.d}
+                    stroke={p.stroke}
+                    strokeWidth={p.strokeWidth}
+                    fill={p.fill}
+                    strokeDasharray={p.strokeDasharray}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                ))}
+                {el.text && (
+                  <text
+                    x={textCenterX}
+                    y={startY}
+                    textAnchor="middle"
+                    fill={stroke}
+                    fontFamily={el.fontFamily}
+                    fontSize={el.fontSize}
+                  >
+                    {lines.map((line, idx) => (
+                      <tspan key={idx} x={textCenterX} y={startY + idx * lineHeight}>
+                        {line || ' '}
+                      </tspan>
+                    ))}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+        </g>
+      </svg>
+
+      {/* Presentation HUD */}
+      <div className="koboyo-toolbar fixed top-4 left-4 px-3.5 py-2 flex items-center gap-3">
+        <span className="text-sm font-semibold">{title}</span>
+        <span className="text-xs opacity-60 tabular-nums">
+          {slideIndex === 0 ? 'Vue globale' : `Étape ${slideIndex} / ${focusableShapes.length}`}
+        </span>
+      </div>
+
+      <div className="koboyo-toolbar fixed bottom-5 left-1/2 -translate-x-1/2 p-1.5 flex items-center gap-1">
+        <button
+          type="button"
+          aria-label="Diapositive précédente"
+          disabled={slideIndex === 0}
+          onClick={() => setSlideIndex((i) => Math.max(0, i - 1))}
+          className="koboyo-btn w-9 h-9 flex items-center justify-center hover:bg-black/[0.06] dark:hover:bg-white/[0.08] disabled:opacity-35"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          aria-label="Vue globale"
+          onClick={() => setSlideIndex(0)}
+          className="koboyo-btn px-3 h-9 text-xs font-medium flex items-center gap-1.5 hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+        >
+          <Maximize2 className="w-3.5 h-3.5" />
+          <span className="tabular-nums">
+            {slideIndex + 1} / {totalSlides}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          aria-label="Diapositive suivante"
+          disabled={slideIndex >= totalSlides - 1}
+          onClick={() => setSlideIndex((i) => Math.min(totalSlides - 1, i + 1))}
+          className="koboyo-btn w-9 h-9 flex items-center justify-center hover:bg-black/[0.06] dark:hover:bg-white/[0.08] disabled:opacity-35"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </button>
+
+        <div className="w-px h-5 bg-black/10 dark:bg-white/10 mx-1" />
+
+        <button
+          type="button"
+          aria-label="Quitter le mode présentation"
+          onClick={onClose}
+          className="koboyo-btn px-3 h-9 text-xs font-medium flex items-center gap-1.5 hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+        >
+          <X className="w-4 h-4" />
+          <span>Quitter</span>
+        </button>
+      </div>
+    </div>
+  );
+}

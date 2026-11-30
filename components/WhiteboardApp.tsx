@@ -1,0 +1,993 @@
+'use client';
+
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import BoardsModal from './BoardsModal';
+import CanvasBoard from './CanvasBoard';
+import CodePanel from './CodePanel';
+import FloatingToolbars from './FloatingToolbars';
+import IconsModal from './IconsModal';
+import PresentationMode from './PresentationMode';
+import ShortcutsModal from './ShortcutsModal';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
+import { usePWAInstall } from '@/hooks/usePWAInstall';
+import { useServiceWorker } from '@/hooks/useServiceWorker';
+import {
+  computeFitViewport,
+  createLinkedShapeToRight,
+  screenToWorld,
+  zoomAtPoint,
+} from '@/lib/geometry';
+import { exportCanvasAsPng, exportCanvasAsSvg, exportDocumentAsJson } from '@/lib/exportUtils';
+import {
+  bootstrapBoardsFromStorage,
+  createNewBoardRecord,
+  deleteBoard,
+  getBoard,
+  hydrateBoardAssets,
+  listBoards,
+  loadUIPreferences,
+  saveBoard,
+  saveImageBlobAsset,
+  saveUIPreferences,
+  validateAndMaterializeImportedJson,
+} from '@/services/storageService';
+import {
+  BoardRecord,
+  CanvasDocument,
+  CanvasElement,
+  ConnectorStyle,
+  DEFAULT_STYLE,
+  DrawSubTool,
+  SaveStatus,
+  StyleDefaults,
+  ThemeMode,
+  ToolType,
+  UIPreferences,
+  ViewportState,
+} from '@/types/canvas';
+
+function makeSeed(): number {
+  return Math.floor(Math.random() * 900000) + 1000;
+}
+
+function makeId(prefix: string): string {
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+const emptySubscribe = () => () => {};
+
+export default function WhiteboardApp() {
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
+  if (!isClient) {
+    return (
+      <main className="relative w-screen h-screen overflow-hidden bg-white dark:bg-[#1C1C1F]" />
+    );
+  }
+
+  return <WhiteboardWorkspace />;
+}
+
+function WhiteboardWorkspace() {
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const hydratedUrlsRef = useRef<string[]>([]);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isDirtyRef = useRef(false);
+
+  const [prefs, setPrefs] = useState<UIPreferences>(() => loadUIPreferences());
+  const [boards, setBoards] = useState<BoardRecord[]>([]);
+  const [activeBoard, setActiveBoard] = useState<BoardRecord | null>(null);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
+
+  const [history, setHistory] = useState<{ past: CanvasElement[][]; future: CanvasElement[][] }>({
+    past: [],
+    future: [],
+  });
+
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [drawSubTool, setDrawSubTool] = useState<DrawSubTool>(() => prefs.drawSubTool);
+  const [activeTool, setActiveTool] = useState<ToolType>(() => prefs.activeTool);
+  const [styleDefaults, setStyleDefaults] = useState<StyleDefaults>(DEFAULT_STYLE);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [iconsOpen, setIconsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [presentOpen, setPresentOpen] = useState(false);
+  const [boardsOpen, setBoardsOpen] = useState(false);
+
+  const isOnline = useOnlineStatus();
+  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const { updateAvailable, applyUpdate } = useServiceWorker();
+
+  const activeBoardRef = useRef<BoardRecord | null>(activeBoard);
+  useEffect(() => {
+    activeBoardRef.current = activeBoard;
+  }, [activeBoard]);
+
+  const prefsRef = useRef(prefs);
+  useEffect(() => {
+    prefsRef.current = prefs;
+  }, [prefs]);
+
+  const revokeHydratedUrls = useCallback(() => {
+    for (const url of hydratedUrlsRef.current) {
+      URL.revokeObjectURL(url);
+    }
+    hydratedUrlsRef.current = [];
+  }, []);
+
+  const loadHydratedBoard = useCallback(
+    async (record: BoardRecord) => {
+      const { elements, createdUrls } = await hydrateBoardAssets(record);
+      revokeHydratedUrls();
+      hydratedUrlsRef.current = createdUrls;
+      return { ...record, elements };
+    },
+    [revokeHydratedUrls]
+  );
+
+  // Bootstrap boards from IndexedDB on initial mount
+  useEffect(() => {
+    let cancelled = false;
+    bootstrapBoardsFromStorage(prefsRef.current.activeBoardId)
+      .then(async ({ boards: allBoards, activeBoard: initial, migratedTheme, migratedGrid }) => {
+        if (cancelled) return;
+        const hydrated = await loadHydratedBoard(initial);
+        if (cancelled) return;
+        setBoards(allBoards);
+        setActiveBoard(hydrated);
+        setSaveStatus('saved');
+        setPrefs((prev) => ({
+          ...prev,
+          activeBoardId: hydrated.id,
+          ...(migratedTheme ? { theme: migratedTheme } : {}),
+          ...(typeof migratedGrid === 'boolean' ? { showGrid: migratedGrid } : {}),
+        }));
+      })
+      .catch(() => {
+        if (!cancelled) {
+          const fallback = createNewBoardRecord('Tableau local', true);
+          setBoards([fallback]);
+          setActiveBoard(fallback);
+          setSaveStatus('error');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      revokeHydratedUrls();
+    };
+  }, [loadHydratedBoard, revokeHydratedUrls]);
+
+  // Sync Tailwind dark class on <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', prefs.theme === 'dark');
+  }, [prefs.theme]);
+
+  // Persist light UI preferences in localStorage
+  useEffect(() => {
+    saveUIPreferences({
+      ...prefs,
+      activeTool,
+      drawSubTool,
+      activeBoardId: activeBoard?.id ?? prefs.activeBoardId,
+    });
+  }, [prefs, activeTool, drawSubTool, activeBoard?.id]);
+
+  const flushSaveNow = useCallback(async (boardToSave?: BoardRecord | null) => {
+    const target = boardToSave ?? activeBoardRef.current;
+    if (!target) return;
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    isDirtyRef.current = false;
+    setSaveStatus('saving');
+    try {
+      await saveBoard(target);
+      const updatedList = await listBoards();
+      setBoards(updatedList);
+      setSaveStatus('saved');
+    } catch {
+      setSaveStatus('error');
+    }
+  }, []);
+
+  const scheduleBoardSave = useCallback((nextBoard: BoardRecord) => {
+    isDirtyRef.current = true;
+    setSaveStatus('dirty');
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = setTimeout(() => {
+      saveTimerRef.current = null;
+      const latest = activeBoardRef.current;
+      if (!latest || latest.id !== nextBoard.id) return;
+      isDirtyRef.current = false;
+      setSaveStatus('saving');
+      saveBoard(latest)
+        .then(async () => {
+          const updatedList = await listBoards();
+          setBoards(updatedList);
+          setSaveStatus('saved');
+        })
+        .catch(() => {
+          setSaveStatus('error');
+        });
+    }, 450);
+  }, []);
+
+  // Flush pending IndexedDB write if user backgrounds or closes tab
+  useEffect(() => {
+    const flushIfDirty = () => {
+      if (isDirtyRef.current && activeBoardRef.current) {
+        if (saveTimerRef.current) {
+          clearTimeout(saveTimerRef.current);
+          saveTimerRef.current = null;
+        }
+        isDirtyRef.current = false;
+        void saveBoard(activeBoardRef.current);
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushIfDirty();
+    };
+    window.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flushIfDirty);
+    return () => {
+      window.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flushIfDirty);
+    };
+  }, []);
+
+  const updateActiveBoard = useCallback(
+    (updater: (prev: BoardRecord) => BoardRecord) => {
+      setActiveBoard((prev) => {
+        if (!prev) return prev;
+        const next = { ...updater(prev), updatedAt: Date.now() };
+        scheduleBoardSave(next);
+        return next;
+      });
+    },
+    [scheduleBoardSave]
+  );
+
+  const elements = useMemo(() => activeBoard?.elements ?? [], [activeBoard?.elements]);
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const selectedElements = useMemo(
+    () => elements.filter((e) => selectedSet.has(e.id)),
+    [elements, selectedSet]
+  );
+
+  const commitElements = useCallback(
+    (nextElements: CanvasElement[], nextSelectedIds?: string[]) => {
+      const currentElements = activeBoardRef.current?.elements ?? [];
+      setHistory((prev) => ({
+        past: [...prev.past.slice(-49), currentElements],
+        future: [],
+      }));
+      updateActiveBoard((prev) => ({ ...prev, elements: nextElements }));
+      if (nextSelectedIds !== undefined) {
+        setSelectedIds(nextSelectedIds);
+      }
+    },
+    [updateActiveBoard]
+  );
+
+  const liveUpdateElements = useCallback(
+    (nextElements: CanvasElement[]) => {
+      updateActiveBoard((prev) => ({ ...prev, elements: nextElements }));
+    },
+    [updateActiveBoard]
+  );
+
+  const handleUndo = useCallback(() => {
+    setHistory((prev) => {
+      if (prev.past.length === 0) return prev;
+      const previous = prev.past[prev.past.length - 1];
+      const nextPast = prev.past.slice(0, -1);
+      const currentElements = activeBoardRef.current?.elements ?? [];
+      updateActiveBoard((curr) => ({ ...curr, elements: previous }));
+      setSelectedIds([]);
+      return {
+        past: nextPast,
+        future: [currentElements, ...prev.future.slice(0, 49)],
+      };
+    });
+  }, [updateActiveBoard]);
+
+  const handleRedo = useCallback(() => {
+    setHistory((prev) => {
+      if (prev.future.length === 0) return prev;
+      const nextEl = prev.future[0];
+      const nextFuture = prev.future.slice(1);
+      const currentElements = activeBoardRef.current?.elements ?? [];
+      updateActiveBoard((curr) => ({ ...curr, elements: nextEl }));
+      setSelectedIds([]);
+      return {
+        past: [...prev.past.slice(-49), currentElements],
+        future: nextFuture,
+      };
+    });
+  }, [updateActiveBoard]);
+
+  const handleDuplicateSelected = useCallback(() => {
+    const currentBoard = activeBoardRef.current;
+    if (!currentBoard || selectedIds.length === 0) return;
+    const clones: CanvasElement[] = [];
+    for (const el of currentBoard.elements) {
+      if (!selectedSet.has(el.id)) continue;
+      clones.push({
+        ...el,
+        id: makeId('dup'),
+        x: el.x + 28,
+        y: el.y + 28,
+        seed: makeSeed(),
+        startPoint: el.startPoint
+          ? { x: el.startPoint.x + 28, y: el.startPoint.y + 28 }
+          : undefined,
+        endPoint: el.endPoint
+          ? { x: el.endPoint.x + 28, y: el.endPoint.y + 28 }
+          : undefined,
+        startBindingId: null,
+        endBindingId: null,
+      });
+    }
+    if (clones.length > 0) {
+      commitElements(
+        [...currentBoard.elements, ...clones],
+        clones.map((c) => c.id)
+      );
+    }
+  }, [commitElements, selectedIds.length, selectedSet]);
+
+  const handleDeleteSelected = useCallback(() => {
+    const currentBoard = activeBoardRef.current;
+    if (!currentBoard || selectedIds.length === 0) return;
+    const remaining = currentBoard.elements
+      .filter((el) => !selectedSet.has(el.id))
+      .map((el) => {
+        if (el.type !== 'connector') return el;
+        return {
+          ...el,
+          startBindingId:
+            el.startBindingId && selectedSet.has(el.startBindingId) ? null : el.startBindingId,
+          endBindingId:
+            el.endBindingId && selectedSet.has(el.endBindingId) ? null : el.endBindingId,
+        };
+      });
+    commitElements(remaining, []);
+  }, [commitElements, selectedIds.length, selectedSet]);
+
+  const handleBringToFront = useCallback(() => {
+    const currentBoard = activeBoardRef.current;
+    if (!currentBoard || selectedIds.length === 0) return;
+    const unselected = currentBoard.elements.filter((e) => !selectedSet.has(e.id));
+    const selected = currentBoard.elements.filter((e) => selectedSet.has(e.id));
+    commitElements([...unselected, ...selected], selectedIds);
+  }, [commitElements, selectedIds, selectedSet]);
+
+  const handleSendToBack = useCallback(() => {
+    const currentBoard = activeBoardRef.current;
+    if (!currentBoard || selectedIds.length === 0) return;
+    const unselected = currentBoard.elements.filter((e) => !selectedSet.has(e.id));
+    const selected = currentBoard.elements.filter((e) => selectedSet.has(e.id));
+    commitElements([...selected, ...unselected], selectedIds);
+  }, [commitElements, selectedIds, selectedSet]);
+
+  const handleUpdateSelectedStyle = useCallback(
+    (patch: Partial<CanvasElement>) => {
+      setStyleDefaults((prev) => ({
+        ...prev,
+        ...(patch.strokeColor !== undefined ? { strokeColor: patch.strokeColor } : {}),
+        ...(patch.fillColor !== undefined ? { fillColor: patch.fillColor } : {}),
+        ...(patch.fillStyle !== undefined ? { fillStyle: patch.fillStyle } : {}),
+        ...(patch.strokeWidth !== undefined ? { strokeWidth: patch.strokeWidth } : {}),
+        ...(patch.strokeStyle !== undefined ? { strokeStyle: patch.strokeStyle } : {}),
+        ...(patch.fontFamily !== undefined ? { fontFamily: patch.fontFamily } : {}),
+        ...(patch.fontSize !== undefined ? { fontSize: patch.fontSize } : {}),
+        ...(patch.connectorStyle !== undefined ? { connectorStyle: patch.connectorStyle } : {}),
+      }));
+      const currentBoard = activeBoardRef.current;
+      if (!currentBoard || selectedIds.length === 0) return;
+      const next = currentBoard.elements.map((el) =>
+        selectedSet.has(el.id) ? { ...el, ...patch } : el
+      );
+      commitElements(next, selectedIds);
+    },
+    [commitElements, selectedIds, selectedSet]
+  );
+
+  const handleZoomBy = useCallback(
+    (factor: number) => {
+      const cx = typeof window !== 'undefined' ? window.innerWidth / 2 : 720;
+      const cy = typeof window !== 'undefined' ? window.innerHeight / 2 : 450;
+      updateActiveBoard((prev) => ({
+        ...prev,
+        viewport: zoomAtPoint(prev.viewport, { x: cx, y: cy }, prev.viewport.zoom * factor),
+      }));
+    },
+    [updateActiveBoard]
+  );
+
+  const handleZoomReset = useCallback(() => {
+    const cx = typeof window !== 'undefined' ? window.innerWidth / 2 : 720;
+    const cy = typeof window !== 'undefined' ? window.innerHeight / 2 : 450;
+    updateActiveBoard((prev) => ({
+      ...prev,
+      viewport: zoomAtPoint(prev.viewport, { x: cx, y: cy }, 1),
+    }));
+  }, [updateActiveBoard]);
+
+  const handleZoomFit = useCallback(() => {
+    const w = typeof window !== 'undefined' ? window.innerWidth : 1440;
+    const h = typeof window !== 'undefined' ? window.innerHeight : 900;
+    updateActiveBoard((prev) => ({
+      ...prev,
+      viewport: computeFitViewport(prev.elements, w, h),
+    }));
+  }, [updateActiveBoard]);
+
+  const handlePickIcon = useCallback(
+    (iconName: string, label: string) => {
+      const currentBoard = activeBoardRef.current;
+      if (!currentBoard) return;
+      const cx = typeof window !== 'undefined' ? window.innerWidth / 2 : 720;
+      const cy = typeof window !== 'undefined' ? window.innerHeight / 2 : 450;
+      const worldCenter = screenToWorld({ x: cx, y: cy }, currentBoard.viewport);
+      const id = makeId('icon');
+      const newEl: CanvasElement = {
+        id,
+        type: 'icon',
+        x: worldCenter.x - 48,
+        y: worldCenter.y - 48,
+        width: 96,
+        height: 96,
+        angle: 0,
+        seed: makeSeed(),
+        strokeColor: styleDefaults.strokeColor,
+        fillColor: 'none',
+        fillStyle: 'outline',
+        strokeWidth: styleDefaults.strokeWidth,
+        strokeStyle: 'solid',
+        fontFamily: styleDefaults.fontFamily,
+        fontSize: 14,
+        text: label,
+        iconName,
+      };
+      commitElements([...currentBoard.elements, newEl], [id]);
+      setActiveTool('select');
+    },
+    [commitElements, styleDefaults]
+  );
+
+  const handleImportImageFile = useCallback(
+    async (file: File) => {
+      const currentBoard = activeBoardRef.current;
+      if (!currentBoard) return;
+      try {
+        const { assetId, objectUrl } = await saveImageBlobAsset(currentBoard.id, file);
+        const img = new Image();
+        img.onload = () => {
+          const latest = activeBoardRef.current;
+          if (!latest) return;
+          hydratedUrlsRef.current.push(objectUrl);
+          const maxDim = 360;
+          const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const w = Math.max(60, Math.round(img.width * ratio));
+          const h = Math.max(60, Math.round(img.height * ratio));
+          const cx = typeof window !== 'undefined' ? window.innerWidth / 2 : 720;
+          const cy = typeof window !== 'undefined' ? window.innerHeight / 2 : 450;
+          const worldCenter = screenToWorld({ x: cx, y: cy }, latest.viewport);
+          const id = makeId('img');
+          const el: CanvasElement = {
+            id,
+            type: 'image',
+            x: worldCenter.x - w / 2,
+            y: worldCenter.y - h / 2,
+            width: w,
+            height: h,
+            angle: 0,
+            seed: makeSeed(),
+            strokeColor: 'ink',
+            fillColor: 'none',
+            fillStyle: 'outline',
+            strokeWidth: 2,
+            strokeStyle: 'solid',
+            fontFamily: styleDefaults.fontFamily,
+            fontSize: 16,
+            text: '',
+            assetId,
+            imageDataUrl: objectUrl,
+          };
+          commitElements([...latest.elements, el], [id]);
+          setActiveTool('select');
+        };
+        img.src = objectUrl;
+      } catch {
+        setSaveStatus('error');
+      }
+    },
+    [commitElements, styleDefaults.fontFamily]
+  );
+
+  // Global keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isInput =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      if (editingId || isInput || presentOpen) return;
+
+      const mod = e.ctrlKey || e.metaKey;
+
+      if (e.altKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        setCodeOpen((v) => !v);
+        return;
+      }
+
+      if (mod) {
+        const k = e.key.toLowerCase();
+        if (k === 'z' && !e.shiftKey) {
+          e.preventDefault();
+          handleUndo();
+          return;
+        }
+        if (k === 'y' || (k === 'z' && e.shiftKey)) {
+          e.preventDefault();
+          handleRedo();
+          return;
+        }
+        if (k === 'd') {
+          e.preventDefault();
+          handleDuplicateSelected();
+          return;
+        }
+        if (k === '0') {
+          e.preventDefault();
+          handleZoomReset();
+          return;
+        }
+        if (k === '=' || k === '+') {
+          e.preventDefault();
+          handleZoomBy(1.15);
+          return;
+        }
+        if (k === '-') {
+          e.preventDefault();
+          handleZoomBy(0.87);
+          return;
+        }
+        if (k === 'a') {
+          e.preventDefault();
+          setSelectedIds((activeBoardRef.current?.elements ?? []).map((el) => el.id));
+          return;
+        }
+        return;
+      }
+
+      if (e.shiftKey && (e.code === 'Digit1' || e.key === '!')) {
+        e.preventDefault();
+        handleZoomFit();
+        return;
+      }
+
+      if (e.key === '?') {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        setIconsOpen(false);
+        setShortcutsOpen(false);
+        setBoardsOpen(false);
+        setSelectedIds([]);
+        setActiveTool('select');
+        return;
+      }
+
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (selectedIds.length > 0) {
+          e.preventDefault();
+          handleDeleteSelected();
+        }
+        return;
+      }
+
+      const currentBoard = activeBoardRef.current;
+      if (e.key === 'Tab' && selectedIds.length === 1 && currentBoard) {
+        const current = currentBoard.elements.find((el) => el.id === selectedIds[0]);
+        if (current && current.type !== 'connector' && current.type !== 'freehand') {
+          e.preventDefault();
+          const { shape, connector } = createLinkedShapeToRight(
+            current,
+            makeId('shape'),
+            makeId('conn'),
+            makeSeed(),
+            makeSeed(),
+            currentBoard.elements
+          );
+          commitElements([...currentBoard.elements, shape, connector], [shape.id]);
+          return;
+        }
+      }
+
+      if (e.key === 'Enter' && selectedIds.length === 1 && currentBoard) {
+        const current = currentBoard.elements.find((el) => el.id === selectedIds[0]);
+        if (current && current.type !== 'freehand' && current.type !== 'image') {
+          e.preventDefault();
+          setEditingId(current.id);
+          return;
+        }
+      }
+
+      if (
+        selectedIds.length > 0 &&
+        currentBoard &&
+        (e.key === 'ArrowUp' ||
+          e.key === 'ArrowDown' ||
+          e.key === 'ArrowLeft' ||
+          e.key === 'ArrowRight')
+      ) {
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 1;
+        const dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0;
+        const dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0;
+        const next = currentBoard.elements.map((el) => {
+          if (!selectedSet.has(el.id)) return el;
+          if (el.type === 'connector') {
+            return {
+              ...el,
+              x: el.x + dx,
+              y: el.y + dy,
+              startPoint: el.startPoint
+                ? { x: el.startPoint.x + dx, y: el.startPoint.y + dy }
+                : undefined,
+              endPoint: el.endPoint
+                ? { x: el.endPoint.x + dx, y: el.endPoint.y + dy }
+                : undefined,
+            };
+          }
+          return { ...el, x: el.x + dx, y: el.y + dy };
+        });
+        commitElements(next, selectedIds);
+        return;
+      }
+
+      if (!e.altKey && !e.shiftKey) {
+        switch (e.key.toLowerCase()) {
+          case 'v':
+            setActiveTool('select');
+            break;
+          case 'h':
+            setActiveTool('hand');
+            break;
+          case 'r':
+            setActiveTool('rectangle');
+            break;
+          case 'o':
+            setActiveTool('ellipse');
+            break;
+          case 'a':
+            setActiveTool('connector');
+            break;
+          case 't':
+            setActiveTool('text');
+            break;
+          case 'p':
+            setActiveTool('draw');
+            break;
+          case 's':
+            setIconsOpen(true);
+            break;
+          case 'l':
+            setActiveTool('laser');
+            break;
+          default:
+            break;
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    commitElements,
+    editingId,
+    handleDeleteSelected,
+    handleDuplicateSelected,
+    handleRedo,
+    handleUndo,
+    handleZoomBy,
+    handleZoomFit,
+    handleZoomReset,
+    presentOpen,
+    selectedIds,
+    selectedSet,
+  ]);
+
+  // Multi-board operations
+  const handleCreateBoard = useCallback(async () => {
+    if (isDirtyRef.current) {
+      await flushSaveNow();
+    }
+    const created = createNewBoardRecord(`Tableau ${boards.length + 1}`, false);
+    await saveBoard(created);
+    const updatedList = await listBoards();
+    const hydrated = await loadHydratedBoard(created);
+    setBoards(updatedList);
+    setActiveBoard(hydrated);
+    setHistory({ past: [], future: [] });
+    setSelectedIds([]);
+    setSaveStatus('saved');
+    setPrefs((prev) => ({ ...prev, activeBoardId: hydrated.id }));
+  }, [boards.length, flushSaveNow, loadHydratedBoard]);
+
+  const handleSelectBoard = useCallback(
+    async (boardId: string) => {
+      if (activeBoardRef.current?.id === boardId) return;
+      if (isDirtyRef.current) {
+        await flushSaveNow();
+      }
+      const target = await getBoard(boardId);
+      if (!target) return;
+      const hydrated = await loadHydratedBoard(target);
+      setActiveBoard(hydrated);
+      setHistory({ past: [], future: [] });
+      setSelectedIds([]);
+      setSaveStatus('saved');
+      setPrefs((prev) => ({ ...prev, activeBoardId: hydrated.id }));
+    },
+    [flushSaveNow, loadHydratedBoard]
+  );
+
+  const handleDuplicateBoard = useCallback(
+    async (boardId: string) => {
+      const source = await getBoard(boardId);
+      if (!source) return;
+      const now = Date.now();
+      const dup: BoardRecord = {
+        ...source,
+        id: `board_${now.toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+        title: `${source.title} (copie)`,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await saveBoard(dup);
+      const updatedList = await listBoards();
+      setBoards(updatedList);
+    },
+    []
+  );
+
+  const handleRenameBoard = useCallback(
+    async (boardId: string, newTitle: string) => {
+      if (activeBoardRef.current?.id === boardId) {
+        updateActiveBoard((prev) => ({ ...prev, title: newTitle }));
+        return;
+      }
+      const target = await getBoard(boardId);
+      if (!target) return;
+      await saveBoard({ ...target, title: newTitle });
+      setBoards(await listBoards());
+    },
+    [updateActiveBoard]
+  );
+
+  const handleDeleteBoard = useCallback(
+    async (boardId: string) => {
+      await deleteBoard(boardId);
+      let updatedList = await listBoards();
+      if (updatedList.length === 0) {
+        const fresh = createNewBoardRecord('Nouveau tableau', false);
+        await saveBoard(fresh);
+        updatedList = [fresh];
+      }
+      setBoards(updatedList);
+      if (activeBoardRef.current?.id === boardId) {
+        const nextActive = await loadHydratedBoard(updatedList[0]);
+        setActiveBoard(nextActive);
+        setHistory({ past: [], future: [] });
+        setSelectedIds([]);
+        setSaveStatus('saved');
+        setPrefs((prev) => ({ ...prev, activeBoardId: nextActive.id }));
+      }
+    },
+    [loadHydratedBoard]
+  );
+
+  const handleImportJson = useCallback(
+    async (raw: string) => {
+      const imported = await validateAndMaterializeImportedJson(raw);
+      if (!imported) return;
+      const hydrated = await loadHydratedBoard(imported.board);
+      const updatedList = await listBoards();
+      setBoards(updatedList);
+      setActiveBoard(hydrated);
+      setHistory({ past: [], future: [] });
+      setSelectedIds([]);
+      setSaveStatus('saved');
+      setPrefs((prev) => ({
+        ...prev,
+        activeBoardId: hydrated.id,
+        ...(imported.theme ? { theme: imported.theme } : {}),
+        ...(typeof imported.showGrid === 'boolean' ? { showGrid: imported.showGrid } : {}),
+      }));
+    },
+    [loadHydratedBoard]
+  );
+
+  if (!activeBoard) {
+    return (
+      <main className="relative w-screen h-screen overflow-hidden bg-white dark:bg-[#1C1C1F]" />
+    );
+  }
+
+  const currentDoc: CanvasDocument = {
+    id: activeBoard.id,
+    version: activeBoard.version,
+    title: activeBoard.title,
+    theme: prefs.theme,
+    showGrid: prefs.showGrid,
+    viewport: activeBoard.viewport,
+    elements: activeBoard.elements,
+    createdAt: activeBoard.createdAt,
+    updatedAt: activeBoard.updatedAt,
+  };
+
+  return (
+    <main
+      className="relative w-screen h-screen overflow-hidden"
+      data-theme={prefs.theme}
+      data-board-id={activeBoard.id}
+      data-element-count={activeBoard.elements.length}
+      data-online={isOnline ? 'true' : 'false'}
+    >
+      <CanvasBoard
+        svgRef={svgRef}
+        elements={activeBoard.elements}
+        selectedIds={selectedIds}
+        theme={prefs.theme}
+        showGrid={prefs.showGrid}
+        viewport={activeBoard.viewport}
+        activeTool={activeTool}
+        drawSubTool={drawSubTool}
+        styleDefaults={styleDefaults}
+        editingId={editingId}
+        onSelectIds={setSelectedIds}
+        onViewportChange={(vp: ViewportState) =>
+          updateActiveBoard((prev) => ({ ...prev, viewport: vp }))
+        }
+        onElementsCommit={commitElements}
+        onElementsLiveUpdate={liveUpdateElements}
+        onStartEditing={setEditingId}
+        onToolResetToSelect={() => setActiveTool('select')}
+      />
+
+      <FloatingToolbars
+        title={activeBoard.title}
+        theme={prefs.theme}
+        showGrid={prefs.showGrid}
+        zoom={activeBoard.viewport.zoom}
+        activeTool={activeTool}
+        drawSubTool={drawSubTool}
+        connectorStyle={styleDefaults.connectorStyle}
+        canUndo={history.past.length > 0}
+        canRedo={history.future.length > 0}
+        selectedElements={selectedElements}
+        codeOpen={codeOpen}
+        saveStatus={saveStatus}
+        isOnline={isOnline}
+        boardsCount={boards.length}
+        isInstallable={isInstallable}
+        isInstalled={isInstalled}
+        isIOS={isIOS}
+        updateAvailable={updateAvailable}
+        onTitleChange={(title) => updateActiveBoard((prev) => ({ ...prev, title }))}
+        onToggleTheme={() =>
+          setPrefs((prev) => ({
+            ...prev,
+            theme: prev.theme === 'light' ? 'dark' : 'light',
+          }))
+        }
+        onToggleGrid={() =>
+          setPrefs((prev) => ({ ...prev, showGrid: !prev.showGrid }))
+        }
+        onNewBoard={() => void handleCreateBoard()}
+        onOpenBoards={() => setBoardsOpen(true)}
+        onImportJson={(raw) => void handleImportJson(raw)}
+        onExportJson={() => void exportDocumentAsJson(activeBoard.id, currentDoc)}
+        onExportSvg={() => void exportCanvasAsSvg(svgRef.current, currentDoc)}
+        onExportPng={() => void exportCanvasAsPng(svgRef.current, currentDoc)}
+        onInstallApp={() => void install()}
+        onApplyUpdate={applyUpdate}
+        onSelectTool={setActiveTool}
+        onSelectDrawSubTool={setDrawSubTool}
+        onSelectConnectorStyle={(style: ConnectorStyle) =>
+          setStyleDefaults((prev) => ({ ...prev, connectorStyle: style }))
+        }
+        onOpenIcons={() => setIconsOpen(true)}
+        onImportImageFile={(file) => void handleImportImageFile(file)}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        onZoomIn={() => handleZoomBy(1.15)}
+        onZoomOut={() => handleZoomBy(0.87)}
+        onZoomReset={handleZoomReset}
+        onZoomFit={handleZoomFit}
+        onToggleCode={() => setCodeOpen((v) => !v)}
+        onStartPresentation={() => setPresentOpen(true)}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+        onUpdateSelectedStyle={handleUpdateSelectedStyle}
+        onDuplicateSelected={handleDuplicateSelected}
+        onBringToFront={handleBringToFront}
+        onSendToBack={handleSendToBack}
+        onDeleteSelected={handleDeleteSelected}
+      />
+
+      <CodePanel
+        open={codeOpen}
+        elements={activeBoard.elements}
+        onClose={() => setCodeOpen(false)}
+        onApplyElements={(nextElements) => {
+          commitElements(nextElements, []);
+          const w = typeof window !== 'undefined' ? window.innerWidth : 1440;
+          const h = typeof window !== 'undefined' ? window.innerHeight : 900;
+          updateActiveBoard((prev) => ({
+            ...prev,
+            elements: nextElements,
+            viewport: computeFitViewport(nextElements, w, h),
+          }));
+        }}
+      />
+
+      <BoardsModal
+        open={boardsOpen}
+        boards={boards}
+        activeBoardId={activeBoard.id}
+        onClose={() => setBoardsOpen(false)}
+        onSelectBoard={(id) => void handleSelectBoard(id)}
+        onCreateBoard={() => void handleCreateBoard()}
+        onDuplicateBoard={(id) => void handleDuplicateBoard(id)}
+        onRenameBoard={(id, t) => void handleRenameBoard(id, t)}
+        onDeleteBoard={(id) => void handleDeleteBoard(id)}
+      />
+
+      <IconsModal
+        open={iconsOpen}
+        onClose={() => setIconsOpen(false)}
+        onPickIcon={handlePickIcon}
+      />
+
+      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+
+      {presentOpen && (
+        <PresentationMode
+          open={presentOpen}
+          title={activeBoard.title}
+          elements={activeBoard.elements}
+          theme={prefs.theme}
+          onClose={() => setPresentOpen(false)}
+        />
+      )}
+    </main>
+  );
+}

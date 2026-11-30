@@ -1,0 +1,135 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  applyResize,
+  computeFitViewport,
+  createLinkedShapeToRight,
+  getConnectorEndpoints,
+  getConnectorPolyline,
+  getEdgeAnchorPoint,
+  isPointInElement,
+  screenToWorld,
+  worldToScreen,
+  zoomAtPoint,
+} from './geometry';
+import {
+  parseDiagramCodeToElements,
+  serializeElementsToDiagramCode,
+} from './diagramCode';
+import { CanvasElement, DEFAULT_STYLE } from './types';
+
+function makeRect(id: string, x: number, y: number, width = 160, height = 80): CanvasElement {
+  return {
+    id,
+    type: 'rectangle',
+    x,
+    y,
+    width,
+    height,
+    angle: 0,
+    seed: 42,
+    strokeColor: DEFAULT_STYLE.strokeColor,
+    fillColor: DEFAULT_STYLE.fillColor,
+    fillStyle: DEFAULT_STYLE.fillStyle,
+    strokeWidth: DEFAULT_STYLE.strokeWidth,
+    strokeStyle: DEFAULT_STYLE.strokeStyle,
+    fontFamily: DEFAULT_STYLE.fontFamily,
+    fontSize: 18,
+    text: id,
+  };
+}
+
+test('screenToWorld and worldToScreen are exact inverses', () => {
+  const vp = { panX: 120, panY: -80, zoom: 1.5 };
+  const world = { x: 340, y: 210 };
+  const screen = worldToScreen(world, vp);
+  const back = screenToWorld(screen, vp);
+  assert.ok(Math.abs(back.x - world.x) < 1e-6);
+  assert.ok(Math.abs(back.y - world.y) < 1e-6);
+});
+
+test('zoomAtPoint keeps cursor world coordinate anchored', () => {
+  const vp = { panX: 50, panY: 50, zoom: 1 };
+  const cursor = { x: 450, y: 350 };
+  const worldBefore = screenToWorld(cursor, vp);
+  const nextVp = zoomAtPoint(vp, cursor, 2);
+  const worldAfter = screenToWorld(cursor, nextVp);
+  assert.ok(Math.abs(worldBefore.x - worldAfter.x) < 1e-3);
+  assert.ok(Math.abs(worldBefore.y - worldAfter.y) < 1e-3);
+});
+
+test('edge anchor snapping attaches connector to rectangle and ellipse boundaries', () => {
+  const rect = makeRect('r1', 100, 100, 200, 100);
+  const rightEdge = getEdgeAnchorPoint(rect, { x: 500, y: 150 });
+  assert.equal(Math.round(rightEdge.x), 300);
+  assert.equal(Math.round(rightEdge.y), 150);
+
+  const ellipse: CanvasElement = { ...rect, id: 'e1', type: 'ellipse' };
+  const topEdge = getEdgeAnchorPoint(ellipse, { x: 200, y: 0 });
+  assert.equal(Math.round(topEdge.x), 200);
+  assert.equal(Math.round(topEdge.y), 100);
+});
+
+test('elbow connector polyline routes cleanly through midpoint', () => {
+  const poly = getConnectorPolyline({ x: 0, y: 0 }, { x: 200, y: 100 }, 'elbow');
+  assert.equal(poly.length, 4);
+  assert.deepEqual(poly[1], { x: 100, y: 0 });
+  assert.deepEqual(poly[2], { x: 100, y: 100 });
+});
+
+test('hit testing detects points inside shapes and along bound connectors', () => {
+  const a = makeRect('a', 0, 0, 100, 60);
+  const b = makeRect('b', 220, 0, 100, 60);
+  const { connector } = createLinkedShapeToRight(a, 'b', 'c1', 1, 2);
+  connector.endBindingId = b.id;
+  const map = new Map<string, CanvasElement>([
+    ['a', a],
+    ['b', b],
+    ['c1', connector],
+  ]);
+
+  assert.equal(isPointInElement({ x: 50, y: 30 }, a, map), true);
+  assert.equal(isPointInElement({ x: 150, y: 30 }, a, map), false);
+  const { start, end } = getConnectorEndpoints(connector, map);
+  assert.equal(Math.round(start.x), 100);
+  assert.equal(Math.round(end.x), 220);
+  assert.equal(isPointInElement({ x: 160, y: 30 }, connector, map), true);
+});
+
+test('createLinkedShapeToRight positions new shape to the right with bound connector', () => {
+  const src = makeRect('s1', 50, 100, 160, 80);
+  const { shape, connector } = createLinkedShapeToRight(src, 's2', 'conn1', 10, 20);
+  assert.equal(shape.x, 50 + 160 + 110);
+  assert.equal(shape.y, 100);
+  assert.equal(connector.startBindingId, 's1');
+  assert.equal(connector.endBindingId, 's2');
+});
+
+test('applyResize enforces minimum dimensions from north-west handle', () => {
+  const resized = applyResize({ x: 100, y: 100, width: 100, height: 100 }, 'nw', 90, 90, 24);
+  assert.equal(resized.width, 24);
+  assert.equal(resized.height, 24);
+  assert.equal(resized.x, 176);
+  assert.equal(resized.y, 176);
+});
+
+test('computeFitViewport centers diagram inside viewport', () => {
+  const els = [makeRect('r1', 0, 0, 200, 100), makeRect('r2', 400, 200, 200, 100)];
+  const vp = computeFitViewport(els, 1440, 900);
+  assert.ok(vp.zoom > 0.2 && vp.zoom <= 1.5);
+});
+
+test('diagramCode round-trips nodes and bound edges cleanly', () => {
+  const src = [
+    'rect API "Passerelle API" [blue]',
+    'db DB "Base PostgreSQL" [green]',
+    'API -> DB : "Requêtes SQL"',
+  ].join('\n');
+
+  const elements = parseDiagramCodeToElements(src);
+  assert.equal(elements.length, 3);
+  const serialized = serializeElementsToDiagramCode(elements);
+  assert.match(serialized, /N1 = Passerelle API \[rectangle, blue\]/);
+  assert.match(serialized, /N2 = Base PostgreSQL \[cylinder, green\]/);
+  assert.match(serialized, /N1 -> N2: Requêtes SQL/);
+});

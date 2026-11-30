@@ -1,0 +1,1332 @@
+'use client';
+
+import React, { useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowDownToLine,
+  ArrowLeftRight,
+  ArrowRight,
+  ArrowUpRight,
+  ArrowUpToLine,
+  Check,
+  ChevronDown,
+  Circle,
+  Cloud,
+  Code2,
+  Copy,
+  Database,
+  Diamond,
+  Download,
+  FileJson,
+  FilePlus2,
+  FolderKanban,
+  FolderOpen,
+  Grid,
+  Hand,
+  HelpCircle,
+  Highlighter,
+  Image as ImageIcon,
+  ImageDown,
+  Layers,
+  ListEnd,
+  Loader2,
+  Maximize2,
+  Menu,
+  MessageCircle,
+  Minus,
+  MonitorDown,
+  Moon,
+  MousePointer2,
+  Pencil,
+  PenTool,
+  Play,
+  Plus,
+  Pointer,
+  Redo2,
+  RefreshCw,
+  Shapes,
+  Sparkles,
+  Square,
+  Star,
+  StickyNote,
+  Sun,
+  Trash2,
+  Triangle,
+  Type,
+  Undo2,
+  Wifi,
+  WifiOff,
+  X,
+} from 'lucide-react';
+import {
+  CanvasElement,
+  ConnectorStyle,
+  DrawSubTool,
+  FONT_OPTIONS,
+  FONT_SIZES,
+  FillStyle,
+  FontFamilyName,
+  PALETTE_COLORS,
+  STROKE_WIDTHS,
+  SaveStatus,
+  ShapeType,
+  StrokeStyle,
+  ThemeMode,
+  ToolType,
+} from '@/types/canvas';
+
+interface FloatingToolbarsProps {
+  title: string;
+  theme: ThemeMode;
+  showGrid: boolean;
+  zoom: number;
+  activeTool: ToolType;
+  drawSubTool: DrawSubTool;
+  connectorStyle: ConnectorStyle;
+  canUndo: boolean;
+  canRedo: boolean;
+  selectedElements: CanvasElement[];
+  codeOpen: boolean;
+  saveStatus: SaveStatus;
+  isOnline: boolean;
+  boardsCount: number;
+  isInstallable: boolean;
+  isInstalled: boolean;
+  isIOS: boolean;
+  updateAvailable: boolean;
+  onTitleChange: (title: string) => void;
+  onToggleTheme: () => void;
+  onToggleGrid: () => void;
+  onNewBoard: () => void;
+  onOpenBoards: () => void;
+  onImportJson: (raw: string) => void;
+  onExportJson: () => void;
+  onExportSvg: () => void;
+  onExportPng: () => void;
+  onInstallApp: () => void;
+  onApplyUpdate: () => void;
+  onSelectTool: (tool: ToolType) => void;
+  onSelectDrawSubTool: (sub: DrawSubTool) => void;
+  onSelectConnectorStyle: (style: ConnectorStyle) => void;
+  onOpenIcons: () => void;
+  onImportImageFile: (file: File) => void;
+  onUndo: () => void;
+  onRedo: () => void;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onZoomReset: () => void;
+  onZoomFit: () => void;
+  onToggleCode: () => void;
+  onStartPresentation: () => void;
+  onOpenShortcuts: () => void;
+  onUpdateSelectedStyle: (patch: Partial<CanvasElement>) => void;
+  onDuplicateSelected: () => void;
+  onBringToFront: () => void;
+  onSendToBack: () => void;
+  onDeleteSelected: () => void;
+}
+
+const MORE_SHAPES: { type: ShapeType; label: string; icon: React.ReactNode }[] = [
+  { type: 'diamond', label: 'Losange / Diamant', icon: <Diamond className="w-4 h-4" /> },
+  { type: 'triangle', label: 'Triangle', icon: <Triangle className="w-4 h-4" /> },
+  { type: 'cylinder', label: 'Cylindre (BDD)', icon: <Database className="w-4 h-4" /> },
+  { type: 'queue', label: "File d'attente", icon: <ListEnd className="w-4 h-4" /> },
+  { type: 'sticky', label: 'Note adhésive', icon: <StickyNote className="w-4 h-4" /> },
+  { type: 'cloud', label: 'Nuage', icon: <Cloud className="w-4 h-4" /> },
+  { type: 'star', label: 'Étoile', icon: <Star className="w-4 h-4" /> },
+  { type: 'speechBubble', label: 'Bulle de dialogue', icon: <MessageCircle className="w-4 h-4" /> },
+];
+
+export default function FloatingToolbars({
+  title,
+  theme,
+  showGrid,
+  zoom,
+  activeTool,
+  drawSubTool,
+  connectorStyle,
+  canUndo,
+  canRedo,
+  selectedElements,
+  codeOpen,
+  saveStatus,
+  isOnline,
+  boardsCount,
+  isInstallable,
+  isInstalled,
+  isIOS,
+  updateAvailable,
+  onTitleChange,
+  onToggleTheme,
+  onToggleGrid,
+  onNewBoard,
+  onOpenBoards,
+  onImportJson,
+  onExportJson,
+  onExportSvg,
+  onExportPng,
+  onInstallApp,
+  onApplyUpdate,
+  onSelectTool,
+  onSelectDrawSubTool,
+  onSelectConnectorStyle,
+  onOpenIcons,
+  onImportImageFile,
+  onUndo,
+  onRedo,
+  onZoomIn,
+  onZoomOut,
+  onZoomReset,
+  onZoomFit,
+  onToggleCode,
+  onStartPresentation,
+  onOpenShortcuts,
+  onUpdateSelectedStyle,
+  onDuplicateSelected,
+  onBringToFront,
+  onSendToBack,
+  onDeleteSelected,
+}: FloatingToolbarsProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [moreShapesOpen, setMoreShapesOpen] = useState(false);
+  const [drawPopoverOpen, setDrawPopoverOpen] = useState(false);
+  const [connectorPopoverOpen, setConnectorPopoverOpen] = useState(false);
+  const [iosGuideOpen, setIosGuideOpen] = useState(false);
+  const [activeStylePopover, setActiveStylePopover] = useState<
+    null | 'stroke' | 'fill' | 'style' | 'text'
+  >(null);
+
+  const jsonInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+
+  const isMoreShapeActive = MORE_SHAPES.some((s) => s.type === activeTool);
+  const primarySelected = selectedElements[0] ?? null;
+  const hasConnectorSelected = selectedElements.some((e) => e.type === 'connector');
+
+  const toolBtnBase =
+    'koboyo-btn w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4DA1FF]';
+  const toolBtnIdle =
+    'text-[#1F2937] dark:text-[#D4D4D8] hover:bg-black/[0.06] dark:hover:bg-white/[0.08]';
+  const toolBtnActive =
+    'bg-[#4DA1FF]/15 dark:bg-[#4DABF7]/20 text-[#2563EB] dark:text-[#4DABF7] ring-1 ring-[#4DA1FF]/40';
+
+  const closeLeftPopovers = () => {
+    setMoreShapesOpen(false);
+    setDrawPopoverOpen(false);
+    setConnectorPopoverOpen(false);
+  };
+
+  const renderSaveLabel = () => {
+    if (saveStatus === 'saving') {
+      return (
+        <span className="flex items-center gap-1 text-[11px] opacity-75">
+          <Loader2 className="w-3 h-3 animate-spin" />
+          <span className="hidden md:inline">Enregistrement…</span>
+        </span>
+      );
+    }
+    if (saveStatus === 'dirty') {
+      return (
+        <span className="text-[11px] opacity-70 hidden md:inline">
+          Modifications…
+        </span>
+      );
+    }
+    if (saveStatus === 'error') {
+      return (
+        <span className="flex items-center gap-1 text-[11px] text-red-500 font-medium">
+          <AlertTriangle className="w-3 h-3" />
+          <span className="hidden md:inline">Erreur sauvegarde</span>
+        </span>
+      );
+    }
+    if (saveStatus === 'saved') {
+      return (
+        <span
+          className="flex items-center gap-1 text-[11px] opacity-65"
+          title="Enregistré localement dans IndexedDB"
+        >
+          <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+          <span className="hidden md:inline">Enregistré</span>
+        </span>
+      );
+    }
+    return null;
+  };
+
+  const canShowInstall = !isInstalled && (isInstallable || isIOS);
+
+  return (
+    <>
+      {/* Hidden File Inputs */}
+      <input
+        ref={jsonInputRef}
+        type="file"
+        accept="application/json,.json"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (typeof reader.result === 'string') {
+              onImportJson(reader.result);
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        }}
+      />
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) onImportImageFile(file);
+          e.target.value = '';
+        }}
+      />
+
+      {/* 1. Barre latérale gauche (verticale centrée) */}
+      <aside
+        aria-label="Outils de dessin"
+        className="koboyo-toolbar fixed left-2 sm:left-4 top-1/2 -translate-y-1/2 z-20 p-1 sm:p-1.5 flex flex-col items-center gap-0.5 sm:gap-1 max-h-[calc(100vh-9.5rem)]"
+      >
+        <button
+          type="button"
+          aria-label="Sélectionner (V)"
+          title="Sélectionner (V)"
+          onClick={() => {
+            closeLeftPopovers();
+            onSelectTool('select');
+          }}
+          className={`${toolBtnBase} ${activeTool === 'select' ? toolBtnActive : toolBtnIdle}`}
+        >
+          <MousePointer2 className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          aria-label="Main / Déplacer le canevas (H)"
+          title="Main (H)"
+          onClick={() => {
+            closeLeftPopovers();
+            onSelectTool('hand');
+          }}
+          className={`${toolBtnBase} ${activeTool === 'hand' ? toolBtnActive : toolBtnIdle}`}
+        >
+          <Hand className="w-4 h-4" />
+        </button>
+
+        <div className="w-6 h-px bg-black/10 dark:bg-white/10 my-0.5" />
+
+        <button
+          type="button"
+          aria-label="Rectangle (R)"
+          title="Rectangle (R)"
+          onClick={() => {
+            closeLeftPopovers();
+            onSelectTool('rectangle');
+          }}
+          className={`${toolBtnBase} ${activeTool === 'rectangle' ? toolBtnActive : toolBtnIdle}`}
+        >
+          <Square className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          aria-label="Ellipse (O)"
+          title="Ellipse (O)"
+          onClick={() => {
+            closeLeftPopovers();
+            onSelectTool('ellipse');
+          }}
+          className={`${toolBtnBase} ${activeTool === 'ellipse' ? toolBtnActive : toolBtnIdle}`}
+        >
+          <Circle className="w-4 h-4" />
+        </button>
+
+        {/* More Shapes */}
+        <div className="relative">
+          <button
+            type="button"
+            aria-label="Plus de formes"
+            title="Plus de formes"
+            aria-expanded={moreShapesOpen}
+            onClick={() => {
+              setDrawPopoverOpen(false);
+              setConnectorPopoverOpen(false);
+              setMoreShapesOpen((v) => !v);
+            }}
+            className={`${toolBtnBase} ${isMoreShapeActive || moreShapesOpen ? toolBtnActive : toolBtnIdle}`}
+          >
+            <Shapes className="w-4 h-4" />
+          </button>
+
+          {moreShapesOpen && (
+            <div className="koboyo-toolbar absolute left-11 sm:left-12 top-0 p-2 w-52 z-30 grid grid-cols-2 gap-1">
+              {MORE_SHAPES.map((shape) => (
+                <button
+                  key={shape.type}
+                  type="button"
+                  onClick={() => {
+                    onSelectTool(shape.type);
+                    setMoreShapesOpen(false);
+                  }}
+                  className={`koboyo-btn flex items-center gap-2 px-2.5 py-2 text-xs text-left transition-colors ${
+                    activeTool === shape.type ? toolBtnActive : toolBtnIdle
+                  }`}
+                >
+                  {shape.icon}
+                  <span className="truncate">{shape.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Connector */}
+        <div className="relative">
+          <button
+            type="button"
+            aria-label="Connecteur / Flèche (A)"
+            title="Connecteur (A)"
+            onClick={() => {
+              setMoreShapesOpen(false);
+              setDrawPopoverOpen(false);
+              if (activeTool === 'connector') {
+                setConnectorPopoverOpen((v) => !v);
+              } else {
+                onSelectTool('connector');
+                setConnectorPopoverOpen(true);
+              }
+            }}
+            className={`${toolBtnBase} ${activeTool === 'connector' ? toolBtnActive : toolBtnIdle}`}
+          >
+            <ArrowUpRight className="w-4 h-4" />
+          </button>
+
+          {connectorPopoverOpen && (
+            <div className="koboyo-toolbar absolute left-11 sm:left-12 top-0 p-1.5 w-36 z-30 flex flex-col gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectConnectorStyle('elbow');
+                  onSelectTool('connector');
+                  setConnectorPopoverOpen(false);
+                }}
+                className={`koboyo-btn px-2.5 py-1.5 text-xs text-left ${
+                  connectorStyle === 'elbow' ? toolBtnActive : toolBtnIdle
+                }`}
+              >
+                Flèche coudée
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectConnectorStyle('straight');
+                  onSelectTool('connector');
+                  setConnectorPopoverOpen(false);
+                }}
+                className={`koboyo-btn px-2.5 py-1.5 text-xs text-left ${
+                  connectorStyle === 'straight' ? toolBtnActive : toolBtnIdle
+                }`}
+              >
+                Flèche droite
+              </button>
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          aria-label="Texte (T)"
+          title="Texte (T)"
+          onClick={() => {
+            closeLeftPopovers();
+            onSelectTool('text');
+          }}
+          className={`${toolBtnBase} ${activeTool === 'text' ? toolBtnActive : toolBtnIdle}`}
+        >
+          <Type className="w-4 h-4" />
+        </button>
+
+        {/* Draw (Pencil / Highlighter) */}
+        <div className="relative">
+          <button
+            type="button"
+            aria-label="Dessin libre (P)"
+            title="Dessin libre (P)"
+            onClick={() => {
+              setMoreShapesOpen(false);
+              setConnectorPopoverOpen(false);
+              if (activeTool === 'draw') {
+                setDrawPopoverOpen((v) => !v);
+              } else {
+                onSelectTool('draw');
+                setDrawPopoverOpen(true);
+              }
+            }}
+            className={`${toolBtnBase} ${activeTool === 'draw' ? toolBtnActive : toolBtnIdle}`}
+          >
+            {drawSubTool === 'highlighter' ? (
+              <Highlighter className="w-4 h-4" />
+            ) : (
+              <Pencil className="w-4 h-4" />
+            )}
+          </button>
+
+          {drawPopoverOpen && (
+            <div className="koboyo-toolbar absolute left-11 sm:left-12 top-0 p-1.5 w-36 z-30 flex flex-col gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectDrawSubTool('pencil');
+                  onSelectTool('draw');
+                  setDrawPopoverOpen(false);
+                }}
+                className={`koboyo-btn flex items-center gap-2 px-2.5 py-1.5 text-xs ${
+                  drawSubTool === 'pencil' ? toolBtnActive : toolBtnIdle
+                }`}
+              >
+                <PenTool className="w-3.5 h-3.5" />
+                Crayon
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectDrawSubTool('highlighter');
+                  onSelectTool('draw');
+                  setDrawPopoverOpen(false);
+                }}
+                className={`koboyo-btn flex items-center gap-2 px-2.5 py-1.5 text-xs ${
+                  drawSubTool === 'highlighter' ? toolBtnActive : toolBtnIdle
+                }`}
+              >
+                <Highlighter className="w-3.5 h-3.5" />
+                Surligneur
+              </button>
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          aria-label="Importer une image (I)"
+          title="Image (I)"
+          onClick={() => {
+            closeLeftPopovers();
+            imageInputRef.current?.click();
+          }}
+          className={`${toolBtnBase} ${activeTool === 'image' ? toolBtnActive : toolBtnIdle}`}
+        >
+          <ImageIcon className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          aria-label="Bibliothèque d'icônes (S)"
+          title="Icônes (S)"
+          onClick={() => {
+            closeLeftPopovers();
+            onOpenIcons();
+          }}
+          className={`${toolBtnBase} ${activeTool === 'icons' ? toolBtnActive : toolBtnIdle}`}
+        >
+          <Sparkles className="w-4 h-4" />
+        </button>
+
+        <div className="w-6 h-px bg-black/10 dark:bg-white/10 my-0.5" />
+
+        <button
+          type="button"
+          aria-label="Pointeur Laser"
+          title="Pointeur Laser (L)"
+          onClick={() => {
+            closeLeftPopovers();
+            onSelectTool('laser');
+          }}
+          className={`${toolBtnBase} ${
+            activeTool === 'laser'
+              ? 'bg-red-500/15 text-red-500 ring-1 ring-red-500/40'
+              : toolBtnIdle
+          }`}
+        >
+          <Pointer className="w-4 h-4" />
+        </button>
+      </aside>
+
+      {/* 2. Barre supérieure gauche */}
+      <div className="fixed top-2 left-2 sm:top-4 sm:left-4 z-20 flex items-center gap-2 max-w-[calc(100vw-11rem)] sm:max-w-[calc(100vw-18rem)]">
+        <div className="koboyo-toolbar p-1 sm:p-1.5 flex items-center gap-1.5 relative min-w-0">
+          <button
+            type="button"
+            aria-label="Menu principal"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((v) => !v)}
+            className={`${toolBtnBase} shrink-0 ${menuOpen ? toolBtnActive : toolBtnIdle}`}
+          >
+            <Menu className="w-4 h-4" />
+          </button>
+
+          <div className="w-px h-5 bg-black/10 dark:bg-white/10 shrink-0" />
+
+          <input
+            type="text"
+            aria-label="Titre du document"
+            value={title}
+            onChange={(e) => onTitleChange(e.target.value)}
+            className="bg-transparent px-1.5 sm:px-2 py-1 text-sm font-semibold text-[#1F2937] dark:text-[#E6E6E6] outline-none rounded-md focus:bg-black/[0.04] dark:focus:bg-white/[0.06] w-28 sm:w-44 md:w-52 truncate"
+          />
+
+          <div className="hidden sm:flex items-center gap-2 pr-1.5 shrink-0">
+            {renderSaveLabel()}
+            <span
+              data-testid="network-status"
+              aria-label={isOnline ? 'En ligne' : 'Hors ligne'}
+              title={isOnline ? 'Connecté (synchronisation locale active)' : 'Mode hors ligne actif'}
+              className={`flex items-center gap-1 text-[11px] font-medium ${
+                isOnline
+                  ? 'text-[#1F2937]/65 dark:text-[#D4D4D8]/65'
+                  : 'text-amber-600 dark:text-amber-400'
+              }`}
+            >
+              {isOnline ? (
+                <Wifi className="w-3.5 h-3.5" />
+              ) : (
+                <WifiOff className="w-3.5 h-3.5" />
+              )}
+              <span className="hidden lg:inline">
+                {isOnline ? 'En ligne' : 'Hors ligne'}
+              </span>
+            </span>
+          </div>
+
+          {!isOnline && (
+            <span
+              data-testid="network-status-mobile"
+              aria-label="Hors ligne"
+              className="sm:hidden flex items-center pr-1 text-amber-600 dark:text-amber-400"
+            >
+              <WifiOff className="w-3.5 h-3.5" />
+            </span>
+          )}
+
+          {menuOpen && (
+            <div className="koboyo-toolbar absolute left-0 top-12 w-64 p-1.5 z-30 flex flex-col gap-0.5 text-sm">
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenBoards();
+                  setMenuOpen(false);
+                }}
+                className={`koboyo-btn flex items-center justify-between px-3 py-2 text-left ${toolBtnIdle}`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <FolderKanban className="w-4 h-4" />
+                  <span>Mes tableaux locaux</span>
+                </span>
+                <span className="text-xs opacity-60 tabular-nums">{boardsCount}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onNewBoard();
+                  setMenuOpen(false);
+                }}
+                className={`koboyo-btn flex items-center gap-2.5 px-3 py-2 text-left ${toolBtnIdle}`}
+              >
+                <FilePlus2 className="w-4 h-4" />
+                <span>Nouveau tableau</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  jsonInputRef.current?.click();
+                  setMenuOpen(false);
+                }}
+                className={`koboyo-btn flex items-center gap-2.5 px-3 py-2 text-left ${toolBtnIdle}`}
+              >
+                <FolderOpen className="w-4 h-4" />
+                <span>Ouvrir JSON…</span>
+              </button>
+
+              <div className="my-1 h-px bg-black/10 dark:bg-white/10" />
+
+              <button
+                type="button"
+                onClick={() => {
+                  onExportPng();
+                  setMenuOpen(false);
+                }}
+                className={`koboyo-btn flex items-center gap-2.5 px-3 py-2 text-left ${toolBtnIdle}`}
+              >
+                <ImageDown className="w-4 h-4" />
+                <span>Exporter en PNG</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onExportSvg();
+                  setMenuOpen(false);
+                }}
+                className={`koboyo-btn flex items-center gap-2.5 px-3 py-2 text-left ${toolBtnIdle}`}
+              >
+                <Download className="w-4 h-4" />
+                <span>Exporter en SVG</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onExportJson();
+                  setMenuOpen(false);
+                }}
+                className={`koboyo-btn flex items-center gap-2.5 px-3 py-2 text-left ${toolBtnIdle}`}
+              >
+                <FileJson className="w-4 h-4" />
+                <span>Exporter en JSON</span>
+              </button>
+
+              <div className="my-1 h-px bg-black/10 dark:bg-white/10" />
+
+              <button
+                type="button"
+                onClick={() => {
+                  onToggleTheme();
+                }}
+                className={`koboyo-btn flex items-center justify-between px-3 py-2 text-left ${toolBtnIdle}`}
+              >
+                <span className="flex items-center gap-2.5">
+                  {theme === 'light' ? (
+                    <Moon className="w-4 h-4" />
+                  ) : (
+                    <Sun className="w-4 h-4" />
+                  )}
+                  <span>{theme === 'light' ? 'Mode Sombre' : 'Mode Clair'}</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onToggleGrid();
+                }}
+                className={`koboyo-btn flex items-center justify-between px-3 py-2 text-left ${toolBtnIdle}`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Grid className="w-4 h-4" />
+                  <span>{showGrid ? 'Masquer la grille' : 'Afficher la grille'}</span>
+                </span>
+              </button>
+
+              {canShowInstall && (
+                <>
+                  <div className="my-1 h-px bg-black/10 dark:bg-white/10" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      if (isInstallable) {
+                        onInstallApp();
+                      } else if (isIOS) {
+                        setIosGuideOpen(true);
+                      }
+                    }}
+                    className="koboyo-btn flex items-center gap-2.5 px-3 py-2 text-left text-[#2563EB] dark:text-[#4DABF7] hover:bg-[#4DA1FF]/10 font-medium"
+                  >
+                    <MonitorDown className="w-4 h-4" />
+                    <span>Installer l&apos;application</span>
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 3. Barre supérieure droite */}
+      <div className="fixed top-2 right-2 sm:top-4 sm:right-4 z-20 flex items-center gap-2">
+        <div className="koboyo-toolbar p-1 sm:p-1.5 flex items-center gap-1 sm:gap-1.5">
+          {isInstallable && !isInstalled && (
+            <button
+              type="button"
+              aria-label="Installer l'application"
+              title="Installer l'application sur votre appareil"
+              onClick={onInstallApp}
+              className="koboyo-btn px-2.5 h-8 sm:h-9 flex items-center gap-1.5 text-xs font-medium text-[#2563EB] dark:text-[#4DABF7] hover:bg-[#4DA1FF]/10 whitespace-nowrap"
+            >
+              <MonitorDown className="w-4 h-4" />
+              <span className="hidden md:inline">Installer</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            aria-label="Ouvrir le panneau Diagram-as-Code (Alt + D)"
+            onClick={onToggleCode}
+            className={`koboyo-btn px-2.5 sm:px-3 h-8 sm:h-9 flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-medium whitespace-nowrap transition-colors ${
+              codeOpen ? toolBtnActive : toolBtnIdle
+            }`}
+          >
+            <Code2 className="w-4 h-4" />
+            <span className="hidden xs:inline sm:inline">Code</span>
+            <kbd className="hidden md:inline-block text-[11px] opacity-60 font-mono">
+              Alt+D
+            </kbd>
+          </button>
+
+          <button
+            type="button"
+            aria-label="Présenter le tableau"
+            onClick={onStartPresentation}
+            className="koboyo-btn px-2.5 sm:px-3.5 h-8 sm:h-9 flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-medium whitespace-nowrap bg-[#1F2937] text-white dark:bg-[#E6E6E6] dark:text-[#1C1C1F] hover:opacity-90 transition-opacity"
+          >
+            <Play className="w-3.5 h-3.5 fill-current" />
+            <span>Présenter</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 4. Barre inférieure gauche */}
+      <div className="fixed bottom-2 left-2 sm:bottom-4 sm:left-4 z-20 flex items-center gap-2">
+        <div className="koboyo-toolbar p-1 sm:p-1.5 flex items-center gap-0.5 sm:gap-1">
+          <button
+            type="button"
+            aria-label="Annuler (Ctrl+Z)"
+            title="Annuler (Ctrl+Z)"
+            disabled={!canUndo}
+            onClick={onUndo}
+            className={`${toolBtnBase} ${toolBtnIdle} disabled:opacity-35 disabled:pointer-events-none`}
+          >
+            <Undo2 className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            aria-label="Rétablir (Ctrl+Y)"
+            title="Rétablir (Ctrl+Y)"
+            disabled={!canRedo}
+            onClick={onRedo}
+            className={`${toolBtnBase} ${toolBtnIdle} disabled:opacity-35 disabled:pointer-events-none`}
+          >
+            <Redo2 className="w-4 h-4" />
+          </button>
+
+          <div className="w-px h-5 bg-black/10 dark:bg-white/10 mx-0.5" />
+
+          <button
+            type="button"
+            aria-label="Zoom arrière"
+            title="Zoom arrière"
+            onClick={onZoomOut}
+            className={`${toolBtnBase} ${toolBtnIdle}`}
+          >
+            <Minus className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            aria-label="Réinitialiser le zoom à 100%"
+            title="Réinitialiser à 100% (Ctrl+0)"
+            onClick={onZoomReset}
+            className="koboyo-btn px-2 sm:px-2.5 h-8 sm:h-9 text-xs font-medium tabular-nums text-[#1F2937] dark:text-[#D4D4D8] hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+
+          <button
+            type="button"
+            aria-label="Zoom avant"
+            title="Zoom avant"
+            onClick={onZoomIn}
+            className={`${toolBtnBase} ${toolBtnIdle}`}
+          >
+            <Plus className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            aria-label="Ajuster à la vue (Shift+1)"
+            title="Ajuster à l'écran (Shift+1)"
+            onClick={onZoomFit}
+            className={`${toolBtnBase} ${toolBtnIdle}`}
+          >
+            <Maximize2 className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* 5. Barre inférieure centre (contextuelle) */}
+      {selectedElements.length > 0 && primarySelected && (
+        <div
+          aria-label="Propriétés de la sélection"
+          className="koboyo-toolbar fixed bottom-14 sm:bottom-4 left-1/2 -translate-x-1/2 z-20 p-1 sm:p-1.5 flex flex-wrap sm:flex-nowrap items-center justify-center gap-1 sm:gap-1.5 max-w-[calc(100vw-1rem)] sm:max-w-[calc(100vw-24rem)]"
+        >
+          {/* Couleur de trait */}
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="Couleur de trait"
+              onClick={() =>
+                setActiveStylePopover((v) => (v === 'stroke' ? null : 'stroke'))
+              }
+              className="koboyo-btn h-8 sm:h-9 px-2 sm:px-2.5 flex items-center gap-1.5 text-xs font-medium hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+            >
+              <span
+                className="w-4 h-4 rounded-full border border-black/20 dark:border-white/25"
+                style={{
+                  backgroundColor:
+                    primarySelected.strokeColor === 'ink'
+                      ? theme === 'light'
+                        ? '#1F2937'
+                        : '#D4D4D8'
+                      : primarySelected.strokeColor,
+                }}
+              />
+              <span className="hidden md:inline">Trait</span>
+              <ChevronDown className="w-3 h-3 opacity-60" />
+            </button>
+
+            {activeStylePopover === 'stroke' && (
+              <div className="koboyo-toolbar absolute bottom-12 left-0 p-2.5 w-52 z-30">
+                <p className="text-xs font-medium mb-2 opacity-70">Couleur de trait</p>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    aria-label="Encre par défaut"
+                    title="Encre"
+                    onClick={() => {
+                      onUpdateSelectedStyle({ strokeColor: 'ink' });
+                      setActiveStylePopover(null);
+                    }}
+                    className={`w-6 h-6 rounded-full border border-black/20 dark:border-white/30 ${
+                      primarySelected.strokeColor === 'ink' ? 'ring-2 ring-[#4DA1FF] ring-offset-1' : ''
+                    }`}
+                    style={{ backgroundColor: theme === 'light' ? '#1F2937' : '#D4D4D8' }}
+                  />
+                  {PALETTE_COLORS.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      aria-label={`Trait ${c.label}`}
+                      title={c.label}
+                      onClick={() => {
+                        onUpdateSelectedStyle({ strokeColor: c.hex });
+                        setActiveStylePopover(null);
+                      }}
+                      className={`w-6 h-6 rounded-full border border-black/10 ${
+                        primarySelected.strokeColor === c.hex
+                          ? 'ring-2 ring-[#4DA1FF] ring-offset-1'
+                          : ''
+                      }`}
+                      style={{ backgroundColor: c.hex }}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Couleur de fond & Style de remplissage */}
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="Couleur et style de fond"
+              onClick={() =>
+                setActiveStylePopover((v) => (v === 'fill' ? null : 'fill'))
+              }
+              className="koboyo-btn h-8 sm:h-9 px-2 sm:px-2.5 flex items-center gap-1.5 text-xs font-medium hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+            >
+              <span
+                className="w-4 h-4 rounded border border-black/20 dark:border-white/25"
+                style={{
+                  backgroundColor:
+                    primarySelected.fillStyle === 'outline' || primarySelected.fillColor === 'none'
+                      ? 'transparent'
+                      : primarySelected.fillColor,
+                }}
+              />
+              <span className="hidden md:inline">Fond</span>
+              <ChevronDown className="w-3 h-3 opacity-60" />
+            </button>
+
+            {activeStylePopover === 'fill' && (
+              <div className="koboyo-toolbar absolute bottom-12 left-0 p-3 w-64 z-30 space-y-3">
+                <div>
+                  <p className="text-xs font-medium mb-2 opacity-70">Couleur de fond</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {PALETTE_COLORS.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        aria-label={`Fond ${c.label}`}
+                        title={c.label}
+                        onClick={() => onUpdateSelectedStyle({ fillColor: c.hex })}
+                        className={`w-6 h-6 rounded-md border border-black/10 ${
+                          primarySelected.fillColor === c.hex
+                            ? 'ring-2 ring-[#4DA1FF] ring-offset-1'
+                            : ''
+                        }`}
+                        style={{ backgroundColor: c.hex }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-xs font-medium mb-1.5 opacity-70">Style de remplissage</p>
+                  <div className="grid grid-cols-2 gap-1">
+                    {(
+                      [
+                        { id: 'pastel', label: 'Pastel' },
+                        { id: 'solid', label: 'Solid' },
+                        { id: 'outline', label: 'Outline' },
+                        { id: 'hachure', label: 'Hachuré' },
+                      ] as { id: FillStyle; label: string }[]
+                    ).map((fs) => (
+                      <button
+                        key={fs.id}
+                        type="button"
+                        onClick={() => onUpdateSelectedStyle({ fillStyle: fs.id })}
+                        className={`koboyo-btn px-2.5 py-1.5 text-xs font-medium ${
+                          primarySelected.fillStyle === fs.id ? toolBtnActive : toolBtnIdle
+                        }`}
+                      >
+                        {fs.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Épaisseur & Style de trait */}
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="Épaisseur et style de trait"
+              onClick={() =>
+                setActiveStylePopover((v) => (v === 'style' ? null : 'style'))
+              }
+              className="koboyo-btn h-8 sm:h-9 px-2 sm:px-2.5 flex items-center gap-1.5 text-xs font-medium hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span className="tabular-nums">{primarySelected.strokeWidth}px</span>
+              <ChevronDown className="w-3 h-3 opacity-60" />
+            </button>
+
+            {activeStylePopover === 'style' && (
+              <div className="koboyo-toolbar absolute bottom-12 left-0 p-3 w-56 z-30 space-y-3">
+                <div>
+                  <p className="text-xs font-medium mb-1.5 opacity-70">Épaisseur</p>
+                  <div className="grid grid-cols-3 gap-1">
+                    {STROKE_WIDTHS.map((w) => (
+                      <button
+                        key={w}
+                        type="button"
+                        onClick={() => onUpdateSelectedStyle({ strokeWidth: w })}
+                        className={`koboyo-btn py-1.5 text-xs tabular-nums ${
+                          primarySelected.strokeWidth === w ? toolBtnActive : toolBtnIdle
+                        }`}
+                      >
+                        {w}px
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-xs font-medium mb-1.5 opacity-70">Style de trait</p>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(
+                      [
+                        { id: 'solid', label: 'Continu' },
+                        { id: 'dotted', label: 'Pointillé' },
+                        { id: 'dashed', label: 'Tiret' },
+                      ] as { id: StrokeStyle; label: string }[]
+                    ).map((ss) => (
+                      <button
+                        key={ss.id}
+                        type="button"
+                        onClick={() => onUpdateSelectedStyle({ strokeStyle: ss.id })}
+                        className={`koboyo-btn py-1.5 text-xs ${
+                          primarySelected.strokeStyle === ss.id ? toolBtnActive : toolBtnIdle
+                        }`}
+                      >
+                        {ss.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {hasConnectorSelected && (
+                  <>
+                    <div>
+                      <p className="text-xs font-medium mb-1.5 opacity-70">Tracé flèche</p>
+                      <div className="grid grid-cols-2 gap-1">
+                        <button
+                          type="button"
+                          onClick={() => onUpdateSelectedStyle({ connectorStyle: 'elbow' })}
+                          className={`koboyo-btn py-1.5 text-xs ${
+                            (primarySelected.connectorStyle ?? 'elbow') === 'elbow'
+                              ? toolBtnActive
+                              : toolBtnIdle
+                          }`}
+                        >
+                          Coudée
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onUpdateSelectedStyle({ connectorStyle: 'straight' })}
+                          className={`koboyo-btn py-1.5 text-xs ${
+                            primarySelected.connectorStyle === 'straight'
+                              ? toolBtnActive
+                              : toolBtnIdle
+                          }`}
+                        >
+                          Droite
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <p className="text-xs font-medium mb-1.5 opacity-70">Pointes</p>
+                      <div className="grid grid-cols-3 gap-1">
+                        <button
+                          type="button"
+                          title="Ligne simple"
+                          onClick={() =>
+                            onUpdateSelectedStyle({
+                              connectorArrowStart: false,
+                              connectorArrowEnd: false,
+                            })
+                          }
+                          className={`koboyo-btn py-1.5 flex items-center justify-center ${
+                            primarySelected.connectorArrowEnd === false &&
+                            !primarySelected.connectorArrowStart
+                              ? toolBtnActive
+                              : toolBtnIdle
+                          }`}
+                        >
+                          <Minus className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Flèche simple"
+                          onClick={() =>
+                            onUpdateSelectedStyle({
+                              connectorArrowStart: false,
+                              connectorArrowEnd: true,
+                            })
+                          }
+                          className={`koboyo-btn py-1.5 flex items-center justify-center ${
+                            primarySelected.connectorArrowEnd !== false &&
+                            !primarySelected.connectorArrowStart
+                              ? toolBtnActive
+                              : toolBtnIdle
+                          }`}
+                        >
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Bidirectionnelle"
+                          onClick={() =>
+                            onUpdateSelectedStyle({
+                              connectorArrowStart: true,
+                              connectorArrowEnd: true,
+                            })
+                          }
+                          className={`koboyo-btn py-1.5 flex items-center justify-center ${
+                            primarySelected.connectorArrowStart
+                              ? toolBtnActive
+                              : toolBtnIdle
+                          }`}
+                        >
+                          <ArrowLeftRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Typographie */}
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="Police et taille du texte"
+              onClick={() =>
+                setActiveStylePopover((v) => (v === 'text' ? null : 'text'))
+              }
+              className="koboyo-btn h-8 sm:h-9 px-2 sm:px-2.5 flex items-center gap-1.5 text-xs font-medium hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+            >
+              <Type className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline truncate max-w-24">
+                {primarySelected.fontFamily}
+              </span>
+              <span className="tabular-nums opacity-70">{primarySelected.fontSize}</span>
+              <ChevronDown className="w-3 h-3 opacity-60" />
+            </button>
+
+            {activeStylePopover === 'text' && (
+              <div className="koboyo-toolbar absolute bottom-12 right-0 sm:left-0 p-3 w-64 z-30 space-y-3">
+                <div>
+                  <label className="block text-xs font-medium mb-1.5 opacity-70">
+                    Police
+                  </label>
+                  <select
+                    aria-label="Police du texte"
+                    value={primarySelected.fontFamily}
+                    onChange={(e) =>
+                      onUpdateSelectedStyle({
+                        fontFamily: e.target.value as FontFamilyName,
+                      })
+                    }
+                    className="w-full rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C1F] px-2.5 py-1.5 text-xs outline-none"
+                  >
+                    {FONT_OPTIONS.map((f) => (
+                      <option key={f.value} value={f.value}>
+                        {f.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <p className="text-xs font-medium mb-1.5 opacity-70">Taille du texte</p>
+                  <div className="grid grid-cols-5 gap-1">
+                    {FONT_SIZES.map((sz) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() => onUpdateSelectedStyle({ fontSize: sz })}
+                        className={`koboyo-btn py-1.5 text-xs tabular-nums ${
+                          primarySelected.fontSize === sz ? toolBtnActive : toolBtnIdle
+                        }`}
+                      >
+                        {sz}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="w-px h-5 bg-black/10 dark:bg-white/10 mx-0.5 hidden sm:block" />
+
+          {/* Actions */}
+          <button
+            type="button"
+            aria-label="Dupliquer (Ctrl+D)"
+            title="Dupliquer (Ctrl+D)"
+            onClick={onDuplicateSelected}
+            className={`${toolBtnBase} ${toolBtnIdle}`}
+          >
+            <Copy className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            aria-label="Mettre au premier plan"
+            title="Mettre au premier plan"
+            onClick={onBringToFront}
+            className={`${toolBtnBase} ${toolBtnIdle} hidden sm:flex`}
+          >
+            <ArrowUpToLine className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            aria-label="Mettre à l'arrière-plan"
+            title="Mettre à l'arrière-plan"
+            onClick={onSendToBack}
+            className={`${toolBtnBase} ${toolBtnIdle} hidden sm:flex`}
+          >
+            <ArrowDownToLine className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            aria-label="Supprimer la sélection"
+            title="Supprimer (Suppr)"
+            onClick={onDeleteSelected}
+            className={`${toolBtnBase} text-red-500 hover:bg-red-500/10`}
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* 6. Barre inférieure droite */}
+      <div className="fixed bottom-2 right-2 sm:bottom-4 sm:right-4 z-20 flex items-center gap-2">
+        {updateAvailable && (
+          <button
+            type="button"
+            onClick={onApplyUpdate}
+            className="koboyo-toolbar px-3 h-10 sm:h-11 flex items-center gap-2 text-xs font-medium text-[#2563EB] dark:text-[#4DABF7] hover:opacity-90"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Mettre à jour</span>
+          </button>
+        )}
+
+        <div className="koboyo-toolbar p-1 sm:p-1.5">
+          <button
+            type="button"
+            aria-label="Raccourcis clavier"
+            title="Raccourcis clavier (?)"
+            onClick={onOpenShortcuts}
+            className={`${toolBtnBase} ${toolBtnIdle}`}
+          >
+            <HelpCircle className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Modal Guide Installation iOS Safari */}
+      {iosGuideOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Installer Koboyo sur iOS"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 backdrop-blur-xs p-4"
+          onClick={() => setIosGuideOpen(false)}
+        >
+          <div
+            className="koboyo-toolbar w-full max-w-sm p-5 space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold">Installer sur iPhone / iPad</h3>
+              <button
+                type="button"
+                aria-label="Fermer"
+                onClick={() => setIosGuideOpen(false)}
+                className="koboyo-btn p-1 hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs leading-relaxed opacity-85">
+              1. Touchez le bouton <strong>Partager</strong> dans la barre Safari.
+              <br />
+              2. Faites défiler et choisissez <strong>Sur l&apos;écran d&apos;accueil</strong>.
+              <br />
+              3. Confirmez avec <strong>Ajouter</strong> pour utiliser Koboyo hors ligne.
+            </p>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
