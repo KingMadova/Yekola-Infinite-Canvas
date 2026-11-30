@@ -413,6 +413,15 @@ test('Diagram-as-Code reports line-numbered diagnostics for malformed lines', ()
   assert.equal(ast.diagnostics?.[0].severity, 'warning');
 });
 
+test('embed URLs reject unsafe schemes and normalize common share URLs', () => {
+  assert.equal(getSafeEmbedUrl('javascript:alert(1)'), undefined);
+  assert.equal(getSafeEmbedUrl('https://example.com/path'), 'https://example.com/path');
+  assert.equal(
+    getSafeEmbedUrl('https://youtu.be/abcdefghijk'),
+    'https://www.youtube-nocookie.com/embed/abcdefghijk'
+  );
+});
+
 test('inline Markdown parses safe text formatting without HTML', () => {
   const runs = parseInlineMarkdown('A **bold** *italic* __underlined__ ~~removed~~ `code`');
   assert.deepEqual(runs, [
