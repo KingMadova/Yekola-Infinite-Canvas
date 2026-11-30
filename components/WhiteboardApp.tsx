@@ -608,6 +608,55 @@ function WhiteboardWorkspace() {
       if (editingId || isInput || presentOpen) return;
 
       const mod = e.ctrlKey || e.metaKey;
+      const currentBoard = activeBoardRef.current;
+      const isArrowKey =
+        e.key === 'ArrowUp' ||
+        e.key === 'ArrowDown' ||
+        e.key === 'ArrowLeft' ||
+        e.key === 'ArrowRight';
+
+      // Nudge is available with arrows (1px), Shift+arrows (10px),
+      // and Ctrl/Cmd+Shift+arrows (100px).
+      if (
+        isArrowKey &&
+        selectedIds.length > 0 &&
+        currentBoard &&
+        (!mod || e.shiftKey)
+      ) {
+        e.preventDefault();
+        const step = mod && e.shiftKey ? 100 : e.shiftKey ? 10 : 1;
+        const dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0;
+        const dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0;
+        const currentMap = new Map(currentBoard.elements.map((item) => [item.id, item]));
+        const next = currentBoard.elements.map((el) => {
+          if (!selectedSet.has(el.id)) return el;
+          if (el.type === 'connector') {
+            const { start, end } = getConnectorEndpoints(el, currentMap);
+            return {
+              ...el,
+              x: el.x + dx,
+              y: el.y + dy,
+              startPoint: { x: start.x + dx, y: start.y + dy },
+              endPoint: { x: end.x + dx, y: end.y + dy },
+              connectorPoints: el.connectorPoints?.map((point) => ({
+                x: point.x + dx,
+                y: point.y + dy,
+              })),
+              startBindingId:
+                el.startBindingId && selectedSet.has(el.startBindingId)
+                  ? el.startBindingId
+                  : null,
+              endBindingId:
+                el.endBindingId && selectedSet.has(el.endBindingId)
+                  ? el.endBindingId
+                  : null,
+            };
+          }
+          return { ...el, x: el.x + dx, y: el.y + dy };
+        });
+        commitElements(next, selectedIds);
+        return;
+      }
 
       if (e.altKey && e.key.toLowerCase() === 'd') {
         e.preventDefault();
@@ -694,7 +743,6 @@ function WhiteboardWorkspace() {
         return;
       }
 
-      const currentBoard = activeBoardRef.current;
       if (e.key === 'Tab' && selectedIds.length === 1 && currentBoard) {
         const current = currentBoard.elements.find((el) => el.id === selectedIds[0]);
         if (current && current.type !== 'connector' && current.type !== 'freehand') {
@@ -719,45 +767,6 @@ function WhiteboardWorkspace() {
           setEditingId(current.id);
           return;
         }
-      }
-
-      if (
-        selectedIds.length > 0 &&
-        currentBoard &&
-        (e.key === 'ArrowUp' ||
-          e.key === 'ArrowDown' ||
-          e.key === 'ArrowLeft' ||
-          e.key === 'ArrowRight')
-      ) {
-        e.preventDefault();
-        const step = e.shiftKey ? 10 : 1;
-        const dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0;
-        const dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0;
-        const currentMap = new Map(currentBoard.elements.map((item) => [item.id, item]));
-        const next = currentBoard.elements.map((el) => {
-          if (!selectedSet.has(el.id)) return el;
-          if (el.type === 'connector') {
-            const { start, end } = getConnectorEndpoints(el, currentMap);
-            return {
-              ...el,
-              x: el.x + dx,
-              y: el.y + dy,
-              startPoint: { x: start.x + dx, y: start.y + dy },
-              endPoint: { x: end.x + dx, y: end.y + dy },
-              startBindingId:
-                el.startBindingId && selectedSet.has(el.startBindingId)
-                  ? el.startBindingId
-                  : null,
-              endBindingId:
-                el.endBindingId && selectedSet.has(el.endBindingId)
-                  ? el.endBindingId
-                  : null,
-            };
-          }
-          return { ...el, x: el.x + dx, y: el.y + dy };
-        });
-        commitElements(next, selectedIds);
-        return;
       }
 
       if (!e.altKey && !e.shiftKey) {
