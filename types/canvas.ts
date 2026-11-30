@@ -84,6 +84,7 @@ export type ToolType =
   | 'select'
   | 'hand'
   | 'lasso'
+  | 'eraser'
   | 'rectangle'
   | 'ellipse'
   | ShapeType
