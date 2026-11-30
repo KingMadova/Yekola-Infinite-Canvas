@@ -230,6 +230,16 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
           text: 'A\t10\nB\t20',
           chartKind: 'pie',
         },
+        {
+          id: 'embed-1',
+          type: 'embed',
+          x: 400,
+          y: 80,
+          width: 480,
+          height: 300,
+          embedUrl: 'https://www.youtube-nocookie.com/embed/AbCdEf12345',
+          text: 'Vidéo de démonstration',
+        },
       ],
     })
   );
@@ -248,6 +258,8 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
   assert.equal(withRichText?.elements[3].type, 'chart');
   assert.equal(withRichText?.elements[3].chartKind, 'pie');
   assert.equal(withRichText?.elements[3].text, 'A\t10\nB\t20');
+  assert.equal(withRichText?.elements[4].type, 'embed');
+  assert.equal(withRichText?.elements[4].embedUrl, 'https://www.youtube-nocookie.com/embed/AbCdEf12345');
   assert.deepEqual(withRichText?.elements[2].connectorPoints, [
     { x: 40, y: 10 },
     { x: 60, y: 50 },
@@ -267,6 +279,21 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
     })
   );
   assert.equal(withUnsafeLink?.elements[0].linkUrl, undefined);
+
+  const withUnsafeEmbed = validateCanvasDocumentPayload(
+    JSON.stringify({
+      elements: [{
+        id: 'unsafe-embed',
+        type: 'embed',
+        x: 0,
+        y: 0,
+        width: 480,
+        height: 300,
+        embedUrl: 'javascript:alert(1)',
+      }],
+    })
+  );
+  assert.equal(withUnsafeEmbed, null);
 });
 
 test('validateAndMaterializeImportedJson imports valid board and materializes image blobs into IndexedDB', async () => {
