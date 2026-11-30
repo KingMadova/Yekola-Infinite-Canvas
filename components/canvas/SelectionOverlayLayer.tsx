@@ -47,12 +47,12 @@ export const SelectionOverlayLayer = React.memo(function SelectionOverlayLayer({
           { id: 'west', toward: { x: cx - reach, y: cy } },
         ].map((item) => ({
           id: item.id,
-          point: getEdgeAnchorPoint(hoveredElement, item.toward),
+          point: getNamedAnchorPoint(hoveredElement, item.id),
         }));
         return (
           <g data-anchor-preview={hoveredElement.id} pointerEvents="none">
             {anchors.map(({ id, point }) => (
-              <g key={id}>
+              <g key={id} data-anchor-id={id}>
                 <circle
                   cx={point.x}
                   cy={point.y}
