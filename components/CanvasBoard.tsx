@@ -1613,7 +1613,7 @@ export default function CanvasBoard({
           data-world-group="true"
           transform={`translate(${viewport.panX}, ${viewport.panY}) scale(${viewport.zoom})`}
         >
-          <ElementsLayer elements={visibleElements} theme={theme} editingId={editingId} />
+          <ElementsLayer elements={visibleElements} theme={theme} editingId={editingId} selectedIds={selectedIds} />
           <ConnectorsLayer
             elements={visibleElements}
             elementsMap={elementsMap}
