@@ -50,7 +50,23 @@ export type ShapeType =
   | 'desktopFrame'
   | 'swimlane'
   | 'verticalSwimlane'
-  | 'boundary';
+  | 'boundary'
+  | 'wireButton'
+  | 'wireInput'
+  | 'wireCheckbox'
+  | 'wireRadio'
+  | 'wireToggle'
+  | 'wireDropdown'
+  | 'wireCard'
+  | 'wireBadge'
+  | 'wireProgress'
+  | 'wireAlert'
+  | 'wireNavbar'
+  | 'wireTabs'
+  | 'wireAvatar'
+  | 'wireImage'
+  | 'wireTextArea'
+  | 'wireModal';
 
 export type ElementType =
   | ShapeType
