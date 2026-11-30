@@ -119,7 +119,7 @@ export default function PresentationMode({
               const boxH = connLines.length * el.fontSize * 1.25 + 8;
 
               return (
-                <g key={el.id}>
+                <g key={el.id} opacity={el.opacity ?? 1}>
                   {paths.map((p, idx) => (
                     <path
                       key={idx}
@@ -210,7 +210,7 @@ export default function PresentationMode({
 
             if (el.type === 'image') {
               return (
-                <g key={el.id} transform={transform}>
+                <g key={el.id} transform={transform} opacity={el.opacity ?? 1}>
                   {el.imageDataUrl && (
                     <image href={el.imageDataUrl} width={el.width} height={el.height} preserveAspectRatio="none" />
                   )}
@@ -221,7 +221,7 @@ export default function PresentationMode({
             if (el.type === 'icon') {
               const iconSize = Math.min(el.width, el.height) * 0.72;
               return (
-                <g key={el.id} transform={transform}>
+                <g key={el.id} transform={transform} opacity={el.opacity ?? 1}>
                   <g transform={`translate(${(el.width - iconSize) / 2}, ${(el.height - iconSize) / 2})`}>
                     <CanvasIconSvg name={el.iconName} size={iconSize} color={stroke} />
                   </g>
@@ -258,6 +258,7 @@ export default function PresentationMode({
               <g
                 key={el.id}
                 transform={transform}
+                opacity={el.opacity ?? 1}
                 filter={el.type !== 'text' ? 'url(#koboyo-present-shadow)' : undefined}
               >
                 {paths.map((p, idx) => (
