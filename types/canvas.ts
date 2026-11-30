@@ -203,7 +203,6 @@ export interface CanvasElement {
   /** Local annotation status; comments are stored with the board. */
   commentResolved?: boolean;
   chartKind?: 'bar' | 'line' | 'pie';
-  embedUrl?: string;
   opacity?: number;
   // Connector-specific fields
   startPoint?: Point;
