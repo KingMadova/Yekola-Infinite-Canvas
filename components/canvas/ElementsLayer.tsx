@@ -8,12 +8,14 @@ interface ElementsLayerProps {
   elements: CanvasElement[];
   theme: ThemeMode;
   editingId: string | null;
+  selectedIds: string[];
 }
 
 export const ElementsLayer = React.memo(function ElementsLayer({
   elements,
   theme,
   editingId,
+  selectedIds,
 }: ElementsLayerProps) {
   return (
     <g data-layer="elements">
@@ -24,6 +26,7 @@ export const ElementsLayer = React.memo(function ElementsLayer({
             element={el}
             theme={theme}
             isEditing={el.id === editingId}
+            isSelected={selectedIds.includes(el.id)}
           />
         )
       )}
