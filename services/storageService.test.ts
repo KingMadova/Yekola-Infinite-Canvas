@@ -157,6 +157,24 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
   assert.equal(withBadSvg.elements[0].imageDataUrl, undefined);
   assert.equal(withBadSvg.elements[1].startBindingId, null);
   assert.equal(withBadSvg.elements[1].endBindingId, null);
+
+  const withDiagramGroup = validateCanvasDocumentPayload(
+    JSON.stringify({
+      title: 'Diagram group metadata',
+      elements: [
+        {
+          id: 'diagram-node',
+          type: 'rectangle',
+          x: 0,
+          y: 0,
+          width: 100,
+          height: 60,
+          diagramGroupId: 'diagram-panel-1',
+        },
+      ],
+    })
+  );
+  assert.equal(withDiagramGroup?.elements[0].diagramGroupId, 'diagram-panel-1');
 });
 
 test('validateAndMaterializeImportedJson imports valid board and materializes image blobs into IndexedDB', async () => {
