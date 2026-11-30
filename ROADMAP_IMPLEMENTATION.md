@@ -15,9 +15,10 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 ### P0 — Performance et stabilité du canvas
 - [x] Culling des éléments hors écran avec marge de préchargement, en conservant les éléments sélectionnés/édités et la carte complète nécessaire aux liaisons.
 - [x] Préfiltrer le hit-testing par limites géométriques avant le test précis.
-- [ ] Mesurer et optimiser le snapping sur les grands tableaux.
+- [x] Réduire les candidats de snapping avec l'index spatial uniforme.
 - [ ] Vérifier les caches RoughJS, leur invalidation et les rendus pendant déplacement/redimensionnement.
-- [ ] Ajouter des tests de non-régression sur les opérations géométriques et les documents volumineux.
+- [x] Ajouter des tests de non-régression sur les ancres, les trajets de connecteurs, les limites et l'index spatial.
+- [ ] Mesurer les performances sur des tableaux de 1 000 à 10 000 éléments réels.
 
 **Critère de sortie :** les tableaux denses restent manipulables, sans perte d'éléments, de connecteurs liés ou de sélection lors du pan/zoom.
 
@@ -83,7 +84,7 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 
 - Base : branche `fix/p0-canvas-safety`.
 - Icônes : architecture multi-fournisseur préparée ; fournisseur Koboyo verrouillé en attente d'autorisation écrite.
-- P0 : culling viewport + marge, cache RoughJS LRU existant et préfiltrage géométrique du hit-testing.
+- P0 : culling viewport + marge, index spatial uniforme pour culling/hit-testing/snapping, cache RoughJS LRU existant ; benchmark 1k–10k éléments encore nécessaire.
 - P1 : catalogue de formes étendu, registre et menu contextuel livrés ; les formes organiques nécessitent encore des ancres spécifiques.
 - P2 : connecteurs courbes et multi-points, insertion/déplacement de waypoints, midpoint de libellé basé sur la longueur du trajet.
 - P3 : Markdown inline sûr, styles de texte, alignements, marges, espacement, opacité, géométrie et URL HTTP(S) ; champs conservés à l'import JSON.
