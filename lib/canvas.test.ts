@@ -20,7 +20,8 @@ import {
   parseDiagramCodeToElements,
   serializeElementsToDiagramCode,
 } from './diagramCode';
-import { CanvasElement, DEFAULT_STYLE, ShapeType } from './types';
+import { CanvasElement, DEFAULT_STYLE, SHAPE_TYPES, ShapeType } from './types';
+import { ELEMENT_REGISTRY, getElementDefinition } from './elementRegistry';
 import { clearRoughCache, generateElementPaths, getRoughCacheStats, resetRoughCacheStats, setRoughCacheLimit } from './roughRenderer';
 import { getSafeEmbedUrl, parseInlineMarkdown } from './richText';
 import { buildCanvasSpatialIndex, queryCanvasSpatialIndex } from './spatialIndex';
@@ -49,6 +50,16 @@ function makeRect(id: string, x: number, y: number, width = 160, height = 80): C
   };
 }
 
+test('element registry covers every native shape and canvas element category', () => {
+  for (const shapeType of SHAPE_TYPES) {
+    assert.equal(getElementDefinition(shapeType)?.category, 'shape', `Missing shape registration: ${shapeType}`);
+  }
+  for (const type of ['connector', 'freehand', 'text', 'image', 'icon', 'table', 'chart', 'embed', 'comment'] as const) {
+    assert.ok(ELEMENT_REGISTRY.has(type), `Missing element registration: ${type}`);
+  }
+  assert.equal(SHAPE_TYPES.length, new Set(SHAPE_TYPES).size, 'Shape catalog must not contain duplicates');
+});
+
 test('spatial index narrows a 1,000-element canvas to nearby candidates', () => {
   const elements = Array.from({ length: 1000 }, (_, index) =>
     makeRect(`grid-${index}`, (index % 50) * 220, Math.floor(index / 50) * 140)
@@ -67,7 +78,7 @@ test('RoughJS cache reuses geometry and respects its LRU size limit', () => {
   const shape = makeRect('cache-a', 0, 0);
   generateElementPaths(shape, 'light', new Map());
   const afterMiss = getRoughCacheStats();
-  generateElementPaths(shape, 'light');
+  generateElementPaths(shape, 'light', new Map());
   const afterHit = getRoughCacheStats();
   assert.ok(afterMiss.misses > 0);
   assert.ok(afterHit.hits > afterMiss.hits);
