@@ -148,6 +148,13 @@ export default function PresentationMode({
                         fill={stroke}
                         fontFamily={el.fontFamily}
                         fontSize={el.fontSize}
+                        fontWeight={el.bold ? 'bold' : undefined}
+                        fontStyle={el.italic ? 'italic' : undefined}
+                        letterSpacing={el.letterSpacing ?? 0}
+                        textDecoration={[
+                          el.underline ? 'underline' : null,
+                          el.strikethrough ? 'line-through' : null,
+                        ].filter(Boolean).join(' ') || undefined}
                       >
                         {connLines.map((line, i) => (
                           <tspan
@@ -155,7 +162,20 @@ export default function PresentationMode({
                             x={0}
                             dy={i === 0 ? `${-((connLines.length - 1) * 0.6)}em` : '1.2em'}
                           >
-                            {line}
+                            {parseInlineMarkdown(line).map((run, runIndex) => (
+                              <tspan
+                                key={runIndex}
+                                fontWeight={run.bold || el.bold ? 'bold' : undefined}
+                                fontStyle={run.italic || el.italic ? 'italic' : undefined}
+                                textDecoration={[
+                                  el.underline || run.underline ? 'underline' : null,
+                                  el.strikethrough || run.strikethrough ? 'line-through' : null,
+                                ].filter(Boolean).join(' ') || undefined}
+                                fontFamily={run.code ? 'JetBrains Mono' : undefined}
+                              >
+                                {run.text || ' '}
+                              </tspan>
+                            ))}
                           </tspan>
                         ))}
                       </text>
