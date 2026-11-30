@@ -50,7 +50,7 @@ export type ToolType =
 
 export type FillStyle = 'pastel' | 'solid' | 'outline' | 'hachure';
 export type StrokeStyle = 'solid' | 'dotted' | 'dashed';
-export type ConnectorStyle = 'straight' | 'elbow';
+export type ConnectorStyle = 'straight' | 'elbow' | 'curved' | 'multi';
 export type DrawSubTool = 'pencil' | 'highlighter';
 
 export type FontFamilyName =
@@ -144,6 +144,8 @@ export interface CanvasElement {
   startBindingId?: string | null;
   endBindingId?: string | null;
   connectorStyle?: ConnectorStyle;
+  /** Optional intermediate world-space waypoints for multi-segment connectors. */
+  connectorPoints?: Point[];
   connectorArrowStart?: boolean;
   connectorArrowEnd?: boolean;
   // Freehand-specific fields
