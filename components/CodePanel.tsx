@@ -109,6 +109,7 @@ function CodePanelInner({
   elements,
   onClose,
   onApplyElements,
+  diagramGroupId,
 }: CodePanelInnerProps) {
   const [code, setCode] = useState(() => serializeElementsToKoboyoCode(elements));
   const [appliedFlash, setAppliedFlash] = useState(false);
