@@ -48,10 +48,12 @@ export function getElementBounds(el: CanvasElement): Bounds {
   if (el.type === 'connector') {
     const p1 = el.startPoint ?? { x: el.x, y: el.y };
     const p2 = el.endPoint ?? { x: el.x + el.width, y: el.y + el.height };
-    const minX = Math.min(p1.x, p2.x);
-    const minY = Math.min(p1.y, p2.y);
-    const maxX = Math.max(p1.x, p2.x);
-    const maxY = Math.max(p1.y, p2.y);
+    const routePoints = [p1, ...(el.connectorPoints ?? []), p2];
+    const padding = el.connectorStyle === 'curved' ? 48 : 0;
+    const minX = Math.min(...routePoints.map((point) => point.x)) - padding;
+    const minY = Math.min(...routePoints.map((point) => point.y)) - padding;
+    const maxX = Math.max(...routePoints.map((point) => point.x)) + padding;
+    const maxY = Math.max(...routePoints.map((point) => point.y)) + padding;
     return {
       x: minX,
       y: minY,
