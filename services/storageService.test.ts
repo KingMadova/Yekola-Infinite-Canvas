@@ -393,7 +393,7 @@ test('validateAndMaterializeImportedJson imports valid board and materializes im
   const importedEmbed = imported.board.elements[2];
   assert.equal(importedEmbed.type, 'embed');
   assert.equal(importedEmbed.embedUrl, 'https://www.youtube-nocookie.com/embed/AbCdEf12345');
-  const importedComment = imported.board.elements[2];
+  const importedComment = imported.board.elements[1];
   assert.equal(importedComment.type, 'comment');
   assert.equal(importedComment.commentResolved, true);
 });
