@@ -1886,12 +1886,13 @@ export default function CanvasBoard({
                   Ouvrir le lien
                 </a>
               )}
-              {elementsMap.get(contextMenu.elementId)?.type === 'comment' && (
+              {elementsMap.get(contextMenu.elementId!)?.type === 'comment' && (
                 <button
                   type="button"
                   role="menuitem"
                   onClick={() => {
                     const targetId = contextMenu.elementId;
+                    if (!targetId) return;
                     const next = elementsRef.current.map((element) =>
                       element.id === targetId
                         ? { ...element, commentResolved: element.commentResolved !== true }
@@ -1902,7 +1903,7 @@ export default function CanvasBoard({
                   }}
                   className="koboyo-btn px-3 py-2 text-xs text-left hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
                 >
-                  {elementsMap.get(contextMenu.elementId)?.commentResolved ? 'Rouvrir le commentaire' : 'Marquer comme résolu'}
+                  {elementsMap.get(contextMenu.elementId!)?.commentResolved ? 'Rouvrir le commentaire' : 'Marquer comme résolu'}
                 </button>
               )}
               {elementsMap.get(contextMenu.elementId)?.type === 'embed' &&
