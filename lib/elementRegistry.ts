@@ -150,6 +150,11 @@ registryEntries.set('icon', {
   generatePaths: () => ({ paths: [] }),
 });
 
+registryEntries.set('embed', {
+  ...createStandardDefinition('embed', 'media', false, true),
+  generatePaths: () => ({ paths: [] }),
+});
+
 registryEntries.set('connector', {
   ...createStandardDefinition('connector', 'connector', true, false),
   getAnchorPoint: (target, toward) => {
