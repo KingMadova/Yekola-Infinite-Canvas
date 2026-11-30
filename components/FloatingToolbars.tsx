@@ -29,6 +29,7 @@ import {
   Image as ImageIcon,
   ImageDown,
   Layers,
+  Lasso,
   ListEnd,
   Loader2,
   Maximize2,
@@ -1553,7 +1554,7 @@ export default function FloatingToolbars({
                       }}
                       className="w-full rounded-lg border border-black/10 dark:border-white/10 bg-transparent px-2.5 py-2 text-xs outline-none focus:ring-2 focus:ring-blue-500/40"
                     />
-                    <p className="text-[10px] opacity-55 mt-1">Certaines pages interdisent l'affichage dans une iframe. Dans ce cas, ouvre le lien depuis le menu contextuel.</p>
+                    <p className="text-[10px] opacity-55 mt-1">Certaines pages interdisent l&apos;affichage dans une iframe. Dans ce cas, ouvre le lien depuis le menu contextuel.</p>
                   </div>
                 )}
 
