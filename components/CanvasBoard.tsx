@@ -843,8 +843,10 @@ export default function CanvasBoard({
           strokeWidth: styleDefaults.strokeWidth,
           strokeStyle: styleDefaults.strokeStyle,
           fontFamily: shapeType === 'sticky' ? 'Caveat' : styleDefaults.fontFamily,
-          fontSize: shapeType === 'sticky' ? 22 : styleDefaults.fontSize,
-          text: '',
+          fontSize: shapeType === 'sticky' ? 22 : shapeType === 'stepBadge' ? 20 : styleDefaults.fontSize,
+          text: shapeType === 'stepBadge'
+            ? String(elementsRef.current.filter((element) => element.type === 'stepBadge').length + 1)
+            : '',
         };
         const baseElements = [...elementsRef.current];
         onElementsLiveUpdate([...baseElements, newShape]);
