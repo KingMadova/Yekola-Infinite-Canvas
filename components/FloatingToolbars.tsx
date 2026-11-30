@@ -673,6 +673,19 @@ export default function FloatingToolbars({
 
         <button
           type="button"
+          aria-label="Gomme (E)"
+          title="Gomme (E)"
+          onClick={() => {
+            closeLeftPopovers();
+            onSelectTool('eraser');
+          }}
+          className={`${toolBtnBase} ${activeTool === 'eraser' ? toolBtnActive : toolBtnIdle}`}
+        >
+          <Eraser className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
           aria-label="Importer une image (I)"
           title="Image (I)"
           onClick={() => {
