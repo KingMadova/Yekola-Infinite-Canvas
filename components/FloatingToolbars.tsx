@@ -135,6 +135,18 @@ const MORE_SHAPES: { type: ShapeType; label: string; icon: React.ReactNode }[] =
   { type: 'cloud', label: 'Nuage', icon: <Cloud className="w-4 h-4" /> },
   { type: 'star', label: 'Étoile', icon: <Star className="w-4 h-4" /> },
   { type: 'speechBubble', label: 'Bulle de dialogue', icon: <MessageCircle className="w-4 h-4" /> },
+  { type: 'parallelogram', label: 'Parallélogramme', icon: <ArrowLeftRight className="w-4 h-4" /> },
+  { type: 'trapezoid', label: 'Trapèze', icon: <Square className="w-4 h-4" /> },
+  { type: 'hexagon', label: 'Hexagone', icon: <Shapes className="w-4 h-4" /> },
+  { type: 'pentagon', label: 'Pentagone', icon: <Shapes className="w-4 h-4" /> },
+  { type: 'octagon', label: 'Octogone', icon: <Circle className="w-4 h-4" /> },
+  { type: 'heart', label: 'Cœur', icon: <Shapes className="w-4 h-4" /> },
+  { type: 'cross', label: 'Croix', icon: <Plus className="w-4 h-4" /> },
+  { type: 'plus', label: 'Addition', icon: <Plus className="w-4 h-4" /> },
+  { type: 'bolt', label: 'Éclair', icon: <ArrowUpRight className="w-4 h-4" /> },
+  { type: 'document', label: 'Document', icon: <FileJson className="w-4 h-4" /> },
+  { type: 'predefinedProcess', label: 'Processus prédéfini', icon: <Layers className="w-4 h-4" /> },
+  { type: 'manualInput', label: 'Entrée manuelle', icon: <ArrowDownToLine className="w-4 h-4" /> },
 ];
 
 export default function FloatingToolbars({
@@ -366,7 +378,7 @@ export default function FloatingToolbars({
           </button>
 
           {moreShapesOpen && (
-            <div className="koboyo-toolbar absolute left-11 sm:left-12 top-0 p-2 w-52 z-30 grid grid-cols-2 gap-1">
+            <div className="koboyo-toolbar absolute left-11 sm:left-12 top-0 p-2 w-56 max-h-[70vh] overflow-y-auto z-30 grid grid-cols-2 gap-1">
               {MORE_SHAPES.map((shape) => (
                 <button
                   key={shape.type}
