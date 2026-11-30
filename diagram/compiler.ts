@@ -455,7 +455,9 @@ export function serializeElementsToKoboyoCode(elements: CanvasElement[]): string
       attrs.push(`icon: ${el.iconName.toLowerCase()}`);
     } else {
       const shapeTag =
-        el.type === 'cylinder'
+        el.type === 'comment'
+          ? 'note'
+          : el.type === 'cylinder'
           ? 'cylinder'
           : el.type === 'sticky'
           ? 'note'
