@@ -5,11 +5,12 @@ export interface InlineTextRun {
   underline?: boolean;
   strikethrough?: boolean;
   code?: boolean;
+  href?: string;
 }
 
 /** Parse a deliberately small, safe Markdown subset for SVG text rendering. */
 export function parseInlineMarkdown(value: string): InlineTextRun[] {
-  const tokenPattern = /(\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|\*[^*]+\*|`[^`]+`)/g;
+  const tokenPattern = /(\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|\*[^*]+\*|`[^`]+`)/g;
   const runs: InlineTextRun[] = [];
   let cursor = 0;
 
@@ -18,7 +19,12 @@ export function parseInlineMarkdown(value: string): InlineTextRun[] {
     const index = match.index ?? 0;
     if (index > cursor) runs.push({ text: value.slice(cursor, index) });
 
-    if (token.startsWith('**')) {
+    if (token.startsWith('[')) {
+      const separator = token.indexOf('](');
+      const label = token.slice(1, separator);
+      const href = getSafeExternalUrl(token.slice(separator + 2, -1));
+      runs.push(href ? { text: label, href } : { text: token });
+    } else if (token.startsWith('**')) {
       runs.push({ text: token.slice(2, -2), bold: true });
     } else if (token.startsWith('__')) {
       runs.push({ text: token.slice(2, -2), underline: true });
