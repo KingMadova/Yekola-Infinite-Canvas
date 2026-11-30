@@ -398,6 +398,19 @@ export default function FloatingToolbars({
 
         <button
           type="button"
+          aria-label="Lasso (Q)"
+          title="Sélection au lasso (Q)"
+          onClick={() => {
+            closeLeftPopovers();
+            onSelectTool('lasso');
+          }}
+          className={`${toolBtnBase} ${activeTool === 'lasso' ? toolBtnActive : toolBtnIdle}`}
+        >
+          <Lasso className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
           aria-label="Main / Déplacer le canevas (H)"
           title="Main (H)"
           onClick={() => {
