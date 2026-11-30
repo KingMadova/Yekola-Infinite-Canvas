@@ -22,6 +22,7 @@ import {
   FolderKanban,
   FolderOpen,
   Grid,
+  Globe,
   Hand,
   HelpCircle,
   Highlighter,
@@ -118,6 +119,7 @@ interface FloatingToolbarsProps {
   onSelectConnectorStyle: (style: ConnectorStyle) => void;
   onOpenIcons: () => void;
   onImportImageFile: (file: File) => void;
+  onCreateEmbed: (url: string) => void;
   onUndo: () => void;
   onRedo: () => void;
   onZoomIn: () => void;
@@ -254,6 +256,9 @@ export default function FloatingToolbars({
   const [drawPopoverOpen, setDrawPopoverOpen] = useState(false);
   const [connectorPopoverOpen, setConnectorPopoverOpen] = useState(false);
   const [iosGuideOpen, setIosGuideOpen] = useState(false);
+  const [embedDialogOpen, setEmbedDialogOpen] = useState(false);
+  const [embedUrl, setEmbedUrl] = useState('');
+  const [embedError, setEmbedError] = useState('');
   const [activeStylePopover, setActiveStylePopover] = useState<
     null | 'stroke' | 'fill' | 'style' | 'text' | 'geometry' | 'opacity'
   >(null);
@@ -625,6 +630,20 @@ export default function FloatingToolbars({
           className={`${toolBtnBase} ${activeTool === 'image' ? toolBtnActive : toolBtnIdle}`}
         >
           <ImageIcon className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          aria-label="Intégrer un contenu web (W)"
+          title="Intégrer un contenu web (W)"
+          onClick={() => {
+            closeLeftPopovers();
+            setEmbedError('');
+            setEmbedDialogOpen(true);
+          }}
+          className={`${toolBtnBase} ${toolBtnIdle}`}
+        >
+          <Globe className="w-4 h-4" />
         </button>
 
         <button
@@ -1676,6 +1695,79 @@ export default function FloatingToolbars({
           </button>
         </div>
       </div>
+
+      {embedDialogOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Intégrer un contenu web"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 backdrop-blur-xs p-4"
+          onClick={() => setEmbedDialogOpen(false)}
+        >
+          <form
+            className="koboyo-toolbar w-full max-w-md p-5 space-y-4"
+            onClick={(event) => event.stopPropagation()}
+            onSubmit={(event) => {
+              event.preventDefault();
+              const safeUrl = getSafeExternalUrl(embedUrl);
+              if (!safeUrl) {
+                setEmbedError('Saisis une adresse HTTP ou HTTPS valide.');
+                return;
+              }
+              onCreateEmbed(safeUrl);
+              setEmbedUrl('');
+              setEmbedError('');
+              setEmbedDialogOpen(false);
+            }}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-sm font-semibold">Intégrer un contenu web</h3>
+              <button
+                type="button"
+                aria-label="Fermer"
+                onClick={() => setEmbedDialogOpen(false)}
+                className="koboyo-btn p-1 hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <label className="block text-xs font-medium">
+              Adresse URL
+              <input
+                type="url"
+                autoFocus
+                required
+                value={embedUrl}
+                onChange={(event) => {
+                  setEmbedUrl(event.target.value);
+                  setEmbedError('');
+                }}
+                placeholder="https://www.youtube.com/watch?v=…"
+                className="mt-1.5 w-full rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#1C1C1F] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#4DA1FF]"
+              />
+            </label>
+            {embedError && <p role="alert" className="text-xs text-red-500">{embedError}</p>}
+            <p className="text-xs leading-relaxed opacity-65">
+              YouTube, Google Maps et les pages qui autorisent l’intégration peuvent être affichés dans le canevas. Le contenu nécessite une connexion Internet et certains sites bloquent les iframes.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEmbedDialogOpen(false)}
+                className="koboyo-btn px-3 py-2 text-xs hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                className="koboyo-btn px-3 py-2 text-xs font-medium bg-[#4DA1FF] text-white hover:opacity-90"
+              >
+                Ajouter au canevas
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Modal Guide Installation iOS Safari */}
       {iosGuideOpen && (
