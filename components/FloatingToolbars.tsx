@@ -1026,6 +1026,8 @@ export default function FloatingToolbars({
           aria-label="Propriétés de la sélection"
           className="koboyo-toolbar fixed bottom-14 sm:bottom-4 left-1/2 -translate-x-1/2 z-20 p-1 sm:p-1.5 flex flex-wrap sm:flex-nowrap items-center justify-center gap-1 sm:gap-1.5 max-w-[calc(100vw-1rem)] sm:max-w-[calc(100vw-24rem)]"
         >
+          {primarySelected.type !== 'image' && (
+            <>
           {/* Couleur de trait */}
           <div className="relative">
             <button
@@ -1091,6 +1093,11 @@ export default function FloatingToolbars({
             )}
           </div>
 
+            </>
+          )}
+
+          {!['connector', 'freehand', 'text', 'image', 'icon', 'embed'].includes(primarySelected.type) && (
+            <>
           {/* Couleur de fond & Style de remplissage */}
           <div className="relative">
             <button
@@ -1165,6 +1172,11 @@ export default function FloatingToolbars({
             )}
           </div>
 
+            </>
+          )}
+
+          {!['image', 'text'].includes(primarySelected.type) && (
+            <>
           {/* Épaisseur & Style de trait */}
           <div className="relative">
             <button
@@ -1356,6 +1368,11 @@ export default function FloatingToolbars({
             )}
           </div>
 
+            </>
+          )}
+
+          {!['image', 'freehand'].includes(primarySelected.type) && (
+            <>
           {/* Typographie */}
           <div className="relative">
             <button
@@ -1608,6 +1625,9 @@ export default function FloatingToolbars({
               </div>
             )}
           </div>
+
+            </>
+          )}
 
           {selectedElements.length === 1 &&
             primarySelected.type !== 'connector' &&
