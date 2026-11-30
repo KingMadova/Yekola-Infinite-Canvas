@@ -599,13 +599,14 @@ export default function FloatingToolbars({
 
         <button
           type="button"
-          aria-label="Intégrer une page web"
-          title="Intégrer une page web"
+          aria-label="Intégrer une page web (W)"
+          title="Intégrer une page web (W)"
           onClick={() => {
             closeLeftPopovers();
-            onSelectTool('embed');
+            setEmbedError('');
+            setEmbedDialogOpen(true);
           }}
-          className={`${toolBtnBase} ${activeTool === 'embed' ? toolBtnActive : toolBtnIdle}`}
+          className={`${toolBtnBase} ${toolBtnIdle}`}
         >
           <Globe className="w-4 h-4" />
         </button>
@@ -680,20 +681,6 @@ export default function FloatingToolbars({
           className={`${toolBtnBase} ${activeTool === 'image' ? toolBtnActive : toolBtnIdle}`}
         >
           <ImageIcon className="w-4 h-4" />
-        </button>
-
-        <button
-          type="button"
-          aria-label="Intégrer un contenu web (W)"
-          title="Intégrer un contenu web (W)"
-          onClick={() => {
-            closeLeftPopovers();
-            setEmbedError('');
-            setEmbedDialogOpen(true);
-          }}
-          className={`${toolBtnBase} ${toolBtnIdle}`}
-        >
-          <Globe className="w-4 h-4" />
         </button>
 
         <button
