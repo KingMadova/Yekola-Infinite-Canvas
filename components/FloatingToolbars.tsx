@@ -196,6 +196,7 @@ const MORE_SHAPES: { type: ShapeType; label: string; icon: React.ReactNode }[] =
   { type: 'wireImage', label: 'Image placeholder', icon: <ImageIcon className="w-4 h-4" /> },
   { type: 'wireTextArea', label: 'Zone de texte', icon: <Type className="w-4 h-4" /> },
   { type: 'wireModal', label: 'Fenêtre modale', icon: <Layers className="w-4 h-4" /> },
+  { type: 'stepBadge', label: 'Badge numéroté', icon: <Circle className="w-4 h-4" /> },
 ];
 
 export default function FloatingToolbars({
