@@ -393,7 +393,7 @@ function WhiteboardWorkspace() {
         clones.map((clone) => clone.id)
       );
     }
-  }, [commitElements, selectedIds.length, selectedSet]);
+  }, [commitElements, selectedIds, selectedSet]);
 
   const handleGroupSelected = useCallback(() => {
     const currentBoard = activeBoardRef.current;
