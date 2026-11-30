@@ -146,6 +146,7 @@ function InlineTextEditor({
   italic,
   underline,
   strikethrough,
+  tabInsertsCell,
   onCommit,
 }: {
   initialText: string;
@@ -162,6 +163,7 @@ function InlineTextEditor({
   italic: boolean;
   underline: boolean;
   strikethrough: boolean;
+  tabInsertsCell: boolean;
   onCommit: (nextText: string) => void;
 }) {
   const [text, setText] = useState(initialText);
@@ -171,6 +173,20 @@ function InlineTextEditor({
     textareaRef.current?.focus();
     textareaRef.current?.select();
   }, []);
+
+  const insertTextAtSelection = (value: string) => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const nextText = `${text.slice(0, start)}${value}${text.slice(end)}`;
+    setText(nextText);
+    const nextCursor = start + value.length;
+    requestAnimationFrame(() => {
+      textarea.focus();
+      textarea.setSelectionRange(nextCursor, nextCursor);
+    });
+  };
 
   const wrapSelection = (prefix: string, suffix = prefix) => {
     const textarea = textareaRef.current;
@@ -196,6 +212,11 @@ function InlineTextEditor({
       onChange={(e) => setText(e.target.value)}
       onBlur={() => onCommit(text)}
       onKeyDown={(e) => {
+        if (e.key === 'Tab' && tabInsertsCell) {
+          e.preventDefault();
+          insertTextAtSelection('\t');
+          return;
+        }
         if ((e.metaKey || e.ctrlKey) && !e.altKey) {
           const key = e.key.toLowerCase();
           if (key === 'b') {
@@ -1629,6 +1650,7 @@ export default function CanvasBoard({
           italic={editingEl.italic ?? false}
           underline={editingEl.underline ?? false}
           strikethrough={editingEl.strikethrough ?? false}
+          tabInsertsCell={editingEl.type === 'table' || editingEl.type === 'chart'}
           onCommit={commitInlineText}
         />
       )}
