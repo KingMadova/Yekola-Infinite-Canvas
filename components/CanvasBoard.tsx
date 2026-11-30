@@ -751,6 +751,31 @@ export default function CanvasBoard({
         return;
       }
 
+      if (activeTool === 'table') {
+        const id = createId('table');
+        const table: CanvasElement = {
+          id,
+          type: 'table',
+          x: worldPt.x,
+          y: worldPt.y,
+          width: 320,
+          height: 180,
+          angle: 0,
+          seed: createSeed(),
+          strokeColor: styleDefaults.strokeColor,
+          fillColor: styleDefaults.fillColor,
+          fillStyle: styleDefaults.fillStyle,
+          strokeWidth: styleDefaults.strokeWidth,
+          strokeStyle: styleDefaults.strokeStyle,
+          fontFamily: styleDefaults.fontFamily,
+          fontSize: 14,
+          text: 'En-tête 1\tEn-tête 2\tEn-tête 3\nValeur 1\tValeur 2\tValeur 3\nValeur 4\tValeur 5\tValeur 6',
+        };
+        onElementsCommit([...elementsRef.current, table], [id]);
+        onToolResetToSelect();
+        return;
+      }
+
       if (activeTool !== 'select' && activeTool !== 'image' && activeTool !== 'icons') {
         // Shape creation
         const id = createId('shape');
