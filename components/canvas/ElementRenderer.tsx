@@ -120,7 +120,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
                         fontWeight={run.bold || rowIndex === 0 || el.bold ? 'bold' : undefined}
                         fontStyle={run.italic || el.italic ? 'italic' : undefined}
                         textDecoration={[
-                          el.underline || run.underline ? 'underline' : null,
+                          el.underline || run.underline || run.href ? 'underline' : null,
                           el.strikethrough || run.strikethrough ? 'line-through' : null,
                         ].filter(Boolean).join(' ') || undefined}
                         fontFamily={run.code ? 'JetBrains Mono' : undefined}
@@ -134,6 +134,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
                         href={run.href}
                         target="_blank"
                         rel="noopener noreferrer"
+                        style={{ cursor: 'pointer' }}
                         onPointerDown={(event) => event.stopPropagation()}
                       >
                         {span}
@@ -479,7 +480,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
             <tspan key={i} x={textX} y={textStartY + i * lineHeight}>
               {parseInlineMarkdown(line).map((run, runIndex) => {
                 const decorations = [
-                  el.underline || run.underline ? 'underline' : null,
+                  el.underline || run.underline || run.href ? 'underline' : null,
                   el.strikethrough || run.strikethrough ? 'line-through' : null,
                 ].filter(Boolean).join(' ') || undefined;
                 const span = (
@@ -499,6 +500,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
                     href={run.href}
                     target="_blank"
                     rel="noopener noreferrer"
+                    style={{ cursor: 'pointer' }}
                     onPointerDown={(event) => event.stopPropagation()}
                   >
                     {span}
@@ -594,7 +596,7 @@ export const ConnectorElementItem = React.memo(function ConnectorElementItem({
                     fontWeight={run.bold || el.bold ? 'bold' : undefined}
                     fontStyle={run.italic || el.italic ? 'italic' : undefined}
                     textDecoration={[
-                      el.underline || run.underline ? 'underline' : null,
+                      el.underline || run.underline || run.href ? 'underline' : null,
                       el.strikethrough || run.strikethrough ? 'line-through' : null,
                     ].filter(Boolean).join(' ') || undefined}
                     fontFamily={run.code ? 'JetBrains Mono' : undefined}
