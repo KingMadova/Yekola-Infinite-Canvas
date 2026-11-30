@@ -1355,11 +1355,14 @@ export default function CanvasBoard({
           width: tolerance * 2,
           height: tolerance * 2,
         });
-        let hovered: CanvasElement | null = null;
-        for (let i = candidates.length - 1; i >= 0; i--) {
-          if (isPointInElement(worldPt, candidates[i], elementsMap, tolerance)) {
-            hovered = candidates[i];
-            break;
+        const nearbyPort = findSnapAnchorNear(worldPt, elementsRef.current);
+        let hovered: CanvasElement | null = nearbyPort?.element ?? null;
+        if (!hovered) {
+          for (let i = candidates.length - 1; i >= 0; i--) {
+            if (isPointInElement(worldPt, candidates[i], elementsMap, tolerance)) {
+              hovered = candidates[i];
+              break;
+            }
           }
         }
         setHoveredElementId(hovered?.id ?? null);
@@ -1391,7 +1394,7 @@ export default function CanvasBoard({
         });
       }
     },
-    [activeTool, applyPointerMove, elementsMap, getLocalScreenPoint, spatialIndex]
+    [activeTool, applyPointerMove, elementsMap, findSnapAnchorNear, getLocalScreenPoint, spatialIndex]
   );
 
   const handlePointerCancel = useCallback(
