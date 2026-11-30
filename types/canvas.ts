@@ -1,5 +1,8 @@
 export type ThemeMode = 'light' | 'dark';
 
+/** Stable source identifier for canvas icons. Missing values in older documents mean Lucide. */
+export type IconProviderId = 'lucide' | 'koboyo';
+
 export type ShapeType =
   | 'rectangle'
   | 'ellipse'
@@ -139,6 +142,8 @@ export interface CanvasElement {
   imageDataUrl?: string;
   // Icon-specific fields
   iconName?: string;
+  /** Icon source; omitted on legacy documents and interpreted as 'lucide'. */
+  iconProvider?: IconProviderId;
   // Identifies elements generated together by one Diagram-as-Code panel.
   diagramGroupId?: string;
 }
