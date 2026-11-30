@@ -424,15 +424,15 @@ test('embed URLs reject unsafe schemes and normalize common share URLs', () => {
 });
 
 test('Diagram-as-Code reports unclosed blocks, stray braces and malformed fields', () => {
-  const unclosed = parseDiagramSource('erd\\nUser = Utilisateur [rectangle] {\\n  id: uuid PK');
+  const unclosed = parseDiagramSource('erd\nUser = Utilisateur [rectangle] {\n  id: uuid PK');
   assert.equal(unclosed.diagnostics?.[0]?.severity, 'error');
   assert.equal(unclosed.diagnostics?.[0]?.line, 2);
 
-  const malformed = parseDiagramSource('erd\\nUser = Utilisateur [rectangle] {\\n  champ invalide\\n}');
+  const malformed = parseDiagramSource('erd\nUser = Utilisateur [rectangle] {\n  champ invalide\n}');
   assert.equal(malformed.diagnostics?.[0]?.severity, 'warning');
   assert.equal(malformed.diagnostics?.[0]?.line, 3);
 
-  const strayBrace = parseDiagramSource('}\\nA = Application');
+  const strayBrace = parseDiagramSource('}\nA = Application');
   assert.equal(strayBrace.diagnostics?.[0]?.severity, 'error');
   assert.equal(strayBrace.diagnostics?.[0]?.line, 1);
 });
