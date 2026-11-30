@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import Image from 'next/image';
 import { X, Search, ImagePlus } from 'lucide-react';
 import type { CanvasElement } from '@/types/canvas';
 
@@ -19,9 +20,6 @@ export default function ImageLibraryModal({
 }: ImageLibraryModalProps) {
   const [query, setQuery] = useState('');
 
-  useEffect(() => {
-    if (open) setQuery('');
-  }, [open]);
 
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const filteredImages = normalizedQuery
@@ -95,12 +93,15 @@ export default function ImageLibraryModal({
                   onClick={() => onPick(image.id)}
                   className="group min-w-0 rounded-xl border border-black/10 dark:border-white/10 p-2 text-left hover:border-[#4DA1FF] hover:bg-[#4DA1FF]/5 transition-colors"
                 >
-                  <div className="aspect-[4/3] rounded-lg bg-black/[0.04] dark:bg-white/[0.05] overflow-hidden flex items-center justify-center">
+                  <div className="relative aspect-[4/3] rounded-lg bg-black/[0.04] dark:bg-white/[0.05] overflow-hidden flex items-center justify-center">
                     {image.imageDataUrl ? (
-                      <img
+                      <Image
                         src={image.imageDataUrl}
                         alt={image.imageName || `Image ${index + 1}`}
-                        className="w-full h-full object-contain"
+                        fill
+                        unoptimized
+                        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                        className="object-contain"
                       />
                     ) : (
                       <ImagePlus className="w-7 h-7 opacity-35" />
