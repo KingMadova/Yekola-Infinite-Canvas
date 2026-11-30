@@ -27,7 +27,6 @@ import { buildCanvasSpatialIndex, queryCanvasSpatialIndex } from './spatialIndex
 import { mergeDiagramElements, namespaceDiagramElements } from './diagramApply';
 import { compileDiagramToElements, serializeElementsToKoboyoCode } from '../diagram/compiler';
 import { parseDiagramSource } from '../diagram/parser';
-import { parseDiagramSource } from '../diagram/parser';
 
 function makeRect(id: string, x: number, y: number, width = 160, height = 80): CanvasElement {
   return {
@@ -66,15 +65,15 @@ test('RoughJS cache reuses geometry and respects its LRU size limit', () => {
   resetRoughCacheStats();
   setRoughCacheLimit(2);
   const shape = makeRect('cache-a', 0, 0);
-  generateElementPaths(shape, 'light');
+  generateElementPaths(shape, 'light', new Map());
   const afterMiss = getRoughCacheStats();
   generateElementPaths(shape, 'light');
   const afterHit = getRoughCacheStats();
   assert.ok(afterMiss.misses > 0);
   assert.ok(afterHit.hits > afterMiss.hits);
 
-  generateElementPaths({ ...shape, seed: shape.seed + 1 }, 'light');
-  generateElementPaths({ ...shape, seed: shape.seed + 2 }, 'light');
+  generateElementPaths({ ...shape, seed: shape.seed + 1 }, 'light', new Map());
+  generateElementPaths({ ...shape, seed: shape.seed + 2 }, 'light', new Map());
   assert.ok(getRoughCacheStats().size <= 2);
 
   setRoughCacheLimit(2000);
