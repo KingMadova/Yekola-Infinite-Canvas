@@ -232,10 +232,19 @@ export function getEdgeAnchorPoint(target: CanvasElement, toward: Point): Point 
   const hh = target.height / 2;
 
   if (target.type === 'ellipse') {
-    const angle = Math.atan2(ldy, ldx);
+    // Intersect the center-to-target ray with the ellipse equation:
+    // (x / hw)^2 + (y / hh)^2 = 1. Using the ray's polar angle directly
+    // produces incorrect points on non-circular ellipses.
+    const safeHalfWidth = Math.max(0.001, hw);
+    const safeHalfHeight = Math.max(0.001, hh);
+    const denominator = Math.sqrt(
+      (ldx * ldx) / (safeHalfWidth * safeHalfWidth) +
+      (ldy * ldy) / (safeHalfHeight * safeHalfHeight)
+    );
+    const scale = denominator > 0 ? 1 / denominator : 1;
     localAnchor = {
-      x: cx + hw * Math.cos(angle),
-      y: cy + hh * Math.sin(angle),
+      x: cx + ldx * scale,
+      y: cy + ldy * scale,
     };
   } else if (target.type === 'diamond') {
     // Diamond perimeter: |x/hw| + |y/hh| = 1
