@@ -66,7 +66,8 @@ export type ShapeType =
   | 'wireAvatar'
   | 'wireImage'
   | 'wireTextArea'
-  | 'wireModal';
+  | 'wireModal'
+  | 'stepBadge';
 
 export type ElementType =
   | ShapeType
