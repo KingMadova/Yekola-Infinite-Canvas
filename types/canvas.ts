@@ -83,6 +83,7 @@ export type ElementType =
 export type ToolType =
   | 'select'
   | 'hand'
+  | 'lasso'
   | 'rectangle'
   | 'ellipse'
   | ShapeType
