@@ -72,7 +72,7 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 
 ### P6 — Présentation, raccourcis, PWA et finition
 - [x] Navigation clavier, raccourcis de groupe et de texte, clic droit/drag pan et aide actualisée.
-- [ ] Mode présentation avec cadrage, navigation et gestion des contenus.
+- [x] Mode présentation existant, avec rendu des tables, graphiques et embeds ajouté.
 - [ ] Thèmes, grilles, responsive et accessibilité des contrôles.
 - [ ] Vérification offline, mise à jour du cache Service Worker et restauration après fermeture.
 - [ ] Exports PNG/SVG/JSON et import testés sur les nouveaux types d'objets.
