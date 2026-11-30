@@ -64,7 +64,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
 
   if (el.type === 'image') {
     return (
-      <g data-element-id={el.id} data-element-type={el.type} transform={transform}>
+      <g data-element-id={el.id} data-element-type={el.type} transform={transform} opacity={el.opacity ?? 1}>
         {el.imageDataUrl && (
           <image
             href={el.imageDataUrl}
@@ -86,6 +86,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
         data-element-id={el.id}
         data-element-type={el.type}
         transform={transform}
+        opacity={el.opacity ?? 1}
         filter="url(#koboyo-shape-shadow)"
       >
         <g
@@ -150,6 +151,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
       data-element-id={el.id}
       data-element-type={el.type}
       transform={transform}
+      opacity={el.opacity ?? 1}
       filter={el.type !== 'text' ? 'url(#koboyo-shape-shadow)' : undefined}
     >
       {roughResult.paths.map((p, idx) => (
@@ -237,7 +239,7 @@ export const ConnectorElementItem = React.memo(function ConnectorElementItem({
   const boxH = lines.length * el.fontSize * 1.25 + 8;
 
   return (
-    <g data-element-id={el.id} data-element-type={el.type}>
+    <g data-element-id={el.id} data-element-type={el.type} opacity={el.opacity ?? 1}>
       {paths.map((p, idx) => (
         <path
           key={idx}
