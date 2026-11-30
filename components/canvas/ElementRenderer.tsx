@@ -251,6 +251,46 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
     );
   }
 
+  if (el.type === 'comment') {
+    const resolved = el.commentResolved === true;
+    const accent = resolved ? '#94A3B8' : '#F59E0B';
+    const lines = (el.text || 'Nouveau commentaire').split('\\n').slice(0, 5);
+    return (
+      <g
+        data-element-id={el.id}
+        data-element-type={el.type}
+        transform={transform}
+        opacity={el.opacity ?? 1}
+      >
+        <rect
+          width={el.width}
+          height={el.height}
+          rx={12}
+          fill={resolved ? '#F1F5F9' : '#FFFBEB'}
+          stroke={resolved ? '#CBD5E1' : '#FCD34D'}
+          strokeWidth={el.strokeWidth}
+        />
+        <rect width={5} height={el.height} rx={2.5} fill={accent} />
+        <circle cx={22} cy={22} r={9} fill={accent} />
+        {resolved ? (
+          <path d="M18 22 L21 25 L26 19" fill="none" stroke="#FFFFFF" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+        ) : (
+          <path d="M18 19 H26 M18 23 H24 M18 27 H22" fill="none" stroke="#FFFFFF" strokeWidth={1.5} strokeLinecap="round" />
+        )}
+        <text x={38} y={26} fontSize={10} fontWeight="700" letterSpacing={1} fill="#64748B">
+          {resolved ? 'RÉSOLU' : 'COMMENTAIRE'}
+        </text>
+        <text x={16} y={52} fontSize={Math.max(12, el.fontSize)} fill="#1F2937">
+          {lines.map((line, index) => (
+            <tspan key={index} x={16} dy={index === 0 ? 0 : Math.max(16, el.fontSize * 1.25)}>
+              {line}
+            </tspan>
+          ))}
+        </text>
+      </g>
+    );
+  }
+
   if (el.type === 'embed') {
     const embedUrl = getSafeEmbedUrl(el.embedUrl);
     const host = embedUrl ? new URL(embedUrl).hostname : 'Adresse invalide';
