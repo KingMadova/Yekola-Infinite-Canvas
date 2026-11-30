@@ -824,6 +824,9 @@ function WhiteboardWorkspace() {
           case 'e':
             setActiveTool('eraser');
             break;
+          case 'c':
+            setActiveTool('comment');
+            break;
           case 'r':
             setActiveTool('rectangle');
             break;
