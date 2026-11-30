@@ -1425,6 +1425,25 @@ export default function FloatingToolbars({
                   <p className="text-[10px] opacity-55">Seules les adresses HTTP et HTTPS sont acceptées.</p>
                 </div>
 
+                {primarySelected.type === 'chart' && (
+                  <div>
+                    <p className="text-xs font-medium mb-1.5 opacity-70">Type de graphique</p>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(['bar', 'line', 'pie'] as const).map((kind) => (
+                        <button
+                          key={kind}
+                          type="button"
+                          onClick={() => onUpdateSelectedStyle({ chartKind: kind })}
+                          className={`koboyo-btn py-1.5 text-xs ${(primarySelected.chartKind ?? 'bar') === kind ? toolBtnActive : toolBtnIdle}`}
+                        >
+                          {kind === 'bar' ? 'Barres' : kind === 'line' ? 'Ligne' : 'Secteurs'}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[10px] opacity-55 mt-1">Double-clique sur le graphique pour modifier les données (libellé puis valeur, séparés par une tabulation).</p>
+                  </div>
+                )}
+
                 <div>
                   <p className="text-xs font-medium mb-1.5 opacity-70">Espacement des lettres</p>
                   <div className="flex items-center justify-between gap-2">
