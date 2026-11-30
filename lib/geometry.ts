@@ -617,6 +617,22 @@ export function getConnectorMidpoint(points: Point[]): Point {
   return points[points.length - 1];
 }
 
+function isPointInPolygon(point: Point, vertices: Point[]): boolean {
+  let inside = false;
+  for (let i = 0, j = vertices.length - 1; i < vertices.length; j = i++) {
+    const current = vertices[i];
+    const previous = vertices[j];
+    const crosses =
+      current.y > point.y !== previous.y > point.y &&
+      point.x <
+        ((previous.x - current.x) * (point.y - current.y)) /
+          (previous.y - current.y || Number.EPSILON) +
+          current.x;
+    if (crosses) inside = !inside;
+  }
+  return inside;
+}
+
 export function isPointInElement(
   point: Point,
   el: CanvasElement,
@@ -655,6 +671,31 @@ export function isPointInElement(
     const nx = (local.x - cx) / rx;
     const ny = (local.y - cy) / ry;
     return nx * nx + ny * ny <= 1;
+  }
+
+  let outline: Point[] | null = null;
+  if (el.type === 'diamond') {
+    outline = [
+      { x: cx, y: el.y },
+      { x: el.x + el.width, y: cy },
+      { x: cx, y: el.y + el.height },
+      { x: el.x, y: cy },
+    ];
+  } else if (el.type === 'triangle') {
+    outline = [
+      { x: cx, y: el.y },
+      { x: el.x + el.width, y: el.y + el.height },
+      { x: el.x, y: el.y + el.height },
+    ];
+  } else {
+    outline = getPolygonAnchorVertices(el) ?? getCurvedAnchorVertices(el);
+  }
+
+  if (outline) {
+    if (isPointInPolygon(local, outline)) return true;
+    return outline.some((vertex, index) =>
+      distanceToSegment(local, vertex, outline[(index + 1) % outline.length]) <= tolerance
+    );
   }
 
   return (
