@@ -16,7 +16,8 @@ import {
   parseDiagramCodeToElements,
   serializeElementsToDiagramCode,
 } from './diagramCode';
-import { CanvasElement, DEFAULT_STYLE } from './types';
+import { CanvasElement, DEFAULT_STYLE, ShapeType } from './types';
+import { generateElementPaths } from './roughRenderer';
 import { mergeDiagramElements, namespaceDiagramElements } from './diagramApply';
 
 function makeRect(id: string, x: number, y: number, width = 160, height = 80): CanvasElement {
@@ -189,4 +190,26 @@ test('Diagram-as-Code namespaces element IDs and connector bindings', () => {
   assert.equal(namespaced[0].id, 'diagram-x:node-a');
   assert.equal(namespaced[2].startBindingId, 'diagram-x:node-a');
   assert.equal(namespaced[2].endBindingId, 'diagram-x:node-b');
+});
+test('expanded native shape catalog produces SVG paths', () => {
+  const shapeTypes: ShapeType[] = [
+    'parallelogram',
+    'trapezoid',
+    'hexagon',
+    'pentagon',
+    'octagon',
+    'heart',
+    'cross',
+    'plus',
+    'bolt',
+    'document',
+    'predefinedProcess',
+    'manualInput',
+  ];
+
+  for (const type of shapeTypes) {
+    const shape: CanvasElement = { ...makeRect(`shape-${type}`, 0, 0), type };
+    const rendered = generateElementPaths(shape, 'light', new Map());
+    assert.ok(rendered.paths.length > 0, `expected SVG paths for ${type}`);
+  }
 });
