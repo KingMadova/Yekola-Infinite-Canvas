@@ -166,6 +166,13 @@ const MORE_SHAPES: { type: ShapeType; label: string; icon: React.ReactNode }[] =
   { type: 'package', label: 'Package UML', icon: <FolderKanban className="w-4 h-4" /> },
   { type: 'component', label: 'Composant UML', icon: <Shapes className="w-4 h-4" /> },
   { type: 'brace', label: 'Accolade', icon: <Shapes className="w-4 h-4" /> },
+  { type: 'phoneFrame', label: 'Cadre téléphone', icon: <Smartphone className="w-4 h-4" /> },
+  { type: 'tabletFrame', label: 'Cadre tablette', icon: <Tablet className="w-4 h-4" /> },
+  { type: 'browserFrame', label: 'Fenêtre navigateur', icon: <PanelTop className="w-4 h-4" /> },
+  { type: 'desktopFrame', label: 'Écran desktop', icon: <Monitor className="w-4 h-4" /> },
+  { type: 'swimlane', label: 'Couloir horizontal', icon: <Columns3 className="w-4 h-4" /> },
+  { type: 'verticalSwimlane', label: 'Couloir vertical', icon: <Rows3 className="w-4 h-4" /> },
+  { type: 'boundary', label: 'Frontière', icon: <SquareDashed className="w-4 h-4" /> },
 ];
 
 export default function FloatingToolbars({
