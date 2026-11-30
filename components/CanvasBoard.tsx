@@ -878,8 +878,8 @@ export default function CanvasBoard({
       activeTool,
       drawSubTool,
       editingId,
-      elementBoundsMap,
       elementsMap,
+      findSnapTargetNear,
       getLocalScreenPoint,
       onElementsCommit,
       onElementsLiveUpdate,
@@ -889,6 +889,7 @@ export default function CanvasBoard({
       selectedIds,
       selectedSet,
       spacePressed,
+      spatialIndex,
       styleDefaults,
       viewport,
     ]
