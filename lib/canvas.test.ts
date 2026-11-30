@@ -17,6 +17,7 @@ import {
   serializeElementsToDiagramCode,
 } from './diagramCode';
 import { CanvasElement, DEFAULT_STYLE } from './types';
+import { mergeDiagramElements, namespaceDiagramElements } from './diagramApply';
 
 function makeRect(id: string, x: number, y: number, width = 160, height = 80): CanvasElement {
   return {
@@ -68,6 +69,16 @@ test('edge anchor snapping attaches connector to rectangle and ellipse boundarie
   const topEdge = getEdgeAnchorPoint(ellipse, { x: 200, y: 0 });
   assert.equal(Math.round(topEdge.x), 200);
   assert.equal(Math.round(topEdge.y), 100);
+
+  const diagonalTarget = { x: 500, y: 250 };
+  const diagonalEdge = getEdgeAnchorPoint(ellipse, diagonalTarget);
+  const normalizedEllipseDistance =
+    ((diagonalEdge.x - 200) / 100) ** 2 + ((diagonalEdge.y - 150) / 50) ** 2;
+  assert.ok(Math.abs(normalizedEllipseDistance - 1) < 1e-9);
+  const rayCross =
+    (diagonalEdge.x - 200) * (diagonalTarget.y - 150) -
+    (diagonalEdge.y - 150) * (diagonalTarget.x - 200);
+  assert.ok(Math.abs(rayCross) < 1e-8);
 
   const triangle: CanvasElement = { ...rect, id: 't1', type: 'triangle' };
   const apexEdge = getEdgeAnchorPoint(triangle, { x: 200, y: 0 });
@@ -137,4 +148,45 @@ test('diagramCode round-trips nodes and bound edges cleanly', () => {
   assert.match(serialized, /N1 = Passerelle API \[rectangle, blue\]/);
   assert.match(serialized, /N2 = Base PostgreSQL \[cylinder, green\]/);
   assert.match(serialized, /N1 -> N2: Requêtes SQL/);
+});
+
+
+test('Diagram-as-Code replaces only its own generated elements', () => {
+  const existingShape = makeRect('existing-shape', 10, 20);
+  const existingImage: CanvasElement = { ...makeRect('existing-image', 30, 40), type: 'image' };
+  const firstGenerated = namespaceDiagramElements(
+    [makeRect('node', 100, 100)],
+    'diagram-panel-1'
+  );
+  const board = [existingShape, existingImage, ...firstGenerated];
+
+  const replacement = namespaceDiagramElements(
+    [makeRect('node', 200, 200)],
+    'diagram-panel-1'
+  );
+  const merged = mergeDiagramElements(board, replacement, 'diagram-panel-1');
+
+  assert.deepEqual(merged.slice(0, 2).map((element) => element.id), [
+    'existing-shape',
+    'existing-image',
+  ]);
+  assert.equal(merged.length, 3);
+  assert.equal(merged[2].x, 200);
+  assert.equal(merged[2].diagramGroupId, 'diagram-panel-1');
+});
+
+test('Diagram-as-Code namespaces element IDs and connector bindings', () => {
+  const nodeA = makeRect('node-a', 0, 0);
+  const nodeB = makeRect('node-b', 200, 0);
+  const connector: CanvasElement = {
+    ...makeRect('edge-ab', 160, 40),
+    type: 'connector',
+    startBindingId: 'node-a',
+    endBindingId: 'node-b',
+  };
+
+  const namespaced = namespaceDiagramElements([nodeA, nodeB, connector], 'diagram-x');
+  assert.equal(namespaced[0].id, 'diagram-x:node-a');
+  assert.equal(namespaced[2].startBindingId, 'diagram-x:node-a');
+  assert.equal(namespaced[2].endBindingId, 'diagram-x:node-b');
 });
