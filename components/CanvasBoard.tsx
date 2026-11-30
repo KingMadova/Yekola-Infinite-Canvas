@@ -406,7 +406,7 @@ export default function CanvasBoard({
     };
 
     const candidates = queryCanvasSpatialIndex(spatialIndex, visibleBounds);
-    const candidateMap = new Map(candidates.map((element) => [element.id, element]));
+    const candidateMap = new Map(candidates.map((element) => [element.id, element] as const));
     for (const id of selectedSet) {
       const selectedElement = elementsMap.get(id);
       if (selectedElement) candidateMap.set(id, selectedElement);
