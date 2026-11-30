@@ -355,19 +355,33 @@ export function getConnectorPolyline(
 
 export function getConnectorMidpoint(points: Point[]): Point {
   if (points.length === 0) return { x: 0, y: 0 };
-  if (points.length === 2) {
-    return {
-      x: (points[0].x + points[1].x) / 2,
-      y: (points[0].y + points[1].y) / 2,
-    };
+  if (points.length === 1) return points[0];
+
+  const segmentLengths: number[] = [];
+  let totalLength = 0;
+  for (let i = 0; i < points.length - 1; i++) {
+    const length = Math.hypot(
+      points[i + 1].x - points[i].x,
+      points[i + 1].y - points[i].y
+    );
+    segmentLengths.push(length);
+    totalLength += length;
   }
-  // Middle segment of 4-point elbow polyline
-  const a = points[1];
-  const b = points[2];
-  return {
-    x: (a.x + b.x) / 2,
-    y: (a.y + b.y) / 2,
-  };
+
+  if (totalLength === 0) return points[0];
+  let remaining = totalLength / 2;
+  for (let i = 0; i < segmentLengths.length; i++) {
+    const segmentLength = segmentLengths[i];
+    if (remaining <= segmentLength || i === segmentLengths.length - 1) {
+      const ratio = segmentLength > 0 ? remaining / segmentLength : 0;
+      return {
+        x: points[i].x + (points[i + 1].x - points[i].x) * ratio,
+        y: points[i].y + (points[i + 1].y - points[i].y) * ratio,
+      };
+    }
+    remaining -= segmentLength;
+  }
+  return points[points.length - 1];
 }
 
 export function isPointInElement(
