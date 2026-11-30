@@ -77,7 +77,8 @@ export type ElementType =
   | 'image'
   | 'icon'
   | 'table'
-  | 'chart';
+  | 'chart'
+  | 'embed';
 
 export type ToolType =
   | 'select'
@@ -93,8 +94,7 @@ export type ToolType =
   | 'icons'
   | 'laser'
   | 'table'
-  | 'chart'
-  | 'embed';
+  | 'chart';
 
 export type FillStyle = 'pastel' | 'solid' | 'outline' | 'hachure';
 export type StrokeStyle = 'solid' | 'dotted' | 'dashed';
