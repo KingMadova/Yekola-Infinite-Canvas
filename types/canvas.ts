@@ -188,6 +188,8 @@ export interface CanvasElement {
   iconProvider?: IconProviderId;
   // Identifies elements generated together by one Diagram-as-Code panel.
   diagramGroupId?: string;
+  /** Optional user-created group; selecting one member selects the whole group. */
+  groupId?: string;
 }
 
 export interface ViewportState {
