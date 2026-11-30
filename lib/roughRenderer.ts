@@ -206,6 +206,37 @@ function buildStarPoints(w: number, h: number): [number, number][] {
   return pts;
 }
 
+function buildRegularPolygonPoints(w: number, h: number, sides: number): [number, number][] {
+  const points: [number, number][] = [];
+  const radiusX = w * 0.47;
+  const radiusY = h * 0.47;
+  for (let i = 0; i < sides; i++) {
+    const angle = -Math.PI / 2 + (i * Math.PI * 2) / sides;
+    points.push([w / 2 + Math.cos(angle) * radiusX, h / 2 + Math.sin(angle) * radiusY]);
+  }
+  return points;
+}
+
+function buildHeartPath(w: number, h: number): string {
+  return [
+    `M ${w / 2} ${h * 0.9}`,
+    `C ${w * 0.38} ${h * 0.79}, ${w * 0.04} ${h * 0.54}, ${w * 0.08} ${h * 0.29}`,
+    `C ${w * 0.12} ${h * 0.02}, ${w * 0.42} ${h * 0.02}, ${w / 2} ${h * 0.27}`,
+    `C ${w * 0.58} ${h * 0.02}, ${w * 0.88} ${h * 0.02}, ${w * 0.92} ${h * 0.29}`,
+    `C ${w * 0.96} ${h * 0.54}, ${w * 0.62} ${h * 0.79}, ${w / 2} ${h * 0.9} Z`,
+  ].join(' ');
+}
+
+function buildCrossPoints(w: number, h: number, thickness = 0.34): [number, number][] {
+  const x = w * thickness;
+  const y = h * thickness;
+  return [
+    [x, 0], [w - x, 0], [w - x, y], [w, y], [w, h - y],
+    [w - x, h - y], [w - x, h], [x, h], [x, h - y], [0, h - y],
+    [0, y], [x, y],
+  ];
+}
+
 function buildSpeechBubblePath(w: number, h: number): string {
   const r = Math.min(18, w * 0.14, h * 0.18);
   const bodyH = h * 0.78;
@@ -374,6 +405,84 @@ export function generateElementPaths(
           [w, h],
           [0, h],
         ],
+        baseOpts
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'parallelogram': {
+      const d = generator.polygon(
+        [[w * 0.22, 0], [w, 0], [w * 0.78, h], [0, h]],
+        baseOpts
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'trapezoid': {
+      const d = generator.polygon(
+        [[w * 0.18, 0], [w * 0.82, 0], [w, h], [0, h]],
+        baseOpts
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'hexagon':
+    case 'pentagon':
+    case 'octagon': {
+      const sides = el.type === 'hexagon' ? 6 : el.type === 'pentagon' ? 5 : 8;
+      const d = generator.polygon(buildRegularPolygonPoints(w, h, sides), baseOpts);
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'heart': {
+      const d = generator.path(buildHeartPath(w, h), baseOpts);
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'cross': {
+      const d = generator.polygon(buildCrossPoints(w, h), baseOpts);
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'plus': {
+      const d = generator.polygon(buildCrossPoints(w, h, 0.36), baseOpts);
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'bolt': {
+      const d = generator.polygon(
+        [[w * 0.58, 0], [w * 0.18, h * 0.55], [w * 0.46, h * 0.55],
+          [w * 0.36, h], [w * 0.84, h * 0.38], [w * 0.56, h * 0.38]],
+        baseOpts
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'document': {
+      const fold = Math.min(w * 0.22, h * 0.2);
+      const d = generator.path(
+        `M 0 0 L ${w - fold} 0 L ${w} ${fold} L ${w} ${h * 0.82} Q ${w * 0.75} ${h * 0.72} ${w * 0.5} ${h * 0.82} Q ${w * 0.25} ${h * 0.92} 0 ${h * 0.82} Z M ${w - fold} 0 L ${w - fold} ${fold} L ${w} ${fold}`,
+        baseOpts
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'predefinedProcess': {
+      const outer = generator.rectangle(0, 0, w, h, baseOpts);
+      const left = generator.line(w * 0.16, 0, w * 0.16, h, { ...baseOpts, seed: seed + 31, fill: undefined });
+      const right = generator.line(w * 0.84, 0, w * 0.84, h, { ...baseOpts, seed: seed + 32, fill: undefined });
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(left, stroke, el.strokeWidth, null, dashArray),
+          ...drawableToSpecs(right, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'manualInput': {
+      const d = generator.polygon(
+        [[0, h * 0.22], [w, 0], [w, h], [0, h]],
         baseOpts
       );
       result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
