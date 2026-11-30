@@ -335,7 +335,7 @@ export function parseDiagramSource(source: string): DiagramAST {
     }
 
     if (currentBlockNode) {
-      if (!/^(?:[+\\-#~]\\s*)?[A-Za-z_][\\w-]*(?:\\([^)]*\\))?\\s*:\\s*.+$/.test(trimmed)) {
+      if (!/^(?:[-+#~]\s*)?[A-Za-z_][\w-]*(?:\([^)]*\))?\s*:\s*.+$/.test(trimmed)) {
         diagnostics.push({
           line: lineIndex + 1,
           severity: 'warning',
