@@ -16,9 +16,9 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - [x] Culling des éléments hors écran avec marge de préchargement, en conservant les éléments sélectionnés/édités et la carte complète nécessaire aux liaisons.
 - [x] Préfiltrer le hit-testing par limites géométriques avant le test précis.
 - [x] Réduire les candidats de snapping avec l'index spatial uniforme.
-- [ ] Vérifier les caches RoughJS, leur invalidation et les rendus pendant déplacement/redimensionnement.
+- [x] Tester la réutilisation du cache RoughJS et sa limite LRU ; vérifier visuellement l'invalidation pendant déplacement/redimensionnement reste à faire.
 - [x] Ajouter des tests de non-régression sur les ancres, les trajets de connecteurs, les limites et l'index spatial.
-- [ ] Mesurer les performances sur des tableaux de 1 000 à 10 000 éléments réels.
+- [ ] Mesurer les performances en navigateur sur 1 000 à 10 000 éléments réels (le test unitaire 1 000 éléments est ajouté).
 
 **Critère de sortie :** les tableaux denses restent manipulables, sans perte d'éléments, de connecteurs liés ou de sélection lors du pan/zoom.
 
@@ -84,7 +84,7 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 
 - Base : branche `fix/p0-canvas-safety`.
 - Icônes : architecture multi-fournisseur préparée ; fournisseur Koboyo verrouillé en attente d'autorisation écrite.
-- P0 : culling viewport + marge, index spatial uniforme pour culling/hit-testing/snapping, cache RoughJS LRU existant ; benchmark 1k–10k éléments encore nécessaire.
+- P0 : culling viewport + marge, index spatial uniforme pour culling/hit-testing/snapping, tests LRU RoughJS et requête spatiale 1k éléments ; benchmark navigateur 1k–10k et vérification visuelle des gestes encore nécessaires.
 - P1 : catalogue de formes étendu, registre et menu contextuel livrés ; les formes organiques nécessitent encore des ancres spécifiques.
 - P2 : connecteurs courbes et multi-points, insertion/déplacement de waypoints, midpoint de libellé basé sur la longueur du trajet.
 - P3 : Markdown inline sûr, styles de texte, alignements, marges, espacement, opacité, géométrie et URL HTTP(S) ; champs conservés à l'import JSON.
