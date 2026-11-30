@@ -20,7 +20,7 @@ import {
 } from './diagramCode';
 import { CanvasElement, DEFAULT_STYLE, ShapeType } from './types';
 import { clearRoughCache, generateElementPaths, getRoughCacheStats, resetRoughCacheStats, setRoughCacheLimit } from './roughRenderer';
-import { parseInlineMarkdown } from './richText';
+import { getSafeEmbedUrl, parseInlineMarkdown } from './richText';
 import { buildCanvasSpatialIndex, queryCanvasSpatialIndex } from './spatialIndex';
 import { mergeDiagramElements, namespaceDiagramElements } from './diagramApply';
 import { compileDiagramToElements, serializeElementsToKoboyoCode } from '../diagram/compiler';
@@ -399,6 +399,20 @@ test('inline Markdown parses safe text formatting without HTML', () => {
     { text: ' ' },
     { text: 'code', code: true },
   ]);
+});
+
+test('web embed URLs are normalized safely and reject executable schemes', () => {
+  assert.equal(
+    getSafeEmbedUrl('https://www.youtube.com/watch?v=AbCdEf12345'),
+    'https://www.youtube-nocookie.com/embed/AbCdEf12345'
+  );
+  assert.equal(
+    getSafeEmbedUrl('https://youtu.be/AbCdEf12345'),
+    'https://www.youtube-nocookie.com/embed/AbCdEf12345'
+  );
+  assert.match(getSafeEmbedUrl('https://www.google.com/maps/place/Paris') ?? '', /output=embed/);
+  assert.equal(getSafeEmbedUrl('javascript:alert(1)'), undefined);
+  assert.equal(getSafeEmbedUrl('data:text/html,hello'), undefined);
 });
 
 test('expanded native shape catalog produces SVG paths', () => {
