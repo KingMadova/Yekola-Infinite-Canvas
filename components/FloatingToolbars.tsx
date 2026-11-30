@@ -1425,6 +1425,12 @@ export default function FloatingToolbars({
                   <p className="text-[10px] opacity-55">Seules les adresses HTTP et HTTPS sont acceptées.</p>
                 </div>
 
+                {primarySelected.type === 'table' && (
+                  <p className="text-[10px] opacity-55">
+                    Double-clique sur le tableau pour modifier son contenu : une ligne par rangée, les cellules séparées par une tabulation.
+                  </p>
+                )}
+
                 {primarySelected.type === 'chart' && (
                   <div>
                     <p className="text-xs font-medium mb-1.5 opacity-70">Type de graphique</p>
