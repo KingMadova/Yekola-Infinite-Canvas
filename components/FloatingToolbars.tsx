@@ -1425,6 +1425,9 @@ export default function FloatingToolbars({
             )}
           </div>
 
+          {selectedElements.length === 1 &&
+            primarySelected.type !== 'connector' &&
+            primarySelected.type !== 'freehand' && (
           <div className="relative">
             <button
               type="button"
@@ -1485,6 +1488,8 @@ export default function FloatingToolbars({
               </div>
             )}
           </div>
+
+          )}
 
           <div className="relative">
             <button
