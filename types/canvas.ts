@@ -105,6 +105,7 @@ export type ToolType =
 export type FillStyle = 'pastel' | 'solid' | 'outline' | 'hachure';
 export type StrokeStyle = 'solid' | 'dotted' | 'dashed';
 export type ConnectorStyle = 'straight' | 'elbow' | 'curved' | 'multi';
+export type ConnectorAnchorId = 'north' | 'east' | 'south' | 'west';
 export type DrawSubTool = 'pencil' | 'highlighter';
 
 export type FontFamilyName =
@@ -212,6 +213,9 @@ export interface CanvasElement {
   endPoint?: Point;
   startBindingId?: string | null;
   endBindingId?: string | null;
+  /** Stable cardinal ports; omitted on legacy files and resolved from endpoint direction. */
+  startAnchorId?: ConnectorAnchorId | null;
+  endAnchorId?: ConnectorAnchorId | null;
   connectorStyle?: ConnectorStyle;
   /** Optional intermediate world-space waypoints for multi-segment connectors. */
   connectorPoints?: Point[];
