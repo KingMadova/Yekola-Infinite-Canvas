@@ -380,6 +380,34 @@ function WhiteboardWorkspace() {
     }
   }, [commitElements, selectedIds.length, selectedSet]);
 
+  const handleGroupSelected = useCallback(() => {
+    const currentBoard = activeBoardRef.current;
+    if (!currentBoard || selectedIds.length < 2) return;
+    const groupId = makeId('group');
+    const next = currentBoard.elements.map((el) =>
+      selectedSet.has(el.id) ? { ...el, groupId } : el
+    );
+    commitElements(next, selectedIds);
+  }, [commitElements, selectedIds.length, selectedSet]);
+
+  const handleUngroupSelected = useCallback(() => {
+    const currentBoard = activeBoardRef.current;
+    if (!currentBoard || selectedIds.length === 0) return;
+    const groupIds = new Set(
+      currentBoard.elements
+        .filter((el) => selectedSet.has(el.id) && el.groupId)
+        .map((el) => el.groupId as string)
+    );
+    if (groupIds.size === 0) return;
+    const ungroupedIds: string[] = [];
+    const next = currentBoard.elements.map((el) => {
+      if (!el.groupId || !groupIds.has(el.groupId)) return el;
+      ungroupedIds.push(el.id);
+      return { ...el, groupId: undefined };
+    });
+    commitElements(next, ungroupedIds);
+  }, [commitElements, selectedIds.length, selectedSet]);
+
   const handleDeleteSelected = useCallback(() => {
     const currentBoard = activeBoardRef.current;
     if (!currentBoard || selectedIds.length === 0) return;
@@ -574,6 +602,16 @@ function WhiteboardWorkspace() {
 
       if (mod) {
         const k = e.key.toLowerCase();
+        if (k === 'g' && e.shiftKey) {
+          e.preventDefault();
+          handleUngroupSelected();
+          return;
+        }
+        if (k === 'g' && !e.shiftKey) {
+          e.preventDefault();
+          handleGroupSelected();
+          return;
+        }
         if (k === 'z' && !e.shiftKey) {
           e.preventDefault();
           handleUndo();
@@ -749,6 +787,8 @@ function WhiteboardWorkspace() {
     editingId,
     handleDeleteSelected,
     handleDuplicateSelected,
+    handleGroupSelected,
+    handleUngroupSelected,
     handleRedo,
     handleUndo,
     handleZoomBy,
