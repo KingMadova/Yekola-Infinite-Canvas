@@ -66,6 +66,11 @@ type InteractionState =
       baseSelectedIds: string[];
     }
   | {
+      mode: 'erase';
+      baseElements: CanvasElement[];
+      erasedIds: Set<string>;
+    }
+  | {
       mode: 'lasso';
       points: Point[];
       baseSelectedIds: string[];
@@ -612,6 +617,42 @@ export default function CanvasBoard({
 
       if (e.button !== 0) return;
 
+      if (activeTool === 'eraser') {
+        const baseElements = [...elementsRef.current];
+        const baseMap = new Map(baseElements.map((element) => [element.id, element]));
+        const tolerance = 10 / viewport.zoom;
+        const candidates = queryCanvasSpatialIndex(spatialIndex, {
+          x: worldPt.x - tolerance,
+          y: worldPt.y - tolerance,
+          width: tolerance * 2,
+          height: tolerance * 2,
+        });
+        let hit: CanvasElement | null = null;
+        for (let i = candidates.length - 1; i >= 0; i--) {
+          if (isPointInElement(worldPt, candidates[i], baseMap, tolerance)) {
+            hit = candidates[i];
+            break;
+          }
+        }
+        const erasedIds = new Set<string>();
+        if (hit) erasedIds.add(hit.id);
+        const next = baseElements
+          .filter((element) => !erasedIds.has(element.id))
+          .map((element) =>
+            element.type === 'connector'
+              ? {
+                  ...element,
+                  startBindingId: element.startBindingId && erasedIds.has(element.startBindingId) ? null : element.startBindingId,
+                  endBindingId: element.endBindingId && erasedIds.has(element.endBindingId) ? null : element.endBindingId,
+                }
+              : element
+          );
+        elementsRef.current = next;
+        if (hit) onElementsLiveUpdate(next);
+        interactionRef.current = { mode: 'erase', baseElements, erasedIds };
+        return;
+      }
+
       if (activeTool === 'lasso') {
         const baseSelectedIds = e.shiftKey ? selectedIds : [];
         if (!e.shiftKey) onSelectIds([]);
@@ -1068,6 +1109,41 @@ export default function CanvasBoard({
         return;
       }
 
+      if (state.mode === 'erase') {
+        const tolerance = 10 / currentVp.zoom;
+        const candidates = queryCanvasSpatialIndex(spatialIndex, {
+          x: worldPt.x - tolerance,
+          y: worldPt.y - tolerance,
+          width: tolerance * 2,
+          height: tolerance * 2,
+        }).filter((element) => !state.erasedIds.has(element.id));
+        const currentMap = new Map(elementsRef.current.map((element) => [element.id, element]));
+        let hit: CanvasElement | null = null;
+        for (let i = candidates.length - 1; i >= 0; i--) {
+          if (isPointInElement(worldPt, candidates[i], currentMap, tolerance)) {
+            hit = candidates[i];
+            break;
+          }
+        }
+        if (hit) {
+          state.erasedIds.add(hit.id);
+          const next = state.baseElements
+            .filter((element) => !state.erasedIds.has(element.id))
+            .map((element) =>
+              element.type === 'connector'
+                ? {
+                    ...element,
+                    startBindingId: element.startBindingId && state.erasedIds.has(element.startBindingId) ? null : element.startBindingId,
+                    endBindingId: element.endBindingId && state.erasedIds.has(element.endBindingId) ? null : element.endBindingId,
+                  }
+                : element
+            );
+          elementsRef.current = next;
+          onElementsLiveUpdate(next);
+        }
+        return;
+      }
+
       if (state.mode === 'lasso') {
         const last = state.points[state.points.length - 1];
         if (!last || Math.hypot(worldPt.x - last.x, worldPt.y - last.y) >= 3 / currentVp.zoom) {
@@ -1299,6 +1375,19 @@ export default function CanvasBoard({
       }
       setSnapTargetId(null);
       setMarqueeBox(null);
+
+      if (state.mode === 'erase') {
+        if (state.erasedIds.size > 0) {
+          onElementsCommit(
+            elementsRef.current,
+            selectedIds.filter((id) => !state.erasedIds.has(id))
+          );
+        } else {
+          onElementsLiveUpdate(state.baseElements);
+        }
+        interactionRef.current = { mode: 'idle' };
+        return;
+      }
 
       if (state.mode === 'lasso') {
         if (state.points.length >= 3) {
