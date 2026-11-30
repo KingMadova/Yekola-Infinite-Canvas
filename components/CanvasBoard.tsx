@@ -1304,29 +1304,34 @@ export default function CanvasBoard({
     if (!contextMenu?.elementId) return;
     const source = elementsRef.current.find((el) => el.id === contextMenu.elementId);
     if (!source) return;
+    const targets = source.groupId
+      ? elementsRef.current.filter((el) => el.groupId === source.groupId)
+      : [source];
     const offset = 24;
-    const clone: CanvasElement = {
-      ...source,
-      id: createId('context-dup'),
-      x: source.x + offset,
-      y: source.y + offset,
+    const idMap = new Map(targets.map((el) => [el.id, createId('context-dup')] as const));
+    const nextGroupId = source.groupId ? createId('group') : undefined;
+    const clones: CanvasElement[] = targets.map((el) => ({
+      ...el,
+      id: idMap.get(el.id)!,
+      x: el.x + offset,
+      y: el.y + offset,
       seed: createSeed(),
-      startPoint: source.startPoint
-        ? { x: source.startPoint.x + offset, y: source.startPoint.y + offset }
+      groupId: nextGroupId,
+      diagramGroupId: undefined,
+      startPoint: el.startPoint
+        ? { x: el.startPoint.x + offset, y: el.startPoint.y + offset }
         : undefined,
-      endPoint: source.endPoint
-        ? { x: source.endPoint.x + offset, y: source.endPoint.y + offset }
+      endPoint: el.endPoint
+        ? { x: el.endPoint.x + offset, y: el.endPoint.y + offset }
         : undefined,
-      connectorPoints: source.connectorPoints?.map((point) => ({
+      connectorPoints: el.connectorPoints?.map((point) => ({
         x: point.x + offset,
         y: point.y + offset,
       })),
-      groupId: source.groupId ? createId('group') : undefined,
-      diagramGroupId: undefined,
-      startBindingId: null,
-      endBindingId: null,
-    };
-    onElementsCommit([...elementsRef.current, clone], [clone.id]);
+      startBindingId: el.startBindingId ? idMap.get(el.startBindingId) ?? null : null,
+      endBindingId: el.endBindingId ? idMap.get(el.endBindingId) ?? null : null,
+    }));
+    onElementsCommit([...elementsRef.current, ...clones], clones.map((clone) => clone.id));
     closeContextMenu();
   }, [closeContextMenu, contextMenu, onElementsCommit]);
 
