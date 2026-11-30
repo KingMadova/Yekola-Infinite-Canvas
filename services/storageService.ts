@@ -616,6 +616,7 @@ const VALID_ELEMENT_TYPES = new Set<ElementType>([
   'icon',
   'table',
   'chart',
+  'embed',
 ]);
 
 const VALID_FILL_STYLES = new Set<FillStyle>(['pastel', 'solid', 'outline', 'hachure']);
@@ -862,6 +863,11 @@ export function validateCanvasDocumentPayload(rawJson: string): ValidatedImportP
         if (item.iconProvider === 'lucide' || item.iconProvider === 'koboyo') {
           base.iconProvider = item.iconProvider;
         }
+      } else if (elType === 'embed') {
+        if (typeof item.embedUrl !== 'string' || !isSafeExternalUrl(item.embedUrl)) {
+          return null;
+        }
+        base.embedUrl = item.embedUrl.slice(0, 2048);
       }
 
       sanitized.push(base);
