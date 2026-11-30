@@ -95,7 +95,7 @@ test('curved and multi-point connectors expose their route geometry', () => {
   assert.equal(curved.length, 21);
   assert.deepEqual(curved[0], start);
   assert.deepEqual(curved[curved.length - 1], end);
-  assert.notDeepEqual(curved[10], { x: 160, y: 100 });
+  assert.notDeepEqual(curved[5], { x: 85, y: 60 });
 
   const waypoints = [{ x: 120, y: 20 }, { x: 120, y: 180 }];
   assert.deepEqual(getConnectorPolyline(start, end, 'multi', waypoints), [
