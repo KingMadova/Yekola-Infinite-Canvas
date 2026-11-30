@@ -180,6 +180,22 @@ const MORE_SHAPES: { type: ShapeType; label: string; icon: React.ReactNode }[] =
   { type: 'swimlane', label: 'Couloir horizontal', icon: <Columns3 className="w-4 h-4" /> },
   { type: 'verticalSwimlane', label: 'Couloir vertical', icon: <Rows3 className="w-4 h-4" /> },
   { type: 'boundary', label: 'Frontière', icon: <SquareDashed className="w-4 h-4" /> },
+  { type: 'wireButton', label: 'Bouton wireframe', icon: <Square className="w-4 h-4" /> },
+  { type: 'wireInput', label: 'Champ de saisie', icon: <Type className="w-4 h-4" /> },
+  { type: 'wireCheckbox', label: 'Case à cocher', icon: <Check className="w-4 h-4" /> },
+  { type: 'wireRadio', label: 'Bouton radio', icon: <Circle className="w-4 h-4" /> },
+  { type: 'wireToggle', label: 'Interrupteur', icon: <Minus className="w-4 h-4" /> },
+  { type: 'wireDropdown', label: 'Liste déroulante', icon: <ChevronDown className="w-4 h-4" /> },
+  { type: 'wireCard', label: 'Carte UI', icon: <StickyNote className="w-4 h-4" /> },
+  { type: 'wireBadge', label: 'Badge UI', icon: <Star className="w-4 h-4" /> },
+  { type: 'wireProgress', label: 'Barre de progression', icon: <Grid className="w-4 h-4" /> },
+  { type: 'wireAlert', label: 'Alerte UI', icon: <AlertTriangle className="w-4 h-4" /> },
+  { type: 'wireNavbar', label: 'Barre de navigation', icon: <Menu className="w-4 h-4" /> },
+  { type: 'wireTabs', label: 'Onglets UI', icon: <ListEnd className="w-4 h-4" /> },
+  { type: 'wireAvatar', label: 'Avatar', icon: <Circle className="w-4 h-4" /> },
+  { type: 'wireImage', label: 'Image placeholder', icon: <ImageIcon className="w-4 h-4" /> },
+  { type: 'wireTextArea', label: 'Zone de texte', icon: <Type className="w-4 h-4" /> },
+  { type: 'wireModal', label: 'Fenêtre modale', icon: <Layers className="w-4 h-4" /> },
 ];
 
 export default function FloatingToolbars({
