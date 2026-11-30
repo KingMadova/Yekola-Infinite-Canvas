@@ -172,7 +172,11 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
                 : '';
               return (
                 <g key={item.label + index}>
-                  <path d={path} fill={palette[index % palette.length]} stroke={stroke} strokeWidth={1} />
+                  {item.value >= total && total > 0 ? (
+                    <circle cx={cx} cy={cy} r={radius} fill={palette[index % palette.length]} stroke={stroke} strokeWidth={1} />
+                  ) : (
+                    <path d={path} fill={palette[index % palette.length]} stroke={stroke} strokeWidth={1} />
+                  )}
                   <text
                     x={cx + Math.cos((startAngle + endAngle) / 2) * radius * 0.68}
                     y={cy + Math.sin((startAngle + endAngle) / 2) * radius * 0.68}
