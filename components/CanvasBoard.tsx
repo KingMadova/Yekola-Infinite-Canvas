@@ -16,6 +16,7 @@ import {
   screenToWorld,
   zoomAtPoint,
 } from '@/lib/geometry';
+import { getSafeExternalUrl } from '@/lib/richText';
 import {
   CanvasElement,
   DrawSubTool,
@@ -1459,6 +1460,20 @@ export default function CanvasBoard({
               >
                 Modifier le texte
               </button>
+              {getSafeExternalUrl(
+                elementsMap.get(contextMenu.elementId!)?.linkUrl
+              ) && (
+                <a
+                  href={getSafeExternalUrl(elementsMap.get(contextMenu.elementId!)?.linkUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  role="menuitem"
+                  onClick={closeContextMenu}
+                  className="koboyo-btn px-3 py-2 text-xs text-left text-blue-600 dark:text-blue-400 hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+                >
+                  Ouvrir le lien
+                </a>
+              )}
               <button
                 type="button"
                 role="menuitem"
