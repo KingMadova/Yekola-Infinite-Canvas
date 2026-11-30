@@ -53,7 +53,7 @@ interface CanvasBoardProps {
 
 type InteractionState =
   | { mode: 'idle' }
-  | { mode: 'pan'; startScreen: Point; initialPan: Point }
+  | { mode: 'pan'; startScreen: Point; initialPan: Point; button?: number; hasMoved?: boolean }
   | {
       mode: 'marquee';
       startWorld: Point;
@@ -289,6 +289,7 @@ export default function CanvasBoard({
     now: 0,
   });
   const interactionRef = useRef<InteractionState>({ mode: 'idle' });
+  const suppressContextMenuRef = useRef(false);
   const elementsRef = useRef(elements);
   const viewportRef = useRef(viewport);
   const moveRafRef = useRef<number | null>(null);
@@ -499,8 +500,17 @@ export default function CanvasBoard({
 
       const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
       const worldPt = screenToWorld(screenPt, viewport);
-      // Right-click is reserved for the context menu; do not capture its pointer.
-      if (e.button === 2) return;
+      if (e.button === 2) {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        interactionRef.current = {
+          mode: 'pan',
+          startScreen: screenPt,
+          initialPan: { x: viewport.panX, y: viewport.panY },
+          button: 2,
+          hasMoved: false,
+        };
+        return;
+      }
       e.currentTarget.setPointerCapture(e.pointerId);
 
       // Pan via middle click, Space+Drag, or Hand tool
@@ -859,6 +869,7 @@ export default function CanvasBoard({
       if (state.mode === 'pan') {
         const dx = screenPt.x - state.startScreen.x;
         const dy = screenPt.y - state.startScreen.y;
+        if (Math.hypot(dx, dy) > 4) state.hasMoved = true;
         const nextVp: ViewportState = {
           ...currentVp,
           panX: state.initialPan.x + dx,
@@ -1085,6 +1096,9 @@ export default function CanvasBoard({
         applyPointerMove(finalPt);
       }
 
+      if (state.mode === 'pan' && state.button === 2 && state.hasMoved) {
+        suppressContextMenuRef.current = true;
+      }
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
@@ -1148,6 +1162,10 @@ export default function CanvasBoard({
   const handleContextMenu = useCallback(
     (e: React.MouseEvent<SVGSVGElement>) => {
       e.preventDefault();
+      if (suppressContextMenuRef.current) {
+        suppressContextMenuRef.current = false;
+        return;
+      }
       if (editingId) {
         onStartEditing(null);
         return;
