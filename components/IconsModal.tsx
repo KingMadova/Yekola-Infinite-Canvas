@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { getIconProviderAdapter, ICON_PROVIDER_INFO } from '@/lib/iconRegistry';
 import type { IconProviderId } from '@/types/canvas';
@@ -18,10 +18,9 @@ export default function IconsModal({ open, onClose, onPickIcon }: IconsModalProp
   const activeProvider = getIconProviderAdapter(provider);
   const categories = activeProvider?.getCategories() ?? ['Tous'];
 
-  const filtered = useMemo(
-    () => activeProvider?.search(query, category) ?? [],
-    [activeProvider, category, query]
-  );
+  // The catalog is small enough to filter directly; this also avoids stale
+  // memo dependencies when a provider adapter is registered or replaced.
+  const filtered = activeProvider?.search(query, category) ?? [];
 
   if (!open) return null;
 
