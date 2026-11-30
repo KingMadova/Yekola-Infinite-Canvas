@@ -353,29 +353,44 @@ function WhiteboardWorkspace() {
   const handleDuplicateSelected = useCallback(() => {
     const currentBoard = activeBoardRef.current;
     if (!currentBoard || selectedIds.length === 0) return;
-    const clones: CanvasElement[] = [];
-    for (const el of currentBoard.elements) {
-      if (!selectedSet.has(el.id)) continue;
-      clones.push({
+    const selectedElements = currentBoard.elements.filter((el) => selectedSet.has(el.id));
+    const idMap = new Map(selectedElements.map((el) => [el.id, makeId('dup')]));
+    const groupIdMap = new Map<string, string>();
+    const clones = selectedElements.map((el) => {
+      let groupId: string | undefined;
+      if (el.groupId) {
+        groupId = groupIdMap.get(el.groupId);
+        if (!groupId) {
+          groupId = makeId('group');
+          groupIdMap.set(el.groupId, groupId);
+        }
+      }
+      return {
         ...el,
-        id: makeId('dup'),
+        id: idMap.get(el.id)!,
         x: el.x + 28,
         y: el.y + 28,
         seed: makeSeed(),
+        groupId,
+        diagramGroupId: undefined,
         startPoint: el.startPoint
           ? { x: el.startPoint.x + 28, y: el.startPoint.y + 28 }
           : undefined,
         endPoint: el.endPoint
           ? { x: el.endPoint.x + 28, y: el.endPoint.y + 28 }
           : undefined,
-        startBindingId: null,
-        endBindingId: null,
-      });
-    }
+        connectorPoints: el.connectorPoints?.map((point) => ({
+          x: point.x + 28,
+          y: point.y + 28,
+        })),
+        startBindingId: el.startBindingId ? idMap.get(el.startBindingId) ?? null : null,
+        endBindingId: el.endBindingId ? idMap.get(el.endBindingId) ?? null : null,
+      };
+    });
     if (clones.length > 0) {
       commitElements(
         [...currentBoard.elements, ...clones],
-        clones.map((c) => c.id)
+        clones.map((clone) => clone.id)
       );
     }
   }, [commitElements, selectedIds.length, selectedSet]);
