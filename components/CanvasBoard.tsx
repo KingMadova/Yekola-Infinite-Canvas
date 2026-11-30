@@ -935,21 +935,27 @@ export default function CanvasBoard({
 
         // Alt + Drag duplicates selected elements immediately
         if (e.altKey) {
-          const idMap = new Map<string, string>();
-          const clones: CanvasElement[] = [];
-          for (const selId of nextSelected) {
+          const idMap = new Map(
+            nextSelected
+              .filter((id) => elementsMap.has(id))
+              .map((id) => [id, createId('dup')] as const)
+          );
+          const clones: CanvasElement[] = nextSelected.flatMap((selId) => {
             const orig = elementsMap.get(selId);
-            if (!orig) continue;
-            const cloneId = createId('dup');
-            idMap.set(orig.id, cloneId);
-            clones.push({
+            const cloneId = idMap.get(selId);
+            if (!orig || !cloneId) return [];
+            return [{
               ...orig,
               id: cloneId,
               seed: createSeed(),
-              startBindingId: null,
-              endBindingId: null,
-            });
-          }
+              startBindingId: orig.startBindingId
+                ? idMap.get(orig.startBindingId) ?? null
+                : null,
+              endBindingId: orig.endBindingId
+                ? idMap.get(orig.endBindingId) ?? null
+                : null,
+            }];
+          });
           const combined = [...elementsRef.current, ...clones];
           const cloneIds = clones.map((c) => c.id);
           onSelectIds(cloneIds);
