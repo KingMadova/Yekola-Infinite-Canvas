@@ -11,6 +11,7 @@ import {
 import { CanvasIconSvg } from '@/lib/iconRegistry';
 import { generateElementPaths } from '@/lib/roughRenderer';
 import { CanvasElement, THEME_TOKENS, ThemeMode } from '@/lib/types';
+import { parseInlineMarkdown } from '@/lib/richText';
 
 interface PresentationModeProps {
   open: boolean;
@@ -210,12 +211,28 @@ export default function PresentationMode({
 
             const { paths } = el.type === 'text' ? { paths: [] } : generateElementPaths(el, theme, elementsMap);
             const lines = (el.text || '').split('\n');
-            const lineHeight = el.fontSize * 1.25;
-            const startY = el.height / 2 - (lines.length * lineHeight) / 2 + el.fontSize * 0.85;
+            const textAlign = el.textAlign ?? (el.type === 'text' ? 'left' : 'center');
+            const verticalAlign = el.verticalAlign ?? 'middle';
+            const textPadding = el.textPadding ?? 8;
+            const lineHeight = el.fontSize * (el.lineHeight ?? 1.25);
+            const totalTextH = lines.length * lineHeight;
+            const startY =
+              verticalAlign === 'top'
+                ? textPadding + el.fontSize * 0.85
+                : verticalAlign === 'bottom'
+                ? el.height - textPadding - totalTextH + el.fontSize * 0.85
+                : el.height / 2 - totalTextH / 2 + el.fontSize * 0.85;
             const textCenterX =
               el.type === 'queue'
                 ? (el.width - Math.min(18, el.width * 0.14)) / 2
                 : el.width / 2;
+            const textX =
+              textAlign === 'left'
+                ? textPadding
+                : textAlign === 'right'
+                ? el.width - textPadding
+                : textCenterX;
+            const textAnchor = textAlign === 'left' ? 'start' : textAlign === 'right' ? 'end' : 'middle';
 
             return (
               <g
@@ -237,16 +254,36 @@ export default function PresentationMode({
                 ))}
                 {el.text && (
                   <text
-                    x={textCenterX}
+                    x={textX}
                     y={startY}
-                    textAnchor="middle"
+                    textAnchor={textAnchor}
                     fill={stroke}
                     fontFamily={el.fontFamily}
                     fontSize={el.fontSize}
+                    fontWeight={el.bold ? 'bold' : undefined}
+                    fontStyle={el.italic ? 'italic' : undefined}
+                    letterSpacing={el.letterSpacing ?? 0}
+                    textDecoration={[
+                      el.underline ? 'underline' : null,
+                      el.strikethrough ? 'line-through' : null,
+                    ].filter(Boolean).join(' ') || undefined}
                   >
                     {lines.map((line, idx) => (
-                      <tspan key={idx} x={textCenterX} y={startY + idx * lineHeight}>
-                        {line || ' '}
+                      <tspan key={idx} x={textX} y={startY + idx * lineHeight}>
+                        {parseInlineMarkdown(line).map((run, runIndex) => (
+                          <tspan
+                            key={runIndex}
+                            fontWeight={run.bold || el.bold ? 'bold' : undefined}
+                            fontStyle={run.italic || el.italic ? 'italic' : undefined}
+                            textDecoration={[
+                              el.underline || run.underline ? 'underline' : null,
+                              el.strikethrough || run.strikethrough ? 'line-through' : null,
+                            ].filter(Boolean).join(' ') || undefined}
+                            fontFamily={run.code ? 'JetBrains Mono' : undefined}
+                          >
+                            {run.text || ' '}
+                          </tspan>
+                        ))}
                       </tspan>
                     ))}
                   </text>
