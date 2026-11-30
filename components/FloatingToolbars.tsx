@@ -581,6 +581,19 @@ export default function FloatingToolbars({
           <Grid className="w-4 h-4" />
         </button>
 
+        <button
+          type="button"
+          aria-label="Intégrer une page web"
+          title="Intégrer une page web"
+          onClick={() => {
+            closeLeftPopovers();
+            onSelectTool('embed');
+          }}
+          className={`${toolBtnBase} ${activeTool === 'embed' ? toolBtnActive : toolBtnIdle}`}
+        >
+          <Globe className="w-4 h-4" />
+        </button>
+
         {/* Draw (Pencil / Highlighter) */}
         <div className="relative">
           <button
