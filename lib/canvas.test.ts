@@ -7,6 +7,7 @@ import {
   getConnectorEndpoints,
   getConnectorMidpoint,
   getConnectorPolyline,
+  getElementBounds,
   getEdgeAnchorPoint,
   isPointInElement,
   screenToWorld,
@@ -20,6 +21,7 @@ import {
 import { CanvasElement, DEFAULT_STYLE, ShapeType } from './types';
 import { generateElementPaths } from './roughRenderer';
 import { parseInlineMarkdown } from './richText';
+import { buildCanvasSpatialIndex, queryCanvasSpatialIndex } from './spatialIndex';
 import { mergeDiagramElements, namespaceDiagramElements } from './diagramApply';
 import { compileDiagramToElements } from '../diagram/compiler';
 
@@ -43,6 +45,19 @@ function makeRect(id: string, x: number, y: number, width = 160, height = 80): C
     text: id,
   };
 }
+
+test('spatial index returns only intersecting elements in original z-order', () => {
+  const elements = [
+    makeRect('near-a', 0, 0),
+    makeRect('far', 1200, 1200),
+    makeRect('near-b', 80, 80),
+    makeRect('oversized', -10000, -10000, 20000, 20000),
+  ];
+  const bounds = new Map(elements.map((element) => [element.id, getElementBounds(element)] as const));
+  const index = buildCanvasSpatialIndex(elements, bounds, 128);
+  const visible = queryCanvasSpatialIndex(index, { x: 0, y: 0, width: 200, height: 200 });
+  assert.deepEqual(visible.map((element) => element.id), ['near-a', 'near-b', 'oversized']);
+});
 
 test('screenToWorld and worldToScreen are exact inverses', () => {
   const vp = { panX: 120, panY: -80, zoom: 1.5 };
