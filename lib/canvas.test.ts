@@ -275,6 +275,22 @@ test('Diagram-as-Code supports device frames and wireframe aliases', () => {
   ]);
 });
 
+test('Diagram-as-Code compiles chart directives into editable chart objects', () => {
+  const cases = [
+    { source: ['chart bar', 'January: 10', 'February: 20'].join('\n'), kind: 'bar' },
+    { source: ['chart line', 'January: 10', 'February: 20'].join('\n'), kind: 'line' },
+    { source: ['chart pie', 'January: 10', 'February: 20'].join('\n'), kind: 'pie' },
+  ] as const;
+
+  for (const item of cases) {
+    const elements = compileDiagramToElements(item.source);
+    assert.equal(elements.length, 1);
+    assert.equal(elements[0].type, 'chart');
+    assert.equal(elements[0].chartKind, item.kind);
+    assert.equal(elements[0].text, 'January\t10\nFebruary\t20');
+  }
+});
+
 test('inline Markdown parses safe text formatting without HTML', () => {
   const runs = parseInlineMarkdown('A **bold** *italic* __underlined__ ~~removed~~ `code`');
   assert.deepEqual(runs, [
