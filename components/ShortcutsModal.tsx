@@ -18,6 +18,7 @@ const SHORTCUT_GROUPS: {
       { label: 'Sélectionner', keys: ['V'] },
       { label: 'Main (déplacer le canevas)', keys: ['H'] },
       { label: 'Sélection au lasso', keys: ['Q'] },
+      { label: 'Badge d’étape numéroté', keys: ['B'] },
       { label: 'Rectangle', keys: ['R'] },
       { label: 'Ellipse', keys: ['O'] },
       { label: 'Connecteur / Flèche', keys: ['A'] },
