@@ -25,7 +25,25 @@ export type ShapeType =
   | 'bolt'
   | 'document'
   | 'predefinedProcess'
-  | 'manualInput';
+  | 'manualInput'
+  | 'checkbox'
+  | 'crossbox'
+  | 'arrowUp'
+  | 'arrowDown'
+  | 'arrowLeft'
+  | 'arrowRight'
+  | 'chevron'
+  | 'cube'
+  | 'actor'
+  | 'doubleCircle'
+  | 'card'
+  | 'delay'
+  | 'forkJoin'
+  | 'multiDocument'
+  | 'multiProcess'
+  | 'package'
+  | 'component'
+  | 'brace';
 
 export type ElementType =
   | ShapeType
