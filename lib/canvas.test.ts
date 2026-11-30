@@ -312,6 +312,22 @@ test('expanded native shape catalog produces SVG paths', () => {
     'swimlane',
     'verticalSwimlane',
     'boundary',
+    'wireButton',
+    'wireInput',
+    'wireCheckbox',
+    'wireRadio',
+    'wireToggle',
+    'wireDropdown',
+    'wireCard',
+    'wireBadge',
+    'wireProgress',
+    'wireAlert',
+    'wireNavbar',
+    'wireTabs',
+    'wireAvatar',
+    'wireImage',
+    'wireTextArea',
+    'wireModal',
   ];
 
   for (const type of shapeTypes) {
