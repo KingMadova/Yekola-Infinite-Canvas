@@ -54,7 +54,7 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - [x] Tableaux SVG natifs, redimensionnables et éditables via un contenu TSV.
 - [x] Graphiques barres, lignes et secteurs avec données TSV modifiables et type sélectionnable.
 - [x] Frames téléphone/tablette/navigateur/desktop, swimlanes et frontière.
-- [x] Composants wireframe natifs (bouton, input, checkbox, radio, toggle, dropdown, carte, badge, progression, alerte, navbar, tabs, avatar, image placeholder, textarea, modal).
+- [x] Composants wireframe natifs (bouton, input, checkbox, radio, toggle, dropdown, carte, badge, progression, alerte, navbar, tabs, avatar, image placeholder, textarea, modal) et badge d'étape numéroté.
 - [ ] Intégration web clairement signalée comme dépendante du réseau et non garantie hors ligne.
 - [x] Import local d'images avec persistance Blob et export autonome (fonction existante, conservée).
 
