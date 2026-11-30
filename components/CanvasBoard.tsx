@@ -528,14 +528,21 @@ export default function CanvasBoard({
   }, [activeEmbedId]);
 
   useEffect(() => {
-    const cancelLasso = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || interactionRef.current.mode !== 'lasso') return;
-      interactionRef.current = { mode: 'idle' };
-      setLassoPoints([]);
+    const cancelActiveGesture = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      const current = interactionRef.current;
+      if (current.mode === 'lasso') {
+        interactionRef.current = { mode: 'idle' };
+        setLassoPoints([]);
+      } else if (current.mode === 'erase') {
+        elementsRef.current = current.baseElements;
+        onElementsLiveUpdate(current.baseElements);
+        interactionRef.current = { mode: 'idle' };
+      }
     };
-    window.addEventListener('keydown', cancelLasso);
-    return () => window.removeEventListener('keydown', cancelLasso);
-  }, []);
+    window.addEventListener('keydown', cancelActiveGesture);
+    return () => window.removeEventListener('keydown', cancelActiveGesture);
+  }, [onElementsLiveUpdate]);
 
   useEffect(() => {
     const el = containerRef.current;
