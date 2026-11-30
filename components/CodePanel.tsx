@@ -6,6 +6,7 @@ import {
   compileDiagramToElements,
   serializeElementsToKoboyoCode,
 } from '@/diagram/compiler';
+import { parseDiagramSource, DiagramDiagnostic } from '@/diagram/parser';
 import { CanvasElement } from '@/types/canvas';
 import { namespaceDiagramElements } from '@/lib/diagramApply';
 
@@ -113,6 +114,7 @@ function CodePanelInner({
 }: CodePanelInnerProps) {
   const [code, setCode] = useState(() => serializeElementsToKoboyoCode(elements));
   const [appliedFlash, setAppliedFlash] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<DiagramDiagnostic[]>([]);
 
   useEffect(() => {
     if (!appliedFlash) return;
@@ -121,6 +123,8 @@ function CodePanelInner({
   }, [appliedFlash]);
 
   const handleApply = (sourceToCompile = code) => {
+    const ast = parseDiagramSource(sourceToCompile);
+    setDiagnostics(ast.diagnostics ?? []);
     const parsed = compileDiagramToElements(sourceToCompile);
     if (parsed.length > 0) {
       onApplyElements(namespaceDiagramElements(parsed, diagramGroupId));
@@ -176,16 +180,38 @@ function CodePanelInner({
       <textarea
         aria-label="Éditeur Diagram-as-Code"
         value={code}
-        onChange={(e) => setCode(e.target.value)}
+        onChange={(e) => {
+          const nextCode = e.target.value;
+          setCode(nextCode);
+          setDiagnostics(parseDiagramSource(nextCode).diagnostics ?? []);
+        }}
         spellCheck={false}
         className="flex-1 w-full p-4 bg-transparent resize-none outline-none text-xs leading-relaxed"
         style={{ fontFamily: '"JetBrains Mono", monospace' }}
       />
 
+      {diagnostics.length > 0 && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="max-h-28 overflow-y-auto px-4 py-2 border-t border-amber-500/20 bg-amber-500/5 text-[11px] space-y-1"
+        >
+          {diagnostics.map((diagnostic, index) => (
+            <p key={`${diagnostic.line}-${index}`}>
+              <span className="font-semibold">Ligne {diagnostic.line} :</span> {diagnostic.message}
+            </p>
+          ))}
+        </div>
+      )}
+
       <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-black/10 dark:border-white/10">
         <button
           type="button"
-          onClick={() => setCode(serializeElementsToKoboyoCode(elements))}
+          onClick={() => {
+            const nextCode = serializeElementsToKoboyoCode(elements);
+            setCode(nextCode);
+            setDiagnostics(parseDiagramSource(nextCode).diagnostics ?? []);
+          }}
           className="koboyo-btn px-3 py-1.5 text-xs font-medium hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
         >
           Synchroniser depuis le canevas
