@@ -818,6 +818,9 @@ function WhiteboardWorkspace() {
           case 'q':
             setActiveTool('lasso');
             break;
+          case 'b':
+            setActiveTool('stepBadge');
+            break;
           case 'r':
             setActiveTool('rectangle');
             break;
