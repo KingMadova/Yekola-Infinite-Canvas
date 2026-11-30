@@ -6,6 +6,7 @@ import { getConnectorMidpoint, resolveStrokeColor } from '@/lib/geometry';
 import { CanvasIconSvg } from '@/lib/iconRegistry';
 import { generateElementPaths } from '@/lib/roughRenderer';
 import { CanvasElement, ThemeMode } from '@/lib/types';
+import { parseInlineMarkdown } from '@/lib/richText';
 
 const EMPTY_ELEMENTS_MAP = new Map<string, CanvasElement>();
 
@@ -117,13 +118,32 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
   }
 
   const textLines = (el.text || '').split('\n');
-  const lineHeight = el.fontSize * 1.25;
+  const textAlign = el.textAlign ?? (el.type === 'text' ? 'left' : 'center');
+  const verticalAlign = el.verticalAlign ?? 'middle';
+  const textPadding = el.textPadding ?? 8;
+  const lineHeight = el.fontSize * (el.lineHeight ?? 1.25);
   const totalTextH = textLines.length * lineHeight;
-  const textStartY = el.height / 2 - totalTextH / 2 + el.fontSize * 0.85;
+  const textStartY =
+    verticalAlign === 'top'
+      ? textPadding + el.fontSize * 0.85
+      : verticalAlign === 'bottom'
+      ? el.height - textPadding - totalTextH + el.fontSize * 0.85
+      : el.height / 2 - totalTextH / 2 + el.fontSize * 0.85;
   const textCenterX =
     el.type === 'queue'
       ? (el.width - Math.min(18, el.width * 0.14)) / 2
       : el.width / 2;
+  const textX =
+    textAlign === 'left'
+      ? textPadding
+      : textAlign === 'right'
+      ? el.width - textPadding
+      : textCenterX;
+  const textAnchor = textAlign === 'left' ? 'start' : textAlign === 'right' ? 'end' : 'middle';
+  const baseDecorations = [
+    el.underline ? 'underline' : null,
+    el.strikethrough ? 'line-through' : null,
+  ].filter(Boolean).join(' ') || undefined;
 
   return (
     <g
@@ -146,17 +166,37 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
       ))}
       {!isEditing && el.text && (
         <text
-          x={textCenterX}
+          x={textX}
           y={textStartY}
-          textAnchor="middle"
+          textAnchor={textAnchor}
           fill={stroke}
           fontFamily={el.fontFamily}
           fontSize={el.fontSize}
+          fontWeight={el.bold ? 'bold' : undefined}
+          fontStyle={el.italic ? 'italic' : undefined}
+          textDecoration={baseDecorations}
+          letterSpacing={el.letterSpacing ?? 0}
           style={{ userSelect: 'none' }}
         >
           {textLines.map((line, i) => (
-            <tspan key={i} x={textCenterX} y={textStartY + i * lineHeight}>
-              {line || ' '}
+            <tspan key={i} x={textX} y={textStartY + i * lineHeight}>
+              {parseInlineMarkdown(line).map((run, runIndex) => {
+                const decorations = [
+                  el.underline || run.underline ? 'underline' : null,
+                  el.strikethrough || run.strikethrough ? 'line-through' : null,
+                ].filter(Boolean).join(' ') || undefined;
+                return (
+                  <tspan
+                    key={runIndex}
+                    fontWeight={run.bold || el.bold ? 'bold' : undefined}
+                    fontStyle={run.italic || el.italic ? 'italic' : undefined}
+                    textDecoration={decorations}
+                    fontFamily={run.code ? 'JetBrains Mono' : undefined}
+                  >
+                    {run.text || ' '}
+                  </tspan>
+                );
+              })}
             </tspan>
           ))}
         </text>
