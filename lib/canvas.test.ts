@@ -5,6 +5,7 @@ import {
   computeFitViewport,
   createLinkedShapeToRight,
   getConnectorEndpoints,
+  getConnectorMidpoint,
   getConnectorPolyline,
   getEdgeAnchorPoint,
   isPointInElement,
@@ -103,6 +104,13 @@ test('curved and multi-point connectors expose their route geometry', () => {
     ...waypoints,
     end,
   ]);
+});
+
+test('connector label midpoint follows total route length', () => {
+  const curved = getConnectorPolyline({ x: 10, y: 20 }, { x: 310, y: 180 }, 'curved');
+  const midpoint = getConnectorMidpoint(curved);
+  assert.ok(Math.abs(midpoint.x - 160) < 1);
+  assert.ok(Math.abs(midpoint.y - 100) < 1);
 });
 
 test('elbow connector polyline routes cleanly through midpoint', () => {
