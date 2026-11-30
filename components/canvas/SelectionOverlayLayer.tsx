@@ -3,7 +3,6 @@
 import React from 'react';
 import {
   getConnectorEndpoints,
-  getEdgeAnchorPoint,
   getElementBounds,
   getGroupBounds,
   ResizeHandle,
