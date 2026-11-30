@@ -77,8 +77,7 @@ export type ElementType =
   | 'image'
   | 'icon'
   | 'table'
-  | 'chart'
-  | 'embed';
+  | 'chart';
 
 export type ToolType =
   | 'select'
