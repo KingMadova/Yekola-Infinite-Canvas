@@ -105,7 +105,6 @@ const SHAPE_ALIAS_MAP: Record<string, ShapeType | 'text'> = {
   cube: 'cube',
   actor: 'actor',
   doublecircle: 'doubleCircle',
-  card: 'card',
   delay: 'delay',
   forkjoin: 'forkJoin',
   multidocument: 'multiDocument',
