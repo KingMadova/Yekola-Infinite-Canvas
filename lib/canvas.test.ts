@@ -19,6 +19,7 @@ import {
 import { CanvasElement, DEFAULT_STYLE, ShapeType } from './types';
 import { generateElementPaths } from './roughRenderer';
 import { mergeDiagramElements, namespaceDiagramElements } from './diagramApply';
+import { compileDiagramToElements } from '../diagram/compiler';
 
 function makeRect(id: string, x: number, y: number, width = 160, height = 80): CanvasElement {
   return {
@@ -191,6 +192,20 @@ test('Diagram-as-Code namespaces element IDs and connector bindings', () => {
   assert.equal(namespaced[2].startBindingId, 'diagram-x:node-a');
   assert.equal(namespaced[2].endBindingId, 'diagram-x:node-b');
 });
+test('Diagram-as-Code parses and compiles expanded shape aliases', () => {
+  const elements = compileDiagramToElements([
+    'flowchart',
+    'heartNode = Customer [heart, pink]',
+    'inputNode = Manual entry [manualInput, blue]',
+    'heartNode -> inputNode',
+  ].join('\n'));
+
+  const shapes = elements.filter((element) => element.type !== 'connector');
+  assert.equal(shapes.length, 2);
+  assert.equal(shapes[0].type, 'heart');
+  assert.equal(shapes[1].type, 'manualInput');
+});
+
 test('expanded native shape catalog produces SVG paths', () => {
   const shapeTypes: ShapeType[] = [
     'parallelogram',
