@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   applyResize,
   boundsIntersect,
-  findSnapTarget,
+  findSnapAnchor,
   getConnectorEndpoints,
   getConnectorMidpoint,
   getConnectorPolyline,
@@ -408,7 +408,7 @@ export default function CanvasBoard({
     [elements, elementBoundsMap]
   );
 
-  const findSnapTargetNear = useCallback(
+  const findSnapAnchorNear = useCallback(
     (point: Point, candidates: CanvasElement[], excludeIds?: Set<string>) => {
       const tolerance = 26;
       const nearbyIds = new Set(
@@ -419,7 +419,7 @@ export default function CanvasBoard({
           height: tolerance * 2,
         }).map((element) => element.id)
       );
-      return findSnapTarget(
+      return findSnapAnchor(
         point,
         candidates.filter((element) => nearbyIds.has(element.id)),
         excludeIds
@@ -852,7 +852,7 @@ export default function CanvasBoard({
 
       if (activeTool === 'connector') {
         const id = createId('conn');
-        const snapStart = findSnapTargetNear(worldPt, elementsRef.current);
+        const snapStart = findSnapAnchorNear(worldPt, elementsRef.current);
         const newConn: CanvasElement = {
           id,
           type: 'connector',
@@ -870,10 +870,12 @@ export default function CanvasBoard({
           fontFamily: styleDefaults.fontFamily,
           fontSize: 14,
           text: '',
-          startPoint: worldPt,
+          startPoint: snapStart?.point ?? worldPt,
           endPoint: worldPt,
-          startBindingId: snapStart?.id ?? null,
+          startBindingId: snapStart?.element.id ?? null,
           endBindingId: null,
+          startAnchorId: snapStart?.anchorId ?? null,
+          endAnchorId: null,
           connectorStyle: styleDefaults.connectorStyle,
         };
         const baseElements = [...elementsRef.current];
@@ -882,7 +884,7 @@ export default function CanvasBoard({
           mode: 'createConnector',
           elementId: id,
           startWorld: worldPt,
-          startBindingId: snapStart?.id ?? null,
+          startBindingId: snapStart?.element.id ?? null,
           baseElements,
         };
         return;
@@ -1076,7 +1078,7 @@ export default function CanvasBoard({
       drawSubTool,
       editingId,
       elementsMap,
-      findSnapTargetNear,
+      findSnapAnchorNear,
       getLocalScreenPoint,
       onElementsCommit,
       onElementsLiveUpdate,
@@ -1266,14 +1268,15 @@ export default function CanvasBoard({
       }
 
       if (state.mode === 'createConnector') {
-        const snap = findSnapTargetNear(worldPt, state.baseElements);
-        setSnapTargetId(snap?.id ?? null);
+        const snap = findSnapAnchorNear(worldPt, state.baseElements);
+        setSnapTargetId(snap?.element.id ?? null);
         const next = elementsRef.current.map((el) =>
           el.id === state.elementId
             ? {
                 ...el,
-                endPoint: worldPt,
-                endBindingId: snap?.id ?? null,
+                endPoint: snap?.point ?? worldPt,
+                endBindingId: snap?.element.id ?? null,
+                endAnchorId: snap?.anchorId ?? null,
                 width: worldPt.x - (el.startPoint?.x ?? el.x),
                 height: worldPt.y - (el.startPoint?.y ?? el.y),
               }
@@ -1300,21 +1303,23 @@ export default function CanvasBoard({
 
       if (state.mode === 'dragConnectorHandle') {
         state.hasMoved = true;
-        const snap = findSnapTargetNear(worldPt, state.initialElements, new Set([state.elementId]));
-        setSnapTargetId(snap?.id ?? null);
+        const snap = findSnapAnchorNear(worldPt, state.initialElements, new Set([state.elementId]));
+        setSnapTargetId(snap?.element.id ?? null);
         const next = state.initialElements.map((el) => {
           if (el.id !== state.elementId) return el;
           if (state.endpoint === 'start') {
             return {
               ...el,
-              startPoint: worldPt,
-              startBindingId: snap?.id ?? null,
+              startPoint: snap?.point ?? worldPt,
+              startBindingId: snap?.element.id ?? null,
+              startAnchorId: snap?.anchorId ?? null,
             };
           }
           return {
             ...el,
-            endPoint: worldPt,
-            endBindingId: snap?.id ?? null,
+            endPoint: snap?.point ?? worldPt,
+            endBindingId: snap?.element.id ?? null,
+            endAnchorId: snap?.anchorId ?? null,
           };
         });
         elementsRef.current = next;
@@ -1330,7 +1335,7 @@ export default function CanvasBoard({
         onElementsLiveUpdate(next);
       }
     },
-    [findSnapTargetNear, onElementsLiveUpdate, onSelectIds, spatialIndex]
+    [findSnapAnchorNear, onElementsLiveUpdate, onSelectIds, spatialIndex]
   );
 
   const handlePointerMove = useCallback(
