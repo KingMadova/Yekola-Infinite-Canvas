@@ -271,6 +271,149 @@ function getPolygonAnchorVertices(target: CanvasElement): Point[] | null {
   }
 }
 
+function sampleCubic(
+  p0: Point,
+  p1: Point,
+  p2: Point,
+  p3: Point,
+  steps = 12
+): Point[] {
+  const points: Point[] = [];
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const mt = 1 - t;
+    points.push({
+      x: mt ** 3 * p0.x + 3 * mt ** 2 * t * p1.x + 3 * mt * t ** 2 * p2.x + t ** 3 * p3.x,
+      y: mt ** 3 * p0.y + 3 * mt ** 2 * t * p1.y + 3 * mt * t ** 2 * p2.y + t ** 3 * p3.y,
+    });
+  }
+  return points;
+}
+
+function sampleQuadratic(
+  p0: Point,
+  p1: Point,
+  p2: Point,
+  steps = 8
+): Point[] {
+  const points: Point[] = [];
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const mt = 1 - t;
+    points.push({
+      x: mt * mt * p0.x + 2 * mt * t * p1.x + t * t * p2.x,
+      y: mt * mt * p0.y + 2 * mt * t * p1.y + t * t * p2.y,
+    });
+  }
+  return points;
+}
+
+/** Sampled outlines for curved shapes whose bounds are too coarse for connector snapping. */
+function getCurvedAnchorVertices(target: CanvasElement): Point[] | null {
+  const { x, y, width: w, height: h } = target;
+  const point = (px: number, py: number): Point => ({ x: x + px, y: y + py });
+  const outline: Point[] = [];
+  const appendCubic = (
+    from: Point,
+    c1: Point,
+    c2: Point,
+    to: Point
+  ) => outline.push(...sampleCubic(from, c1, c2, to));
+  const appendQuadratic = (from: Point, control: Point, to: Point) =>
+    outline.push(...sampleQuadratic(from, control, to));
+
+  switch (target.type) {
+    case 'star': {
+      for (let i = 0; i < 10; i++) {
+        const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+        const radiusX = i % 2 === 0 ? w * 0.48 : w * 0.21;
+        const radiusY = i % 2 === 0 ? h * 0.48 : h * 0.21;
+        outline.push(point(w / 2 + Math.cos(angle) * radiusX, h / 2 + Math.sin(angle) * radiusY));
+      }
+      return outline;
+    }
+    case 'heart': {
+      const p0 = point(w / 2, h * 0.9);
+      const p1 = point(w * 0.08, h * 0.29);
+      outline.push(p0);
+      appendCubic(p0, point(w * 0.38, h * 0.79), point(w * 0.04, h * 0.54), p1);
+      const p2 = point(w / 2, h * 0.27);
+      appendCubic(p1, point(w * 0.12, h * 0.02), point(w * 0.42, h * 0.02), p2);
+      const p3 = point(w * 0.92, h * 0.29);
+      appendCubic(p2, point(w * 0.58, h * 0.02), point(w * 0.88, h * 0.02), p3);
+      appendCubic(p3, point(w * 0.96, h * 0.54), point(w * 0.62, h * 0.79), p0);
+      return outline;
+    }
+    case 'cloud': {
+      const p0 = point(w * 0.25, h * 0.78);
+      const p1 = point(w * 0.16, h * 0.46);
+      outline.push(p0);
+      appendCubic(p0, point(w * 0.08, h * 0.78), point(w * 0.04, h * 0.56), p1);
+      const p2 = point(w * 0.45, h * 0.22);
+      appendCubic(p1, point(w * 0.12, h * 0.25), point(w * 0.30, h * 0.14), p2);
+      const p3 = point(w * 0.80, h * 0.32);
+      appendCubic(p2, point(w * 0.54, h * 0.08), point(w * 0.76, h * 0.12), p3);
+      const p4 = point(w * 0.84, h * 0.74);
+      appendCubic(p3, point(w * 0.94, h * 0.36), point(w * 0.96, h * 0.62), p4);
+      const p5 = point(w * 0.55, h * 0.80);
+      appendCubic(p4, point(w * 0.82, h * 0.82), point(w * 0.68, h * 0.84), p5);
+      appendCubic(p5, point(w * 0.44, h * 0.84), point(w * 0.33, h * 0.82), p0);
+      return outline;
+    }
+    case 'speechBubble': {
+      const radius = Math.min(18, w * 0.14, h * 0.18);
+      const bodyHeight = h * 0.78;
+      let current = point(radius, 0);
+      outline.push(current);
+      const topRight = point(w - radius, 0);
+      outline.push(topRight);
+      let next = point(w, radius);
+      appendQuadratic(topRight, point(w, 0), next);
+      current = next;
+      next = point(w, bodyHeight - radius);
+      outline.push(next);
+      const bottomRight = point(w - radius, bodyHeight);
+      appendQuadratic(next, point(w, bodyHeight), bottomRight);
+      outline.push(point(w * 0.38, bodyHeight), point(w * 0.18, h), point(w * 0.22, bodyHeight), point(radius, bodyHeight));
+      next = point(0, bodyHeight - radius);
+      appendQuadratic(point(radius, bodyHeight), point(0, bodyHeight), next);
+      outline.push(point(0, radius));
+      appendQuadratic(point(0, radius), point(0, 0), point(radius, 0));
+      return outline;
+    }
+    case 'cylinder': {
+      const ry = Math.min(18, h * 0.16);
+      outline.push(point(0, ry), point(0, h - ry));
+      for (let i = 1; i <= 12; i++) {
+        const angle = Math.PI - (Math.PI * i) / 12;
+        outline.push(point(w / 2 + Math.cos(angle) * (w / 2), h - ry + Math.sin(angle) * ry));
+      }
+      outline.push(point(w, ry));
+      for (let i = 1; i <= 12; i++) {
+        const angle = -(Math.PI * i) / 12;
+        outline.push(point(w / 2 + Math.cos(angle) * (w / 2), ry + Math.sin(angle) * ry));
+      }
+      return outline;
+    }
+    case 'queue': {
+      const rx = Math.min(18, w * 0.14);
+      outline.push(point(rx, 0), point(w - rx, 0));
+      for (let i = 1; i <= 12; i++) {
+        const angle = -Math.PI / 2 + (Math.PI * i) / 12;
+        outline.push(point(w - rx + Math.cos(angle) * rx, h / 2 + Math.sin(angle) * (h / 2)));
+      }
+      outline.push(point(rx, h));
+      for (let i = 1; i <= 12; i++) {
+        const angle = Math.PI / 2 + (Math.PI * i) / 12;
+        outline.push(point(rx + Math.cos(angle) * rx, h / 2 + Math.sin(angle) * (h / 2)));
+      }
+      return outline;
+    }
+    default:
+      return null;
+  }
+}
+
 export function getEdgeAnchorPoint(target: CanvasElement, toward: Point): Point {
   const cx = target.x + target.width / 2;
   const cy = target.y + target.height / 2;
@@ -343,8 +486,8 @@ export function getEdgeAnchorPoint(target: CanvasElement, toward: Point): Point 
       x: cx + ldx * scale,
       y: cy + ldy * scale,
     };
-  } else if (getPolygonAnchorVertices(target)) {
-    const vertices = getPolygonAnchorVertices(target)!;
+  } else if (getPolygonAnchorVertices(target) || getCurvedAnchorVertices(target)) {
+    const vertices = getPolygonAnchorVertices(target) ?? getCurvedAnchorVertices(target)!;
     let bestT = Infinity;
     for (let i = 0; i < vertices.length; i++) {
       const a = vertices[i];
