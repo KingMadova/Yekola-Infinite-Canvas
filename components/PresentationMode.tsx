@@ -421,42 +421,6 @@ export default function PresentationMode({
             }
 
             if (el.type === 'embed') {
-              const embedUrl = getSafeEmbedUrl(el.embedUrl);
-              const host = embedUrl ? new URL(embedUrl).hostname : 'Adresse invalide';
-              return (
-                <g key={el.id} transform={transform} opacity={el.opacity ?? 1}>
-                  <rect
-                    width={el.width}
-                    height={el.height}
-                    rx={12}
-                    fill={theme === 'light' ? '#F8FAFC' : '#27272A'}
-                    stroke={stroke}
-                    strokeWidth={el.strokeWidth}
-                  />
-                  <path
-                    d={`M 12 0 H ${el.width - 12} Q ${el.width} 0 ${el.width} 12 V 38 H 0 V 12 Q 0 0 12 0 Z`}
-                    fill={theme === 'light' ? '#E2E8F0' : '#3F3F46'}
-                  />
-                  <circle cx={16} cy={19} r={4} fill="#EF4444" />
-                  <circle cx={29} cy={19} r={4} fill="#F59E0B" />
-                  <circle cx={42} cy={19} r={4} fill="#22C55E" />
-                  <text x={el.width - 12} y={23} textAnchor="end" fontSize={11} fill={stroke}>
-                    APERÇU WEB
-                  </text>
-                  <text x={16} y={Math.min(el.height - 52, 92)} fontSize={Math.max(14, el.fontSize)} fontWeight="600" fill={stroke}>
-                    {el.text || host}
-                  </text>
-                  <text x={16} y={Math.min(el.height - 28, 122)} fontSize={12} fill={stroke} opacity={0.75}>
-                    {host}
-                  </text>
-                  <text x={16} y={el.height - 12} fontSize={10} fill={stroke} opacity={0.65}>
-                    Contenu externe · Connexion Internet requise
-                  </text>
-                </g>
-              );
-            }
-
-            if (el.type === 'embed') {
               const safeEmbedUrl = getSafeEmbedUrl(el.embedUrl);
               const embedFill = resolveFillColor(el.fillColor, el.fillStyle, theme) ?? (theme === 'dark' ? '#202124' : '#FFFFFF');
               return (
@@ -474,7 +438,6 @@ export default function PresentationMode({
                   {safeEmbedUrl ? (
                     <foreignObject x={2} y={2} width={Math.max(0, el.width - 4)} height={Math.max(0, el.height - 4)}>
                       <div
-                        xmlns="http://www.w3.org/1999/xhtml"
                         style={{ width: '100%', height: '100%', overflow: 'hidden', pointerEvents: 'auto' }}
                       >
                         <iframe
