@@ -275,7 +275,6 @@ function compileTreeLayout(ast: DiagramAST, orientation: 'top-down' | 'radial'):
 }
 
 function compileChart(ast: DiagramAST): CanvasElement[] {
-  const result: CanvasElement[] = [];
   const items = ast.nodes.filter((n) => typeof n.numericValue === 'number');
   if (items.length === 0) return [];
 
@@ -299,8 +298,6 @@ function compileChart(ast: DiagramAST): CanvasElement[] {
     text: items.map((item) => `${item.label}\\t${item.numericValue ?? 0}`).join('\\n'),
     chartKind,
   }];
-
-
 }
 
 export function compileDiagramToElements(source: string): CanvasElement[] {
