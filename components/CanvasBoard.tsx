@@ -1351,7 +1351,7 @@ export default function CanvasBoard({
 
       interactionRef.current = { mode: 'idle' };
     },
-    [applyPointerMove, onElementsCommit, onElementsLiveUpdate, onToolResetToSelect, selectedIds]
+    [applyPointerMove, onElementsCommit, onElementsLiveUpdate, onSelectIds, onToolResetToSelect, selectedIds]
   );
 
   const handleContextMenu = useCallback(
