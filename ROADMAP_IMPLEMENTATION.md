@@ -89,5 +89,5 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - P2 : connecteurs courbes et multi-points, insertion/déplacement de waypoints, midpoint de libellé basé sur la longueur du trajet.
 - P3 : Markdown inline sûr, styles de texte, alignements, marges, espacement, opacité, géométrie et URL HTTP(S) ; champs conservés à l'import JSON.
 - P4 : tableaux, graphiques, frames appareils/navigateur, swimlanes et composants wireframe ajoutés ; embed web reste à réaliser.
-- P5 : alias de formes étendus et mise à jour ciblée des groupes de diagramme déjà en place ; validation DSL, BPMN, wireframe et machine à états restent à approfondir.
+- P5 : chart DSL compile vers un objet graphique éditable et se sérialise en retour ; alias BPMN/state-machine/wireframe ajoutés ; tableaux et diagrammes complexes multi-types restent à approfondir.
 - P6 : raccourcis de groupement et de formatage documentés ; vérification PWA/offline et tests finaux encore à faire.
