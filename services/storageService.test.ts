@@ -328,6 +328,16 @@ test('validateAndMaterializeImportedJson imports valid board and materializes im
         height: 64,
         imageDataUrl: pngDataUrl,
       },
+      {
+        id: 'embed1',
+        type: 'embed',
+        x: 420,
+        y: 100,
+        width: 480,
+        height: 300,
+        embedUrl: 'https://www.youtube-nocookie.com/embed/AbCdEf12345',
+        text: 'Vidéo importée',
+      },
     ],
   });
 
@@ -336,7 +346,7 @@ test('validateAndMaterializeImportedJson imports valid board and materializes im
   assert.equal(imported.board.title, 'Import Validé');
   assert.equal(imported.theme, 'dark');
   assert.equal(imported.showGrid, false);
-  assert.equal(imported.board.elements.length, 2);
+  assert.equal(imported.board.elements.length, 3);
 
   const importedImg = imported.board.elements[1];
   assert.ok(importedImg.assetId);
@@ -346,4 +356,8 @@ test('validateAndMaterializeImportedJson imports valid board and materializes im
   assert.ok(storedAsset);
   assert.equal(storedAsset.boardId, imported.board.id);
   assert.ok(storedAsset.blob.size > 0);
+
+  const importedEmbed = imported.board.elements[2];
+  assert.equal(importedEmbed.type, 'embed');
+  assert.equal(importedEmbed.embedUrl, 'https://www.youtube-nocookie.com/embed/AbCdEf12345');
 });
