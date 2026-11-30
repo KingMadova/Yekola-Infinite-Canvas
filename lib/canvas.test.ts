@@ -115,6 +115,33 @@ test('edge anchor snapping attaches connector to rectangle and ellipse boundarie
   assert.equal(Math.round(apexEdge.y), 100);
 });
 
+test('connector anchors follow curved shape outlines instead of their bounding boxes', () => {
+  const base = makeRect('anchor-target', 100, 100, 200, 100);
+  const centerY = base.y + base.height / 2;
+  const rightward = { x: base.x + base.width + 300, y: centerY };
+
+  for (const type of ['star', 'heart', 'cloud'] as const) {
+    const shape: CanvasElement = { ...base, id: type, type };
+    const anchor = getEdgeAnchorPoint(shape, rightward);
+    assert.ok(
+      anchor.x < base.x + base.width - 1,
+      `${type} anchor should follow its curved/indented outline, not the right bounding-box edge`
+    );
+    assert.ok(anchor.x > base.x + base.width * 0.65);
+    assert.ok(Math.abs(anchor.y - centerY) < 1e-6);
+  }
+
+  const diagonalTarget = { x: base.x + base.width + 300, y: base.y + 20 };
+  const cylinder: CanvasElement = { ...base, id: 'cylinder', type: 'cylinder' };
+  const cylinderAnchor = getEdgeAnchorPoint(cylinder, diagonalTarget);
+  assert.ok(Math.abs(cylinderAnchor.x - (base.x + base.width)) < 1e-6);
+
+  const queue: CanvasElement = { ...base, id: 'queue', type: 'queue' };
+  const queueAnchor = getEdgeAnchorPoint(queue, diagonalTarget);
+  assert.ok(queueAnchor.x < base.x + base.width - 0.1);
+  assert.ok(queueAnchor.x > base.x + base.width - 20);
+});
+
 test('curved and multi-point connectors expose their route geometry', () => {
   const start = { x: 10, y: 20 };
   const end = { x: 310, y: 180 };
