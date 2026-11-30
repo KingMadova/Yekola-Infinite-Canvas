@@ -1536,6 +1536,24 @@ export default function FloatingToolbars({
                   </div>
                 )}
 
+                {primarySelected.type === 'embed' && (
+                  <div>
+                    <label className="text-xs font-medium mb-1.5 block opacity-70">Adresse de la page à intégrer</label>
+                    <input
+                      type="url"
+                      defaultValue={primarySelected.embedUrl ?? ''}
+                      placeholder="https://exemple.com"
+                      onBlur={(event) => {
+                        onUpdateSelectedStyle({
+                          embedUrl: getSafeExternalUrl(event.currentTarget.value) ?? '',
+                        });
+                      }}
+                      className="w-full rounded-lg border border-black/10 dark:border-white/10 bg-transparent px-2.5 py-2 text-xs outline-none focus:ring-2 focus:ring-blue-500/40"
+                    />
+                    <p className="text-[10px] opacity-55 mt-1">Certaines pages interdisent l'affichage dans une iframe. Dans ce cas, ouvre le lien depuis le menu contextuel.</p>
+                  </div>
+                )}
+
                 {primarySelected.type === 'table' && (
                   <p className="text-[10px] opacity-55">
                     Double-clique sur le tableau pour modifier son contenu : une ligne par rangée, les cellules séparées par une tabulation.
