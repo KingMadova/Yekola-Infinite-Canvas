@@ -801,6 +801,9 @@ export function validateCanvasDocumentPayload(rawJson: string): ValidatedImportP
       if (typeof item.linkUrl === 'string' && isSafeExternalUrl(item.linkUrl)) {
         base.linkUrl = item.linkUrl.slice(0, 2048);
       }
+      if (typeof item.embedUrl === 'string' && isSafeExternalUrl(item.embedUrl)) {
+        base.embedUrl = item.embedUrl.slice(0, 2048);
+      }
       if (item.chartKind === 'bar' || item.chartKind === 'line' || item.chartKind === 'pie') {
         base.chartKind = item.chartKind;
       }
