@@ -511,6 +511,19 @@ export default function FloatingToolbars({
           <Grid className="w-4 h-4" />
         </button>
 
+        <button
+          type="button"
+          aria-label="Insérer un graphique"
+          title="Insérer un graphique"
+          onClick={() => {
+            closeLeftPopovers();
+            onSelectTool('chart');
+          }}
+          className={`${toolBtnBase} ${activeTool === 'chart' ? toolBtnActive : toolBtnIdle}`}
+        >
+          <Grid className="w-4 h-4" />
+        </button>
+
         {/* Draw (Pencil / Highlighter) */}
         <div className="relative">
           <button
