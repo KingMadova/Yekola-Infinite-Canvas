@@ -98,6 +98,7 @@ interface FloatingToolbarsProps {
   codeOpen: boolean;
   saveStatus: SaveStatus;
   isOnline: boolean;
+  presentationOpen: boolean;
   boardsCount: number;
   isInstallable: boolean;
   isInstalled: boolean;
@@ -215,6 +216,7 @@ export default function FloatingToolbars({
   codeOpen,
   saveStatus,
   isOnline,
+  presentationOpen,
   boardsCount,
   isInstallable,
   isInstalled,
@@ -324,6 +326,7 @@ export default function FloatingToolbars({
   };
 
   useEffect(() => {
+    if (presentationOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== 'w' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
         return;
@@ -341,7 +344,7 @@ export default function FloatingToolbars({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [presentationOpen]);
 
   const canShowInstall = !isInstalled && (isInstallable || isIOS);
 
