@@ -58,6 +58,7 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - [x] Composants wireframe natifs (bouton, input, checkbox, radio, toggle, dropdown, carte, badge, progression, alerte, navbar, tabs, avatar, image placeholder, textarea, modal) et badge d'étape numéroté.
 - [x] Intégration web via iframe sandboxée, URL HTTP(S) validée, normalisation YouTube/Maps ; sites qui bloquent l'iframe et accès hors ligne restent dépendants du site.
 - [x] Sélection libre au lasso avec intersections de formes et de trajets de connecteurs ; raccourci Q.
+- [x] Gomme par glisser-déposer avec suppression groupée en une seule étape undo ; raccourci E et restauration par Échap.
 - [x] Import local d'images avec persistance Blob et export autonome (fonction existante, conservée).
 
 **Critère de sortie :** les objets avancés sont manipulables comme des éléments natifs et ne disparaissent pas lors d'un cycle sauvegarde/export/import.
@@ -90,6 +91,6 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - P1 : catalogue de formes étendu, registre, menu contextuel et barre de propriétés filtrée selon le type livrés ; ancres échantillonnées ajoutées pour plusieurs contours courbes, d'autres formes organiques restent à valider.
 - P2 : connecteurs courbes et multi-points, insertion/déplacement de waypoints, midpoint de libellé, flèches début/fin et prévisualisation des ancres cardinales au survol ; validation complète des contours après resize/rotation encore à faire.
 - P3 : Markdown inline sûr, styles de texte, alignements, marges, espacement, opacité, géométrie et URL HTTP(S) ; champs conservés à l'import JSON.
-- P4 : tableaux, graphiques, frames appareils/navigateur, swimlanes, composants wireframe, sélection au lasso et aperçu web sandboxé ajoutés ; le contenu iframe n'est pas garanti hors ligne.
+- P4 : tableaux, graphiques, frames appareils/navigateur, swimlanes, composants wireframe, sélection au lasso, gomme et aperçu web sandboxé ajoutés ; le contenu iframe n'est pas garanti hors ligne.
 - P5 : référence DSL détaillée, diagnostics ligne par ligne, validation des blocs, alias BPMN/state-machine/wireframe, compilation chart vers objet éditable et sérialisation chart/flowchart ; synchronisation ciblée des groupes conservée. Aller-retour multi-types reste incomplet.
 - P6 : raccourcis de groupement et de formatage documentés ; vérification PWA/offline et tests finaux encore à faire.
