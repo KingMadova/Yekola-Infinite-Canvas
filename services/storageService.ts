@@ -617,6 +617,7 @@ const VALID_ELEMENT_TYPES = new Set<ElementType>([
   'table',
   'chart',
   'embed',
+  'comment',
 ]);
 
 const VALID_FILL_STYLES = new Set<FillStyle>(['pastel', 'solid', 'outline', 'hachure']);
@@ -871,6 +872,8 @@ export function validateCanvasDocumentPayload(rawJson: string): ValidatedImportP
           return null;
         }
         base.embedUrl = item.embedUrl.slice(0, 2048);
+      } else if (elType === 'comment') {
+        base.commentResolved = item.commentResolved === true;
       }
 
       sanitized.push(base);
