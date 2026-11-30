@@ -1,4 +1,5 @@
 import React from 'react';
+import type { IconProviderId } from '@/types/canvas';
 import {
   Activity,
   AlertTriangle,
@@ -115,21 +116,87 @@ export const ICON_CATALOG: IconEntry[] = [
   { name: 'Home', label: 'Accueil', category: 'Divers', Component: Home },
 ];
 
+
+/**
+ * Provider metadata is deliberately separate from icon assets. A provider can be
+ * enabled by registering a local adapter without changing canvas rendering or
+ * persistence. Koboyo remains unregistered until written permission covers this
+ * whiteboard/diagram use case.
+ */
+export interface IconProviderInfo {
+  id: IconProviderId;
+  label: string;
+  description: string;
+  enabled: boolean;
+}
+
+export interface IconProviderAdapter {
+  id: IconProviderId;
+  search: (query: string, category: string) => IconEntry[];
+  resolve: (name: string) => IconEntry | undefined;
+  getCategories: () => string[];
+}
+
+export const ICON_PROVIDER_INFO: IconProviderInfo[] = [
+  {
+    id: 'lucide',
+    label: 'Lucide',
+    description: 'Icônes locales incluses dans Yekola',
+    enabled: true,
+  },
+  {
+    id: 'koboyo',
+    label: 'Koboyo',
+    description: 'Disponible après autorisation écrite pour Yekola',
+    enabled: false,
+  },
+];
+
+const lucideProvider: IconProviderAdapter = {
+  id: 'lucide',
+  search: (query, category) => {
+    const normalized = query.trim().toLocaleLowerCase();
+    return ICON_CATALOG.filter((item) => {
+      const categoryMatches = category === 'Tous' || item.category === category;
+      const queryMatches =
+        !normalized ||
+        item.label.toLocaleLowerCase().includes(normalized) ||
+        item.name.toLocaleLowerCase().includes(normalized) ||
+        item.category.toLocaleLowerCase().includes(normalized);
+      return categoryMatches && queryMatches;
+    });
+  },
+  resolve: (name) => ICON_CATALOG.find((item) => item.name === name),
+  getCategories: () => ['Tous', ...new Set(ICON_CATALOG.map((item) => item.category))],
+};
+
+export const ICON_PROVIDER_ADAPTERS: Partial<Record<IconProviderId, IconProviderAdapter>> = {
+  lucide: lucideProvider,
+};
+
+export function getIconProviderAdapter(
+  provider: IconProviderId = 'lucide'
+): IconProviderAdapter | undefined {
+  return ICON_PROVIDER_ADAPTERS[provider];
+}
+
 export const ICON_MAP: Record<string, LucideIcon> = Object.fromEntries(
   ICON_CATALOG.map((entry) => [entry.name, entry.Component])
 );
 
 export function CanvasIconSvg({
   name,
+  provider = 'lucide',
   size,
   color,
   strokeWidth = 2,
 }: {
   name?: string;
+  provider?: IconProviderId;
   size: number;
   color: string;
   strokeWidth?: number;
 }) {
-  const Icon = (name && ICON_MAP[name]) || Box;
+  const Icon = (name && getIconProviderAdapter(provider)?.resolve(name)?.Component) || Box;
   return <Icon width={size} height={size} color={color} strokeWidth={strokeWidth} />;
 }
