@@ -45,6 +45,8 @@ export function resolveFillColor(
 }
 
 export function getElementBounds(el: CanvasElement): Bounds {
+  let bounds: Bounds;
+
   if (el.type === 'connector') {
     const p1 = el.startPoint ?? { x: el.x, y: el.y };
     const p2 = el.endPoint ?? { x: el.x + el.width, y: el.y + el.height };
@@ -61,6 +63,7 @@ export function getElementBounds(el: CanvasElement): Bounds {
       height: Math.max(12, maxY - minY),
     };
   }
+
   if (el.type === 'freehand' && el.points && el.points.length > 0) {
     let minX = Infinity;
     let minY = Infinity;
@@ -79,44 +82,50 @@ export function getElementBounds(el: CanvasElement): Bounds {
       height: Math.max(8, maxY - minY),
     };
   }
-  return {
+
+  bounds = {
     x: el.x,
     y: el.y,
     width: el.width,
     height: el.height,
   };
+
+  if (!el.angle) return bounds;
+
+  // Return the axis-aligned bounds of the rotated element. This is used by
+  // viewport culling and the spatial index, so an unrotated box is not safe.
+  const center = {
+    x: bounds.x + bounds.width / 2,
+    y: bounds.y + bounds.height / 2,
+  };
+  const corners = [
+    rotatePoint({ x: bounds.x, y: bounds.y }, center, el.angle),
+    rotatePoint({ x: bounds.x + bounds.width, y: bounds.y }, center, el.angle),
+    rotatePoint({ x: bounds.x + bounds.width, y: bounds.y + bounds.height }, center, el.angle),
+    rotatePoint({ x: bounds.x, y: bounds.y + bounds.height }, center, el.angle),
+  ];
+  const minX = Math.min(...corners.map((point) => point.x));
+  const minY = Math.min(...corners.map((point) => point.y));
+  const maxX = Math.max(...corners.map((point) => point.x));
+  const maxY = Math.max(...corners.map((point) => point.y));
+
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
 export function getGroupBounds(elements: CanvasElement[]): Bounds | null {
   if (elements.length === 0) return null;
+
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
 
   for (const el of elements) {
-    const b = getElementBounds(el);
-    if (el.angle && el.type !== 'connector') {
-      const cx = b.x + b.width / 2;
-      const cy = b.y + b.height / 2;
-      const corners = [
-        rotatePoint({ x: b.x, y: b.y }, { x: cx, y: cy }, el.angle),
-        rotatePoint({ x: b.x + b.width, y: b.y }, { x: cx, y: cy }, el.angle),
-        rotatePoint({ x: b.x + b.width, y: b.y + b.height }, { x: cx, y: cy }, el.angle),
-        rotatePoint({ x: b.x, y: b.y + b.height }, { x: cx, y: cy }, el.angle),
-      ];
-      for (const c of corners) {
-        minX = Math.min(minX, c.x);
-        minY = Math.min(minY, c.y);
-        maxX = Math.max(maxX, c.x);
-        maxY = Math.max(maxY, c.y);
-      }
-    } else {
-      minX = Math.min(minX, b.x);
-      minY = Math.min(minY, b.y);
-      maxX = Math.max(maxX, b.x + b.width);
-      maxY = Math.max(maxY, b.y + b.height);
-    }
+    const bounds = getElementBounds(el);
+    minX = Math.min(minX, bounds.x);
+    minY = Math.min(minY, bounds.y);
+    maxX = Math.max(maxX, bounds.x + bounds.width);
+    maxY = Math.max(maxY, bounds.y + bounds.height);
   }
 
   return {
