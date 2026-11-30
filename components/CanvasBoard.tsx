@@ -1090,6 +1090,10 @@ export default function CanvasBoard({
               endPoint: el.endPoint
                 ? { x: el.endPoint.x + dx, y: el.endPoint.y + dy }
                 : undefined,
+              connectorPoints: el.connectorPoints?.map((point) => ({
+                x: point.x + dx,
+                y: point.y + dy,
+              })),
               startBindingId:
                 el.startBindingId && state.draggedIds.has(el.startBindingId)
                   ? el.startBindingId
