@@ -25,7 +25,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
 
   const roughResult = useMemo(() => {
     const def = getElementDefinition(el.type);
-    if (el.type === 'text' || el.type === 'image' || el.type === 'icon' || el.type === 'table') {
+    if (el.type === 'text' || el.type === 'image' || el.type === 'icon' || el.type === 'table' || el.type === 'chart') {
       return { paths: [] };
     }
     return def
@@ -128,6 +128,118 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
               </g>
             );
           })
+        )}
+      </g>
+    );
+  }
+
+  if (el.type === 'chart') {
+    const data = (el.text || '')
+      .split('\n')
+      .map((line) => {
+        const [label = '', rawValue = '0'] = line.split('\t');
+        return { label, value: Number(rawValue) };
+      })
+      .filter((item) => item.label.trim() && Number.isFinite(item.value) && item.value >= 0);
+    const plot = { x: 34, y: 20, width: Math.max(40, el.width - 48), height: Math.max(40, el.height - 58) };
+    const maxValue = Math.max(1, ...data.map((item) => item.value));
+    const total = data.reduce((sum, item) => sum + item.value, 0);
+    const palette = ['#4DABF7', '#CC5DE8', '#51CF66', '#FF922B', '#FCC419', '#F06595'];
+    const cx = el.width / 2;
+    const cy = el.height / 2 - 8;
+    const radius = Math.max(20, Math.min(el.width, el.height) * 0.34);
+
+    return (
+      <g
+        data-element-id={el.id}
+        data-element-type={el.type}
+        transform={transform}
+        opacity={el.opacity ?? 1}
+      >
+        {el.chartKind === 'pie' ? (
+          <>
+            {data.map((item, index) => {
+              const previous = data.slice(0, index).reduce((sum, entry) => sum + entry.value, 0);
+              const startAngle = (previous / Math.max(1, total)) * Math.PI * 2 - Math.PI / 2;
+              const endAngle = ((previous + item.value) / Math.max(1, total)) * Math.PI * 2 - Math.PI / 2;
+              const startX = cx + Math.cos(startAngle) * radius;
+              const startY = cy + Math.sin(startAngle) * radius;
+              const endX = cx + Math.cos(endAngle) * radius;
+              const endY = cy + Math.sin(endAngle) * radius;
+              const largeArc = endAngle - startAngle > Math.PI ? 1 : 0;
+              const path = total > 0
+                ? `M ${cx} ${cy} L ${startX} ${startY} A ${radius} ${radius} 0 ${largeArc} 1 ${endX} ${endY} Z`
+                : '';
+              return (
+                <g key={item.label + index}>
+                  <path d={path} fill={palette[index % palette.length]} stroke={stroke} strokeWidth={1} />
+                  <text
+                    x={cx + Math.cos((startAngle + endAngle) / 2) * radius * 0.68}
+                    y={cy + Math.sin((startAngle + endAngle) / 2) * radius * 0.68}
+                    textAnchor="middle"
+                    dominantBaseline="middle"
+                    fontSize={Math.max(9, el.fontSize - 2)}
+                    fill="#FFFFFF"
+                  >
+                    {item.label}
+                  </text>
+                </g>
+              );
+            })}
+          </>
+        ) : (
+          <>
+            {[0, 1, 2, 3].map((line) => {
+              const y = plot.y + (plot.height * line) / 3;
+              return <line key={line} x1={plot.x} y1={y} x2={plot.x + plot.width} y2={y} stroke={stroke} opacity={0.18} strokeDasharray="3 4" />;
+            })}
+            {el.chartKind === 'line' ? (
+              <>
+                <polyline
+                  points={data.map((item, index) => {
+                    const x = plot.x + (data.length <= 1 ? plot.width / 2 : (plot.width * index) / (data.length - 1));
+                    const y = plot.y + plot.height - (item.value / maxValue) * plot.height;
+                    return `${x},${y}`;
+                  }).join(' ')}
+                  fill="none"
+                  stroke={stroke}
+                  strokeWidth={Math.max(2, el.strokeWidth)}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                {data.map((item, index) => {
+                  const x = plot.x + (data.length <= 1 ? plot.width / 2 : (plot.width * index) / (data.length - 1));
+                  const y = plot.y + plot.height - (item.value / maxValue) * plot.height;
+                  return <circle key={item.label + index} cx={x} cy={y} r={4} fill={palette[index % palette.length]} stroke={stroke} />;
+                })}
+              </>
+            ) : (
+              data.map((item, index) => {
+                const slotWidth = plot.width / Math.max(1, data.length);
+                const barWidth = Math.max(4, slotWidth * 0.62);
+                const barHeight = (item.value / maxValue) * plot.height;
+                const x = plot.x + index * slotWidth + (slotWidth - barWidth) / 2;
+                const y = plot.y + plot.height - barHeight;
+                return <rect key={item.label + index} x={x} y={y} width={barWidth} height={barHeight} rx={3} fill={palette[index % palette.length]} />;
+              })
+            )}
+            {data.map((item, index) => {
+              const slotWidth = plot.width / Math.max(1, data.length);
+              return (
+                <text
+                  key={item.label + index}
+                  x={plot.x + index * slotWidth + slotWidth / 2}
+                  y={plot.y + plot.height + 18}
+                  textAnchor="middle"
+                  fontFamily={el.fontFamily}
+                  fontSize={Math.max(8, Math.min(11, el.fontSize - 2))}
+                  fill={stroke}
+                >
+                  {item.label.slice(0, 10)}
+                </text>
+              );
+            })}
+          </>
         )}
       </g>
     );
