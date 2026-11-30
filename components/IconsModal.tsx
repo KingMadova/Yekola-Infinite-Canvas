@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { getIconProviderAdapter, ICON_PROVIDER_INFO } from '@/lib/iconRegistry';
-import { IconProviderId } from '@/types/canvas';
+import type { IconProviderId } from '@/types/canvas';
 
 interface IconsModalProps {
   open: boolean;
