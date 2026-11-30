@@ -608,6 +608,7 @@ const VALID_ELEMENT_TYPES = new Set<ElementType>([
   'wireImage',
   'wireTextArea',
   'wireModal',
+  'stepBadge',
   'connector',
   'text',
   'freehand',
