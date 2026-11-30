@@ -17,7 +17,7 @@ import {
   zoomAtPoint,
 } from '@/lib/geometry';
 import { buildCanvasSpatialIndex, queryCanvasSpatialIndex } from '@/lib/spatialIndex';
-import { getSafeExternalUrl } from '@/lib/richText';
+import { getSafeEmbedUrl, getSafeExternalUrl } from '@/lib/richText';
 import {
   CanvasElement,
   DrawSubTool,
@@ -295,6 +295,7 @@ export default function CanvasBoard({
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
   const [spacePressed, setSpacePressed] = useState(false);
   const [snapTargetId, setSnapTargetId] = useState<string | null>(null);
+  const [activeEmbedId, setActiveEmbedId] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
     y: number;
@@ -1420,6 +1421,7 @@ export default function CanvasBoard({
       if (event.key === 'Escape') {
         event.preventDefault();
         setContextMenu(null);
+        setActiveEmbedId(null);
       }
     };
     const onPointerDown = (event: PointerEvent) => {
@@ -1450,6 +1452,10 @@ export default function CanvasBoard({
         if (el.type === 'freehand' || el.type === 'image') continue;
         if (isPointInElement(worldPt, el, elementsMap, tolerance)) {
           onSelectIds([el.id]);
+          if (el.type === 'embed') {
+            setActiveEmbedId(el.id);
+            return;
+          }
           onStartEditing(el.id);
           return;
         }
@@ -1548,6 +1554,44 @@ export default function CanvasBoard({
         </g>
       </svg>
 
+      {activeEmbedId && (() => {
+        const embed = elementsMap.get(activeEmbedId);
+        const embedUrl = embed?.type === 'embed' ? getSafeEmbedUrl(embed.embedUrl) : undefined;
+        if (!embed || embed.type !== 'embed' || !embedUrl) return null;
+        const angle = (embed.angle * 180) / Math.PI;
+        return (
+          <div
+            data-active-web-embed={embed.id}
+            className="absolute z-30 overflow-hidden rounded-xl border border-black/20 dark:border-white/20 bg-white shadow-2xl"
+            style={{
+              left: embed.x * viewport.zoom + viewport.panX,
+              top: embed.y * viewport.zoom + viewport.panY,
+              width: embed.width * viewport.zoom,
+              height: embed.height * viewport.zoom,
+              transform: `rotate(${angle}deg)`,
+              transformOrigin: 'center center',
+            }}
+          >
+            <iframe
+              title={embed.text || 'Contenu web intégré'}
+              src={embedUrl}
+              className="w-full h-full border-0"
+              sandbox="allow-scripts allow-same-origin allow-presentation"
+              allow="fullscreen; autoplay; encrypted-media; picture-in-picture"
+              referrerPolicy="no-referrer"
+              loading="lazy"
+            />
+            <button
+              type="button"
+              onClick={() => setActiveEmbedId(null)}
+              className="absolute top-2 right-2 z-10 rounded-md bg-black/75 px-2.5 py-1.5 text-xs font-medium text-white shadow-lg hover:bg-black"
+            >
+              Fermer l’intégration
+            </button>
+          </div>
+        );
+      })()}
+
       {contextMenu && (
         <div
           data-canvas-context-menu
@@ -1587,6 +1631,20 @@ export default function CanvasBoard({
                   Ouvrir le lien
                 </a>
               )}
+              {elementsMap.get(contextMenu.elementId)?.type === 'embed' &&
+                getSafeEmbedUrl(elementsMap.get(contextMenu.elementId)?.embedUrl) && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setActiveEmbedId(contextMenu.elementId);
+                      closeContextMenu();
+                    }}
+                    className="koboyo-btn px-3 py-2 text-xs text-left text-blue-600 dark:text-blue-400 hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+                  >
+                    Interagir avec le contenu
+                  </button>
+                )}
               <button
                 type="button"
                 role="menuitem"
