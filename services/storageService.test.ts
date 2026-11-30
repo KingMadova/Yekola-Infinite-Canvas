@@ -199,6 +199,7 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
           strikethrough: false,
           opacity: 0.7,
           linkUrl: 'https://example.com',
+          groupId: 'group-1',
         },
         {
           id: 'multi-connector',
@@ -221,6 +222,7 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
   assert.equal(withRichText?.elements[0].letterSpacing, 0.5);
   assert.equal(withRichText?.elements[0].bold, true);
   assert.equal(withRichText?.elements[0].linkUrl, 'https://example.com');
+  assert.equal(withRichText?.elements[0].groupId, 'group-1');
   assert.equal(withRichText?.elements[1].connectorStyle, 'multi');
   assert.deepEqual(withRichText?.elements[1].connectorPoints, [
     { x: 40, y: 10 },
