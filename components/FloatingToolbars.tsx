@@ -120,6 +120,7 @@ interface FloatingToolbarsProps {
   onSelectDrawSubTool: (sub: DrawSubTool) => void;
   onSelectConnectorStyle: (style: ConnectorStyle) => void;
   onOpenIcons: () => void;
+  onOpenImageLibrary: () => void;
   onImportImageFile: (file: File) => void;
   onCreateEmbed: (url: string) => void;
   onUndo: () => void;
@@ -238,6 +239,7 @@ export default function FloatingToolbars({
   onSelectDrawSubTool,
   onSelectConnectorStyle,
   onOpenIcons,
+  onOpenImageLibrary,
   onImportImageFile,
   onCreateEmbed,
   onUndo,
@@ -329,23 +331,27 @@ export default function FloatingToolbars({
   useEffect(() => {
     if (presentationOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== 'w' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
-        return;
-      }
       const target = event.target as HTMLElement | null;
-      if (
+      const isEditableTarget =
         target?.tagName === 'INPUT' ||
         target?.tagName === 'TEXTAREA' ||
         target?.tagName === 'SELECT' ||
-        target?.isContentEditable
-      ) return;
+        target?.isContentEditable;
+      if (isEditableTarget || event.ctrlKey || event.metaKey || event.altKey) return;
+
+      if (event.key.toLowerCase() === 's' && event.shiftKey) {
+        event.preventDefault();
+        onOpenImageLibrary();
+        return;
+      }
+      if (event.key.toLowerCase() !== 'w' || event.shiftKey) return;
       event.preventDefault();
       setEmbedError('');
       setEmbedDialogOpen(true);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [presentationOpen]);
+  }, [onOpenImageLibrary, presentationOpen]);
 
   const canShowInstall = !isInstalled && (isInstallable || isIOS);
 
@@ -695,6 +701,19 @@ export default function FloatingToolbars({
           className={`${toolBtnBase} ${activeTool === 'eraser' ? toolBtnActive : toolBtnIdle}`}
         >
           <Eraser className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          aria-label="Bibliothèque d’images (Shift+S)"
+          title="Bibliothèque d’images (Shift+S)"
+          onClick={() => {
+            closeLeftPopovers();
+            onOpenImageLibrary();
+          }}
+          className={`${toolBtnBase} ${toolBtnIdle}`}
+        >
+          <ImageDown className="w-4 h-4" />
         </button>
 
         <button
