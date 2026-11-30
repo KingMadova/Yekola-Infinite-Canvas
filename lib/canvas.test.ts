@@ -88,6 +88,23 @@ test('edge anchor snapping attaches connector to rectangle and ellipse boundarie
   assert.equal(Math.round(apexEdge.y), 100);
 });
 
+test('curved and multi-point connectors expose their route geometry', () => {
+  const start = { x: 10, y: 20 };
+  const end = { x: 310, y: 180 };
+  const curved = getConnectorPolyline(start, end, 'curved');
+  assert.equal(curved.length, 21);
+  assert.deepEqual(curved[0], start);
+  assert.deepEqual(curved[curved.length - 1], end);
+  assert.notDeepEqual(curved[10], { x: 160, y: 100 });
+
+  const waypoints = [{ x: 120, y: 20 }, { x: 120, y: 180 }];
+  assert.deepEqual(getConnectorPolyline(start, end, 'multi', waypoints), [
+    start,
+    ...waypoints,
+    end,
+  ]);
+});
+
 test('elbow connector polyline routes cleanly through midpoint', () => {
   const poly = getConnectorPolyline({ x: 0, y: 0 }, { x: 200, y: 100 }, 'elbow');
   assert.equal(poly.length, 4);
