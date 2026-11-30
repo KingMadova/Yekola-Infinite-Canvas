@@ -26,6 +26,7 @@ import {
   zoomAtPoint,
 } from '@/lib/geometry';
 import { exportCanvasAsPng, exportCanvasAsSvg, exportDocumentAsJson } from '@/lib/exportUtils';
+import { mergeDiagramElements } from '@/lib/diagramApply';
 import {
   bootstrapBoardsFromStorage,
   createNewBoardRecord,
@@ -980,14 +981,19 @@ function WhiteboardWorkspace() {
         open={codeOpen}
         elements={activeBoard.elements}
         onClose={() => setCodeOpen(false)}
-        onApplyElements={(nextElements) => {
+        onApplyElements={(diagramElements) => {
+          const currentElements = activeBoardRef.current?.elements ?? [];
+          const nextElements = mergeDiagramElements(
+            currentElements,
+            diagramElements,
+            diagramElements[0]?.diagramGroupId ?? ''
+          );
           commitElements(nextElements, []);
           const w = typeof window !== 'undefined' ? window.innerWidth : 1440;
           const h = typeof window !== 'undefined' ? window.innerHeight : 900;
           updateActiveBoard((prev) => ({
             ...prev,
-            elements: nextElements,
-            viewport: computeFitViewport(nextElements, w, h),
+            viewport: computeFitViewport(diagramElements, w, h),
           }));
         }}
       />
