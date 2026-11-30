@@ -286,6 +286,7 @@ export function parseDiagramSource(source: string): DiagramAST {
   const nodeMap = new Map<string, DiagramNodeAST>();
   const diagnostics: DiagramDiagnostic[] = [];
   let currentBlockNode: DiagramNodeAST | null = null;
+  let currentBlockStartLine = 0;
 
   const ensureNode = (id: string): DiagramNodeAST => {
     const existing = nodeMap.get(id);
@@ -320,13 +321,30 @@ export function parseDiagramSource(source: string): DiagramAST {
 
     // End of block `{ ... }` for ERD/Class
     if (trimmed === '}') {
-      currentBlockNode = null;
+      if (!currentBlockNode) {
+        diagnostics.push({
+          line: lineIndex + 1,
+          severity: 'error',
+          message: 'Accolade fermante sans bloc ouvert.',
+        });
+      } else {
+        currentBlockNode = null;
+        currentBlockStartLine = 0;
+      }
       continue;
     }
 
     if (currentBlockNode) {
-      currentBlockNode.fields = currentBlockNode.fields ?? [];
-      currentBlockNode.fields.push(trimmed);
+      if (!/^(?:[+\\-#~]\\s*)?[A-Za-z_][\\w-]*(?:\\([^)]*\\))?\\s*:\\s*.+$/.test(trimmed)) {
+        diagnostics.push({
+          line: lineIndex + 1,
+          severity: 'warning',
+          message: 'Champ de bloc invalide. Utilise le format « nom: type » ou une signature de méthode.',
+        });
+      } else {
+        currentBlockNode.fields = currentBlockNode.fields ?? [];
+        currentBlockNode.fields.push(trimmed);
+      }
       continue;
     }
 
@@ -348,6 +366,7 @@ export function parseDiagramSource(source: string): DiagramAST {
       if (attrs.iconName) node.iconName = attrs.iconName;
       node.fields = node.fields ?? [];
       currentBlockNode = node;
+      currentBlockStartLine = lineIndex + 1;
       continue;
     }
 
@@ -356,6 +375,7 @@ export function parseDiagramSource(source: string): DiagramAST {
       const node = ensureNode(blockMatch[1]);
       node.fields = node.fields ?? [];
       currentBlockNode = node;
+      currentBlockStartLine = lineIndex + 1;
       continue;
     }
 
@@ -472,6 +492,14 @@ export function parseDiagramSource(source: string): DiagramAST {
       line: lineIndex + 1,
       severity: 'warning',
       message: 'Syntaxe non reconnue. Vérifie la forme du nœud, du lien ou de la ligne de données.',
+    });
+  }
+
+  if (currentBlockNode) {
+    diagnostics.push({
+      line: currentBlockStartLine,
+      severity: 'error',
+      message: `Bloc « ${currentBlockNode.id} » non terminé. Ajoute une accolade fermante « } ».`,
     });
   }
 
