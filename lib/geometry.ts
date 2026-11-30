@@ -486,33 +486,35 @@ export function getEdgeAnchorPoint(target: CanvasElement, toward: Point): Point 
       x: cx + ldx * scale,
       y: cy + ldy * scale,
     };
-  } else if (getPolygonAnchorVertices(target) || getCurvedAnchorVertices(target)) {
-    const vertices = getPolygonAnchorVertices(target) ?? getCurvedAnchorVertices(target)!;
-    let bestT = Infinity;
-    for (let i = 0; i < vertices.length; i++) {
-      const a = vertices[i];
-      const b = vertices[(i + 1) % vertices.length];
-      const ex = b.x - a.x;
-      const ey = b.y - a.y;
-      const denom = ldx * ey - ldy * ex;
-      if (Math.abs(denom) < 1e-6) continue;
-      const ax = a.x - cx;
-      const ay = a.y - cy;
-      const t = (ax * ey - ay * ex) / denom;
-      const u = (ax * ldy - ay * ldx) / denom;
-      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < bestT) bestT = t;
-    }
-    const scale = Number.isFinite(bestT) ? bestT : 1;
-    localAnchor = { x: cx + ldx * scale, y: cy + ldy * scale };
   } else {
-    // Axis-aligned rectangle perimeter intersection
-    const tx = Math.abs(ldx) > 0.0001 ? hw / Math.abs(ldx) : Infinity;
-    const ty = Math.abs(ldy) > 0.0001 ? hh / Math.abs(ldy) : Infinity;
-    const t = Math.min(tx, ty);
-    localAnchor = {
-      x: cx + ldx * t,
-      y: cy + ldy * t,
-    };
+    const vertices = getPolygonAnchorVertices(target) ?? getCurvedAnchorVertices(target);
+    if (vertices) {
+      let bestT = Infinity;
+      for (let i = 0; i < vertices.length; i++) {
+        const a = vertices[i];
+        const b = vertices[(i + 1) % vertices.length];
+        const ex = b.x - a.x;
+        const ey = b.y - a.y;
+        const denom = ldx * ey - ldy * ex;
+        if (Math.abs(denom) < 1e-6) continue;
+        const ax = a.x - cx;
+        const ay = a.y - cy;
+        const t = (ax * ey - ay * ex) / denom;
+        const u = (ax * ldy - ay * ldx) / denom;
+        if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < bestT) bestT = t;
+      }
+      const scale = Number.isFinite(bestT) ? bestT : 1;
+      localAnchor = { x: cx + ldx * scale, y: cy + ldy * scale };
+    } else {
+      // Axis-aligned rectangle perimeter intersection
+      const tx = Math.abs(ldx) > 0.0001 ? hw / Math.abs(ldx) : Infinity;
+      const ty = Math.abs(ldy) > 0.0001 ? hh / Math.abs(ldy) : Infinity;
+      const t = Math.min(tx, ty);
+      localAnchor = {
+        x: cx + ldx * t,
+        y: cy + ldy * t,
+      };
+    }
   }
 
   return target.angle
