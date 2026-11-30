@@ -17,6 +17,7 @@ import {
   Database,
   Diamond,
   Download,
+  Eraser,
   FileJson,
   FilePlus2,
   FolderKanban,
