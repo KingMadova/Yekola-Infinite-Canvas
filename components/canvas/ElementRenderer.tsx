@@ -6,7 +6,7 @@ import { getConnectorMidpoint, resolveStrokeColor } from '@/lib/geometry';
 import { CanvasIconSvg } from '@/lib/iconRegistry';
 import { generateElementPaths } from '@/lib/roughRenderer';
 import { CanvasElement, ThemeMode } from '@/lib/types';
-import { parseInlineMarkdown } from '@/lib/richText';
+import { getSafeExternalUrl, parseInlineMarkdown } from '@/lib/richText';
 
 const EMPTY_ELEMENTS_MAP = new Map<string, CanvasElement>();
 
@@ -22,6 +22,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
   isEditing,
 }: CanvasElementItemProps) {
   const stroke = resolveStrokeColor(el.strokeColor, theme);
+  const safeLinkUrl = getSafeExternalUrl(el.linkUrl);
 
   const roughResult = useMemo(() => {
     const def = getElementDefinition(el.type);
@@ -35,6 +36,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
 
   if (el.type === 'freehand') {
     return (
+      <a href={safeLinkUrl} target={safeLinkUrl ? '_blank' : undefined} rel={safeLinkUrl ? 'noopener noreferrer' : undefined}>
       <g
         data-element-id={el.id}
         data-element-type={el.type}
@@ -54,6 +56,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
           />
         ))}
       </g>
+      </a>
     );
   }
 
@@ -64,6 +67,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
 
   if (el.type === 'image') {
     return (
+      <a href={safeLinkUrl} target={safeLinkUrl ? '_blank' : undefined} rel={safeLinkUrl ? 'noopener noreferrer' : undefined}>
       <g data-element-id={el.id} data-element-type={el.type} transform={transform} opacity={el.opacity ?? 1}>
         {el.imageDataUrl && (
           <image
@@ -76,12 +80,14 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
           />
         )}
       </g>
+      </a>
     );
   }
 
   if (el.type === 'icon') {
     const iconSize = Math.min(el.width, el.height) * 0.72;
     return (
+      <a href={safeLinkUrl} target={safeLinkUrl ? '_blank' : undefined} rel={safeLinkUrl ? 'noopener noreferrer' : undefined}>
       <g
         data-element-id={el.id}
         data-element-type={el.type}
@@ -115,6 +121,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
           </text>
         )}
       </g>
+      </a>
     );
   }
 
@@ -147,6 +154,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
   ].filter(Boolean).join(' ') || undefined;
 
   return (
+    <a href={safeLinkUrl} target={safeLinkUrl ? '_blank' : undefined} rel={safeLinkUrl ? 'noopener noreferrer' : undefined}>
     <g
       data-element-id={el.id}
       data-element-type={el.type}
@@ -204,6 +212,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
         </text>
       )}
     </g>
+    </a>
   );
 });
 
@@ -225,6 +234,7 @@ export const ConnectorElementItem = React.memo(function ConnectorElementItem({
   isEditing,
 }: ConnectorElementItemProps) {
   const stroke = resolveStrokeColor(el.strokeColor, theme);
+  const safeLinkUrl = getSafeExternalUrl(el.linkUrl);
 
   const { paths, polyline } = useMemo(() => {
     const localMap = new Map<string, CanvasElement>();
@@ -239,6 +249,7 @@ export const ConnectorElementItem = React.memo(function ConnectorElementItem({
   const boxH = lines.length * el.fontSize * 1.25 + 8;
 
   return (
+    <a href={safeLinkUrl} target={safeLinkUrl ? '_blank' : undefined} rel={safeLinkUrl ? 'noopener noreferrer' : undefined}>
     <g data-element-id={el.id} data-element-type={el.type} opacity={el.opacity ?? 1}>
       {paths.map((p, idx) => (
         <path
@@ -302,5 +313,6 @@ export const ConnectorElementItem = React.memo(function ConnectorElementItem({
         </g>
       )}
     </g>
+    </a>
   );
 });
