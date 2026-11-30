@@ -61,8 +61,8 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 **Critère de sortie :** les objets avancés sont manipulables comme des éléments natifs et ne disparaissent pas lors d'un cycle sauvegarde/export/import.
 
 ### P5 — Diagram-as-Code complet
-- [ ] Syntaxe documentée et validation avec erreurs de ligne compréhensibles.
-- [ ] Flowchart, séquence, ERD, classes/UML, BPMN, mindmap, wireframe, organigramme et machine à états.
+- [x] Syntaxe de base documentée dans le panneau et diagnostics de syntaxe avec numéros de ligne.
+- [x] Flowchart, séquence, ERD, classes/UML, BPMN, mindmap, wireframe, organigramme et machine à états (compilation existante, alias sémantiques ajoutés).
 - [x] Graphiques barres/lignes/secteurs alimentés par des lignes label/valeur et compilés en objets éditables.
 - [x] Attributs de formes, couleurs, remplissage, typographie et icônes autorisées.
 - [x] Mise à jour ciblée d'un groupe de diagramme sans remplacer les autres éléments.
@@ -89,5 +89,5 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - P2 : connecteurs courbes et multi-points, insertion/déplacement de waypoints, midpoint de libellé basé sur la longueur du trajet.
 - P3 : Markdown inline sûr, styles de texte, alignements, marges, espacement, opacité, géométrie et URL HTTP(S) ; champs conservés à l'import JSON.
 - P4 : tableaux, graphiques, frames appareils/navigateur, swimlanes et composants wireframe ajoutés ; embed web reste à réaliser.
-- P5 : chart DSL compile vers un objet graphique éditable et se sérialise en retour ; alias BPMN/state-machine/wireframe ajoutés ; mise à jour ciblée des groupes déjà en place. Validation avec erreurs de ligne et sérialisation multi-types restent à faire.
+- P5 : diagnostics ligne par ligne dans le panneau, alias BPMN/state-machine/wireframe, compilation chart vers objet éditable et sérialisation chart/flowchart ; synchronisation ciblée des groupes conservée. Aller-retour multi-types reste incomplet.
 - P6 : raccourcis de groupement et de formatage documentés ; vérification PWA/offline et tests finaux encore à faire.
