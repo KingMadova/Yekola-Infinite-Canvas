@@ -498,6 +498,19 @@ export default function FloatingToolbars({
           <Type className="w-4 h-4" />
         </button>
 
+        <button
+          type="button"
+          aria-label="Insérer un tableau"
+          title="Insérer un tableau"
+          onClick={() => {
+            closeLeftPopovers();
+            onSelectTool('table');
+          }}
+          className={`${toolBtnBase} ${activeTool === 'table' ? toolBtnActive : toolBtnIdle}`}
+        >
+          <Grid className="w-4 h-4" />
+        </button>
+
         {/* Draw (Pencil / Highlighter) */}
         <div className="relative">
           <button
