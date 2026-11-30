@@ -687,6 +687,81 @@ export function boundsIntersect(a: Bounds, b: Bounds): boolean {
   );
 }
 
+function isPointInPolygon(point: Point, polygon: Point[]): boolean {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const a = polygon[i];
+    const b = polygon[j];
+    const crosses =
+      a.y > point.y !== b.y > point.y &&
+      point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y || Number.EPSILON) + a.x;
+    if (crosses) inside = !inside;
+  }
+  return inside;
+}
+
+function segmentsIntersect(a: Point, b: Point, c: Point, d: Point): boolean {
+  const orientation = (p: Point, q: Point, r: Point) =>
+    (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+  const onSegment = (p: Point, q: Point, r: Point) =>
+    q.x >= Math.min(p.x, r.x) - 1e-8 &&
+    q.x <= Math.max(p.x, r.x) + 1e-8 &&
+    q.y >= Math.min(p.y, r.y) - 1e-8 &&
+    q.y <= Math.max(p.y, r.y) + 1e-8;
+
+  const o1 = orientation(a, b, c);
+  const o2 = orientation(a, b, d);
+  const o3 = orientation(c, d, a);
+  const o4 = orientation(c, d, b);
+  if (((o1 > 0 && o2 < 0) || (o1 < 0 && o2 > 0)) &&
+      ((o3 > 0 && o4 < 0) || (o3 < 0 && o4 > 0))) return true;
+  return (
+    (Math.abs(o1) < 1e-8 && onSegment(a, c, b)) ||
+    (Math.abs(o2) < 1e-8 && onSegment(a, d, b)) ||
+    (Math.abs(o3) < 1e-8 && onSegment(c, a, d)) ||
+    (Math.abs(o4) < 1e-8 && onSegment(c, b, d))
+  );
+}
+
+export function isBoundsIntersectingPolygon(bounds: Bounds, polygon: Point[]): boolean {
+  if (polygon.length < 3) return false;
+  const corners: Point[] = [
+    { x: bounds.x, y: bounds.y },
+    { x: bounds.x + bounds.width, y: bounds.y },
+    { x: bounds.x + bounds.width, y: bounds.y + bounds.height },
+    { x: bounds.x, y: bounds.y + bounds.height },
+  ];
+  if (corners.some((corner) => isPointInPolygon(corner, polygon))) return true;
+  if (polygon.some((point) =>
+    point.x >= bounds.x &&
+    point.x <= bounds.x + bounds.width &&
+    point.y >= bounds.y &&
+    point.y <= bounds.y + bounds.height
+  )) return true;
+
+  for (let i = 0; i < corners.length; i++) {
+    const a = corners[i];
+    const b = corners[(i + 1) % corners.length];
+    for (let j = 0; j < polygon.length; j++) {
+      if (segmentsIntersect(a, b, polygon[j], polygon[(j + 1) % polygon.length])) return true;
+    }
+  }
+  return false;
+}
+
+export function isPolylineIntersectingPolygon(polyline: Point[], polygon: Point[]): boolean {
+  if (polyline.length === 0 || polygon.length < 3) return false;
+  if (polyline.some((point) => isPointInPolygon(point, polygon))) return true;
+  for (let i = 0; i < polyline.length - 1; i++) {
+    for (let j = 0; j < polygon.length; j++) {
+      if (segmentsIntersect(polyline[i], polyline[i + 1], polygon[j], polygon[(j + 1) % polygon.length])) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 export function createLinkedShapeToRight(
   source: CanvasElement,
   newShapeId: string,
