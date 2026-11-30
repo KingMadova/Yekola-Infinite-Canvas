@@ -69,16 +69,14 @@ export default function IconsModal({ open, onClose, onPickIcon }: IconsModalProp
                     : 'opacity-45 cursor-not-allowed'
               }`}
             >
-              {item.label}{!item.enabled ? ' · bientôt' : ''}
+              {item.label}{!item.enabled ? ' · verrouillé' : ''}
             </button>
           ))}
         </div>
         <div className="p-4 space-y-3 border-b border-black/10 dark:border-white/10">
-          {provider === 'koboyo' && (
-            <p className="text-xs text-amber-700 dark:text-amber-300">
-              Le fournisseur Koboyo sera activé après obtention de l’autorisation nécessaire.
-            </p>
-          )}
+          <p className="text-xs opacity-60">
+            Koboyo est verrouillé jusqu’à obtention d’une autorisation écrite pour Yekola.
+          </p>
           <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-black/10 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.03]">
             <Search className="w-4 h-4 opacity-50" />
             <input
