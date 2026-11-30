@@ -19,7 +19,7 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - [x] Tester la réutilisation du cache RoughJS et sa limite LRU ; vérifier visuellement l'invalidation pendant déplacement/redimensionnement reste à faire.
 - [x] Ajouter des tests de non-régression sur les ancres, les trajets de connecteurs, les limites et l'index spatial.
 - [ ] Mesurer les performances en navigateur sur 1 000 à 10 000 éléments réels (le test unitaire 1 000 éléments est ajouté).
-- [x] Corriger le déplacement clavier des connecteurs en décalant aussi leurs waypoints ; ajouter le pas de 100 px avec Ctrl/Cmd+Shift+flèches.
+- [x] Préserver les waypoints lors du déplacement souris/clavier et du Alt+drag ; préserver les bindings internes lors de la duplication Alt+drag ; ajouter le pas clavier de 100 px avec Ctrl/Cmd+Shift+flèches.
 
 **Critère de sortie :** les tableaux denses restent manipulables, sans perte d'éléments, de connecteurs liés ou de sélection lors du pan/zoom.
 
@@ -86,7 +86,7 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 
 - Base : branche `fix/p0-canvas-safety`.
 - Icônes : architecture multi-fournisseur préparée ; fournisseur Koboyo verrouillé en attente d'autorisation écrite.
-- P0 : culling viewport + marge, index spatial uniforme pour culling/hit-testing/snapping, tests LRU RoughJS et requête spatiale 1k éléments ; waypoints préservés au déplacement clavier ; benchmark navigateur 1k–10k et vérification visuelle des gestes encore nécessaires.
+- P0 : culling viewport + marge, index spatial uniforme pour culling/hit-testing/snapping, tests LRU RoughJS et requête spatiale 1k éléments ; waypoints préservés au drag et au nudge, bindings internes conservés à la duplication ; benchmark navigateur 1k–10k et vérification visuelle des gestes encore nécessaires.
 - P1 : catalogue de formes étendu, registre, menu contextuel et barre de propriétés filtrée selon le type livrés ; ancres échantillonnées ajoutées pour plusieurs contours courbes, d'autres formes organiques restent à valider.
 - P2 : connecteurs courbes et multi-points, insertion/déplacement de waypoints, midpoint de libellé, flèches début/fin et prévisualisation des ancres cardinales au survol ; validation complète des contours après resize/rotation encore à faire.
 - P3 : Markdown inline sûr, styles de texte, alignements, marges, espacement, opacité, géométrie et URL HTTP(S) ; champs conservés à l'import JSON.
