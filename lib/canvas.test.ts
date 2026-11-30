@@ -24,6 +24,7 @@ import { getSafeEmbedUrl, parseInlineMarkdown } from './richText';
 import { buildCanvasSpatialIndex, queryCanvasSpatialIndex } from './spatialIndex';
 import { mergeDiagramElements, namespaceDiagramElements } from './diagramApply';
 import { compileDiagramToElements, serializeElementsToKoboyoCode } from '../diagram/compiler';
+import { parseDiagramSource } from '../diagram/parser';
 
 function makeRect(id: string, x: number, y: number, width = 160, height = 80): CanvasElement {
   return {
@@ -383,6 +384,18 @@ test('BPMN and state-machine DSL map semantic nodes to native shapes', () => {
     stateMachine.filter((element) => element.type !== 'connector').map((element) => element.type),
     ['ellipse', 'rectangle', 'doubleCircle']
   );
+});
+
+test('Diagram-as-Code reports line-numbered diagnostics for malformed lines', () => {
+  const ast = parseDiagramSource([
+    'flowchart',
+    'start = Start [ellipse]',
+    'this line is not valid syntax !!!',
+    'start -> finish',
+  ].join('\n'));
+  assert.equal(ast.diagnostics?.length, 1);
+  assert.equal(ast.diagnostics?.[0].line, 3);
+  assert.equal(ast.diagnostics?.[0].severity, 'warning');
 });
 
 test('inline Markdown parses safe text formatting without HTML', () => {
