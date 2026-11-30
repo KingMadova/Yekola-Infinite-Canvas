@@ -28,6 +28,7 @@ const SHORTCUT_GROUPS: {
       { label: 'Dessin libre', keys: ['P'] },
       { label: 'Importer une image', keys: ['I'] },
       { label: "Bibliothèque d'icônes", keys: ['S'] },
+      { label: 'Bibliothèque d’images', keys: ['Shift + S'] },
       { label: 'Intégrer un contenu web', keys: ['W'] },
       { label: 'Pointeur Laser', keys: ['L'] },
     ],
