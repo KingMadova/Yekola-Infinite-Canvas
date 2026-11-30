@@ -259,6 +259,27 @@ export default function CanvasBoard({
     [elements]
   );
 
+  // Cheap bounds checks avoid running precise shape/connector hit-tests for
+  // elements that cannot possibly contain the pointer.
+  const elementBoundsMap = useMemo(() => {
+    const boundsById = new Map<string, { x: number; y: number; width: number; height: number }>();
+    for (const element of elements) {
+      if (element.type === 'connector') {
+        const { start, end } = getConnectorEndpoints(element, elementsMap);
+        const padding = Math.max(10, element.strokeWidth * 3);
+        boundsById.set(element.id, {
+          x: Math.min(start.x, end.x) - padding,
+          y: Math.min(start.y, end.y) - padding,
+          width: Math.abs(end.x - start.x) + padding * 2,
+          height: Math.abs(end.y - start.y) + padding * 2,
+        });
+      } else {
+        boundsById.set(element.id, getGroupBounds([element]) ?? getElementBounds(element));
+      }
+    }
+    return boundsById;
+  }, [elements, elementsMap]);
+
   // Render only elements near the visible viewport. Keep the full element map
   // for connector bindings and the full collection for hit-testing/history.
   const visibleElements = useMemo(() => {
@@ -616,11 +637,23 @@ export default function CanvasBoard({
         return;
       }
 
-      // Select tool hit-testing (topmost element first)
+      // Select tool hit-testing (topmost element first), with a bounds prefilter.
       let hit: CanvasElement | null = null;
+      const hitTolerance = 8 / viewport.zoom;
       for (let i = elementsRef.current.length - 1; i >= 0; i--) {
-        if (isPointInElement(worldPt, elementsRef.current[i], elementsMap, 8 / viewport.zoom)) {
-          hit = elementsRef.current[i];
+        const candidate = elementsRef.current[i];
+        const bounds = elementBoundsMap.get(candidate.id);
+        if (
+          bounds &&
+          (worldPt.x < bounds.x - hitTolerance ||
+            worldPt.x > bounds.x + bounds.width + hitTolerance ||
+            worldPt.y < bounds.y - hitTolerance ||
+            worldPt.y > bounds.y + bounds.height + hitTolerance)
+        ) {
+          continue;
+        }
+        if (isPointInElement(worldPt, candidate, elementsMap, hitTolerance)) {
+          hit = candidate;
           break;
         }
       }
@@ -1002,14 +1035,23 @@ export default function CanvasBoard({
       for (let i = elementsRef.current.length - 1; i >= 0; i--) {
         const el = elementsRef.current[i];
         if (el.type === 'freehand' || el.type === 'image') continue;
-        if (isPointInElement(worldPt, el, elementsMap, 10 / viewport.zoom)) {
+        const bounds = elementBoundsMap.get(el.id);
+        const tolerance = 10 / viewport.zoom;
+        if (
+          bounds &&
+          (worldPt.x < bounds.x - tolerance ||
+            worldPt.x > bounds.x + bounds.width + tolerance ||
+            worldPt.y < bounds.y - tolerance ||
+            worldPt.y > bounds.y + bounds.height + tolerance)
+        ) continue;
+        if (isPointInElement(worldPt, el, elementsMap, tolerance)) {
           onSelectIds([el.id]);
           onStartEditing(el.id);
           return;
         }
       }
     },
-    [elementsMap, getLocalScreenPoint, onSelectIds, onStartEditing, viewport]
+    [elementBoundsMap, elementsMap, getLocalScreenPoint, onSelectIds, onStartEditing, viewport]
   );
 
   const cursorClass =
