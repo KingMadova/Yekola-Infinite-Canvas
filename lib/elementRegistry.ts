@@ -73,6 +73,13 @@ const SHAPE_TYPES: ElementType[] = [
   'package',
   'component',
   'brace',
+  'phoneFrame',
+  'tabletFrame',
+  'browserFrame',
+  'desktopFrame',
+  'swimlane',
+  'verticalSwimlane',
+  'boundary',
 ];
 
 function createStandardDefinition(
