@@ -764,6 +764,9 @@ export function validateCanvasDocumentPayload(rawJson: string): ValidatedImportP
         if (typeof item.iconName === 'string' && item.iconName.trim()) {
           base.iconName = item.iconName.trim().slice(0, 64);
         }
+        if (item.iconProvider === 'lucide' || item.iconProvider === 'koboyo') {
+          base.iconProvider = item.iconProvider;
+        }
       }
 
       sanitized.push(base);
