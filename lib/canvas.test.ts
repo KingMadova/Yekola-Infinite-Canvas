@@ -73,6 +73,16 @@ test('edge anchor snapping attaches connector to rectangle and ellipse boundarie
   assert.equal(Math.round(topEdge.x), 200);
   assert.equal(Math.round(topEdge.y), 100);
 
+  const hexagon: CanvasElement = { ...rect, id: 'hex', type: 'hexagon' };
+  const hexagonRight = getEdgeAnchorPoint(hexagon, { x: 500, y: 150 });
+  assert.ok(hexagonRight.x < 300 && hexagonRight.x > 270);
+  assert.equal(Math.round(hexagonRight.y), 150);
+
+  const arrow: CanvasElement = { ...rect, id: 'arrow', type: 'arrowRight' };
+  const arrowTip = getEdgeAnchorPoint(arrow, { x: 500, y: 150 });
+  assert.equal(Math.round(arrowTip.x), 300);
+  assert.equal(Math.round(arrowTip.y), 150);
+
   const diagonalTarget = { x: 500, y: 250 };
   const diagonalEdge = getEdgeAnchorPoint(ellipse, diagonalTarget);
   const normalizedEllipseDistance =
