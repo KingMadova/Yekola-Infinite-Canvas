@@ -257,6 +257,24 @@ test('Diagram-as-Code parses and compiles expanded shape aliases', () => {
   assert.equal(shapes[1].type, 'manualInput');
 });
 
+test('Diagram-as-Code supports device frames and wireframe aliases', () => {
+  const elements = compileDiagramToElements([
+    'flowchart',
+    'phone = Mobile [phone]',
+    'browser = Web [browser]',
+    'button = Submit [button]',
+    'field = Email [input]',
+    'phone -> browser -> button -> field',
+  ].join('\n'));
+  const shapes = elements.filter((element) => element.type !== 'connector');
+  assert.deepEqual(shapes.map((element) => element.type), [
+    'phoneFrame',
+    'browserFrame',
+    'wireButton',
+    'wireInput',
+  ]);
+});
+
 test('inline Markdown parses safe text formatting without HTML', () => {
   const runs = parseInlineMarkdown('A **bold** *italic* __underlined__ ~~removed~~ `code`');
   assert.deepEqual(runs, [
