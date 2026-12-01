@@ -47,6 +47,7 @@ import {
   BoardRecord,
   CanvasDocument,
   CanvasElement,
+  ChartKind,
   ConnectorStyle,
   DEFAULT_STYLE,
   DrawSubTool,
@@ -107,6 +108,7 @@ function WhiteboardWorkspace() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [drawSubTool, setDrawSubTool] = useState<DrawSubTool>(() => prefs.drawSubTool);
   const [activeTool, setActiveTool] = useState<ToolType>(() => prefs.activeTool);
+  const [chartKind, setChartKind] = useState<ChartKind>('bar');
   const [styleDefaults, setStyleDefaults] = useState<StyleDefaults>(DEFAULT_STYLE);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -1171,6 +1173,7 @@ function WhiteboardWorkspace() {
         showGrid={prefs.showGrid}
         viewport={activeBoard.viewport}
         activeTool={activeTool}
+        chartKind={chartKind}
         drawSubTool={drawSubTool}
         styleDefaults={styleDefaults}
         editingId={editingId}
@@ -1221,6 +1224,7 @@ function WhiteboardWorkspace() {
         onInstallApp={() => void install()}
         onApplyUpdate={applyUpdate}
         onSelectTool={setActiveTool}
+        onSelectChartKind={setChartKind}
         onSelectDrawSubTool={setDrawSubTool}
         onSelectConnectorStyle={(style: ConnectorStyle) =>
           setStyleDefaults((prev) => ({ ...prev, connectorStyle: style }))
