@@ -669,9 +669,9 @@ test('expanded native shape catalog produces SVG paths', () => {
 
 
 test('structured TSV parsing and serialization preserve empty cells', () => {
-  const rows = parseTsvRows('Nom\\tValeur\\r\\nAlpha\\t12\\r\\nBeta\\t', []);
+  const rows = parseTsvRows('Nom\tValeur\r\nAlpha\t12\r\nBeta\t', []);
   assert.deepEqual(rows, [['Nom', 'Valeur'], ['Alpha', '12'], ['Beta', '']]);
-  assert.equal(serializeTsvRows(rows), 'Nom\\tValeur\\nAlpha\\t12\\nBeta\\t');
+  assert.equal(serializeTsvRows(rows), 'Nom\tValeur\nAlpha\t12\nBeta\t');
 });
 
 test('chart data validation reports missing labels, invalid numbers and negative values', () => {
