@@ -280,7 +280,7 @@ export default function PresentationMode({
               );
             }
 
-                      if (el.type === 'chart') return <ChartRenderer element={el} theme={theme} presentation />;
+                      if (el.type === 'chart') return <ChartRenderer element={el} theme={theme} />;
 
   if (el.type === 'comment') {
               const resolved = el.commentResolved === true;
