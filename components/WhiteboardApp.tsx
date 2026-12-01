@@ -40,6 +40,7 @@ import {
   loadUIPreferences,
   saveBoard,
   saveImageBlobAsset,
+  replaceImageBlobAsset,
   saveUIPreferences,
   validateAndMaterializeImportedJson,
 } from '@/services/storageService';
@@ -624,6 +625,110 @@ function WhiteboardWorkspace() {
     [commitElements]
   );
 
+  const handleRenameImage = useCallback(
+    (imageId: string, nextName: string) => {
+      const currentBoard = activeBoardRef.current;
+      const source = currentBoard?.elements.find(
+        (element) => element.id === imageId && element.type === 'image'
+      );
+      const name = nextName.trim().slice(0, 120);
+      if (!currentBoard || !source || !name) return;
+
+      const next = currentBoard.elements.map((element) => {
+        const isSameAsset =
+          element.type === 'image' &&
+          (source.assetId ? element.assetId === source.assetId : element.id === source.id);
+        return isSameAsset ? { ...element, imageName: name } : element;
+      });
+      commitElements(next, selectedIds);
+    },
+    [commitElements, selectedIds]
+  );
+
+  const handleDeleteImageFromLibrary = useCallback(
+    (imageId: string) => {
+      const currentBoard = activeBoardRef.current;
+      const source = currentBoard?.elements.find(
+        (element) => element.id === imageId && element.type === 'image'
+      );
+      if (!currentBoard || !source) return;
+
+      const isSameAsset = (element: CanvasElement) =>
+        element.type === 'image' &&
+        (source.assetId ? element.assetId === source.assetId : element.id === source.id);
+      const removedIds = new Set(currentBoard.elements.filter(isSameAsset).map((element) => element.id));
+      const next = currentBoard.elements.filter((element) => !removedIds.has(element.id));
+      commitElements(next, selectedIds.filter((id) => !removedIds.has(id)));
+    },
+    [commitElements, selectedIds]
+  );
+
+  const handleReplaceImage = useCallback(
+    async (imageId: string, file: File) => {
+      const currentBoard = activeBoardRef.current;
+      const source = currentBoard?.elements.find(
+        (element) => element.id === imageId && element.type === 'image'
+      );
+      if (!currentBoard || !source?.assetId) return;
+
+      const supportedTypes = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+      if (!supportedTypes.has(file.type) || file.size > 25 * 1024 * 1024) {
+        setSaveStatus('error');
+        return;
+      }
+
+      const previewUrl = URL.createObjectURL(file);
+      const dimensions = await new Promise<{ width: number; height: number } | null>((resolve) => {
+        const preview = new Image();
+        preview.onload = () => resolve({
+          width: preview.naturalWidth || preview.width,
+          height: preview.naturalHeight || preview.height,
+        });
+        preview.onerror = () => resolve(null);
+        preview.src = previewUrl;
+      });
+      URL.revokeObjectURL(previewUrl);
+
+      if (!dimensions || dimensions.width <= 0 || dimensions.height <= 0) {
+        setSaveStatus('error');
+        return;
+      }
+
+      try {
+        const { objectUrl } = await replaceImageBlobAsset(currentBoard.id, source.assetId, file);
+        const latest = activeBoardRef.current;
+        if (!latest || latest.id !== currentBoard.id) {
+          URL.revokeObjectURL(objectUrl);
+          return;
+        }
+
+        hydratedUrlsRef.current.push(objectUrl);
+        const next = latest.elements.map((element) => {
+          if (element.type !== 'image' || element.assetId !== source.assetId) return element;
+          const scale = Math.min(
+            element.width / dimensions.width,
+            element.height / dimensions.height
+          );
+          const width = Math.max(1, dimensions.width * scale);
+          const height = Math.max(1, dimensions.height * scale);
+          return {
+            ...element,
+            x: element.x + (element.width - width) / 2,
+            y: element.y + (element.height - height) / 2,
+            width,
+            height,
+            imageDataUrl: objectUrl,
+            imageName: file.name,
+          };
+        });
+        commitElements(next, selectedIds);
+      } catch {
+        setSaveStatus('error');
+      }
+    },
+    [commitElements, selectedIds]
+  );
+
   const handleCreateEmbed = useCallback(
     (rawUrl: string) => {
       const currentBoard = activeBoardRef.current;
@@ -1168,6 +1273,9 @@ function WhiteboardWorkspace() {
         images={activeBoard.elements.filter((element) => element.type === 'image')}
         onClose={() => setImageLibraryOpen(false)}
         onPick={handlePickImageFromLibrary}
+        onRename={handleRenameImage}
+        onReplace={(imageId, file) => void handleReplaceImage(imageId, file)}
+        onDelete={handleDeleteImageFromLibrary}
       />
 
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
