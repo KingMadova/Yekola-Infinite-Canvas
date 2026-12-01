@@ -808,6 +808,12 @@ export function validateCanvasDocumentPayload(rawJson: string): ValidatedImportP
       if (item.chartKind === 'bar' || item.chartKind === 'line' || item.chartKind === 'pie') {
         base.chartKind = item.chartKind;
       }
+      if (item.tableStyle === 'grid' || item.tableStyle === 'striped' || item.tableStyle === 'minimal' || item.tableStyle === 'bold') {
+        base.tableStyle = item.tableStyle;
+      }
+      if (item.chartPalette === 'vivid' || item.chartPalette === 'ocean' || item.chartPalette === 'earth' || item.chartPalette === 'mono') {
+        base.chartPalette = item.chartPalette;
+      }
       if (typeof item.diagramGroupId === 'string' && item.diagramGroupId.trim()) {
         base.diagramGroupId = item.diagramGroupId.trim().slice(0, 128);
       }
