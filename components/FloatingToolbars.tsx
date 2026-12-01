@@ -367,6 +367,25 @@ export default function FloatingToolbars({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onOpenImageLibrary, presentationOpen]);
 
+  // A style popover belongs to the current toolbar interaction. Close it when
+  // the user returns to the canvas so it cannot cover the workspace after selection.
+  useEffect(() => {
+    const closeStylePopover = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('.koboyo-toolbar')) return;
+      setActiveStylePopover(null);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setActiveStylePopover(null);
+    };
+    window.addEventListener('pointerdown', closeStylePopover);
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      window.removeEventListener('pointerdown', closeStylePopover);
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, []);
+
   const canShowInstall = !isInstalled && (isInstallable || isIOS);
 
   return (
