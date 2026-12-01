@@ -83,8 +83,10 @@ import {
   StrokeStyle,
   ThemeMode,
   ToolType,
+  ChartKind,
  } from '@/types/canvas';
 import { getSafeEmbedUrl, getSafeExternalUrl } from '@/lib/richText';
+import { TableChartsMenu } from './canvas/TableChartsMenu';
 
 interface FloatingToolbarsProps {
   title: string;
@@ -92,6 +94,7 @@ interface FloatingToolbarsProps {
   showGrid: boolean;
   zoom: number;
   activeTool: ToolType;
+  chartKind: ChartKind;
   drawSubTool: DrawSubTool;
   connectorStyle: ConnectorStyle;
   canUndo: boolean;
@@ -118,6 +121,7 @@ interface FloatingToolbarsProps {
   onInstallApp: () => void;
   onApplyUpdate: () => void;
   onSelectTool: (tool: ToolType) => void;
+  onSelectChartKind: (kind: ChartKind) => void;
   onSelectDrawSubTool: (sub: DrawSubTool) => void;
   onSelectConnectorStyle: (style: ConnectorStyle) => void;
   onOpenIcons: () => void;
@@ -211,6 +215,7 @@ export default function FloatingToolbars({
   showGrid,
   zoom,
   activeTool,
+  chartKind,
   drawSubTool,
   connectorStyle,
   canUndo,
@@ -237,6 +242,7 @@ export default function FloatingToolbars({
   onInstallApp,
   onApplyUpdate,
   onSelectTool,
+  onSelectChartKind,
   onSelectDrawSubTool,
   onSelectConnectorStyle,
   onOpenIcons,
@@ -262,6 +268,7 @@ export default function FloatingToolbars({
   const [moreShapesOpen, setMoreShapesOpen] = useState(false);
   const [drawPopoverOpen, setDrawPopoverOpen] = useState(false);
   const [connectorPopoverOpen, setConnectorPopoverOpen] = useState(false);
+  const [tableChartsOpen, setTableChartsOpen] = useState(false);
   const [iosGuideOpen, setIosGuideOpen] = useState(false);
   const [embedDialogOpen, setEmbedDialogOpen] = useState(false);
   const [embedUrl, setEmbedUrl] = useState('');
@@ -302,6 +309,7 @@ export default function FloatingToolbars({
     setMoreShapesOpen(false);
     setDrawPopoverOpen(false);
     setConnectorPopoverOpen(false);
+    setTableChartsOpen(false);
   };
 
   const renderSaveLabel = () => {
@@ -353,6 +361,14 @@ export default function FloatingToolbars({
         target?.isContentEditable;
       if (isEditableTarget || event.ctrlKey || event.metaKey || event.altKey) return;
 
+      if (event.key.toLowerCase() === 'g' && !event.shiftKey) {
+        event.preventDefault();
+        setMoreShapesOpen(false);
+        setDrawPopoverOpen(false);
+        setConnectorPopoverOpen(false);
+        setTableChartsOpen(true);
+        return;
+      }
       if (event.key.toLowerCase() === 's' && event.shiftKey) {
         event.preventDefault();
         onOpenImageLibrary();
