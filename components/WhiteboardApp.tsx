@@ -40,7 +40,6 @@ import {
   loadUIPreferences,
   saveBoard,
   saveImageBlobAsset,
-  replaceImageBlobAsset,
   saveUIPreferences,
   validateAndMaterializeImportedJson,
 } from '@/services/storageService';
@@ -695,7 +694,7 @@ function WhiteboardWorkspace() {
       }
 
       try {
-        const { objectUrl } = await replaceImageBlobAsset(currentBoard.id, source.assetId, file);
+        const { assetId: replacementAssetId, objectUrl } = await saveImageBlobAsset(currentBoard.id, file);
         const latest = activeBoardRef.current;
         if (!latest || latest.id !== currentBoard.id) {
           URL.revokeObjectURL(objectUrl);
@@ -713,6 +712,7 @@ function WhiteboardWorkspace() {
           const height = Math.max(1, dimensions.height * scale);
           return {
             ...element,
+            assetId: replacementAssetId,
             x: element.x + (element.width - width) / 2,
             y: element.y + (element.height - height) / 2,
             width,
