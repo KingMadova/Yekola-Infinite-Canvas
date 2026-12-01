@@ -1088,7 +1088,6 @@ export default function CanvasBoard({
     [
       activeTool,
       drawSubTool,
-      editingId,
       elementsMap,
       findSnapAnchorNear,
       getLocalScreenPoint,
@@ -1578,12 +1577,10 @@ export default function CanvasBoard({
       setContextMenu({ x: screenPt.x, y: screenPt.y, world: worldPt, elementId: hit?.id ?? null });
     },
     [
-      editingId,
       elementsMap,
       getLocalScreenPoint,
       onSelectIds,
       spatialIndex,
-      onStartEditing,
       selectedSet,
     ]
   );
