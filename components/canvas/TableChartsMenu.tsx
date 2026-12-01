@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import type { ChartKind, ThemeMode } from '@/types/canvas';
 
 type TemplateId = 'table' | ChartKind;
