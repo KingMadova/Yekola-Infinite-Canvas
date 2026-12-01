@@ -65,7 +65,7 @@ export default function BoardsModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Gestionnaire de tableaux locaux"
+      aria-label="Bibliothèque de tableaux de travail"
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/35 backdrop-blur-xs p-4"
       onClick={onClose}
     >
@@ -77,7 +77,7 @@ export default function BoardsModal({
           <div className="flex items-center gap-2">
             <FolderKanban className="w-4 h-4 text-[#4DA1FF]" />
             <h2 className="text-sm font-semibold">
-              Tableaux locaux ({boards.length})
+              Mes tableaux de travail ({boards.length})
             </h2>
           </div>
 
@@ -212,7 +212,7 @@ export default function BoardsModal({
         </div>
 
         <div className="px-4 py-2.5 border-t border-black/10 dark:border-white/10 text-xs opacity-70">
-          Stockage local IndexedDB — tous vos tableaux restent disponibles hors ligne.
+          Sauvegarde automatique sur cet appareil (IndexedDB). Retrouvez vos anciens tableaux ici, même hors ligne. Les exports PDF, PNG et JSON sont indépendants de cette bibliothèque.
         </div>
       </div>
     </div>
