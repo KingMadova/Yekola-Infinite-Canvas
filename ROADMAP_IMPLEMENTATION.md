@@ -7,7 +7,7 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - Une fonctionnalité n'est considérée comme terminée que si elle est utilisable dans le canvas, sérialisée dans IndexedDB/JSON, restaurée à l'import et rendue correctement dans les exports concernés.
 - Les documents existants restent compatibles : les nouveaux champs sont optionnels ou migrés avec une valeur par défaut.
 - Pas de dépendance à un backend pour les fonctions annoncées comme locales/offline.
-- Les bibliothèques d'icônes doivent avoir une licence compatible. Le pack Koboyo reste désactivé tant qu'une autorisation écrite spécifique à Yekola n'a pas été obtenue ; la disponibilité du dépôt GitHub ne vaut pas autorisation de redistribution dans un whiteboard concurrent.
+- Les bibliothèques d'icônes et ressources SVG doivent être utilisées dans les limites de leurs licences et autorisations. L'accord Koboyo a été annoncé par le propriétaire du projet ; avant l'intégration des assets, archiver et vérifier les conditions exactes (redistribution, modification, attribution, usage commercial, distribution de l'application et éventuelles restrictions).
 - Les modifications sont regroupées en commits lisibles. Les contrôles finaux (lint, build, tests et essais manuels) sont effectués après les phases, puis corrigés en une passe de stabilisation.
 
 ## Phases
@@ -51,7 +51,7 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 **Critère de sortie :** les propriétés restent cohérentes après édition, duplication, undo/redo, sauvegarde, import et export.
 
 ### P4 — Outils visuels et objets avancés
-- [x] Architecture de bibliothèque d'icônes extensible par adaptateurs ; pack Koboyo verrouillé en attente d'autorisation écrite.
+- [x] Architecture de bibliothèque d'icônes extensible par adaptateurs ; activation du fournisseur Koboyo planifiée en P7 après vérification documentaire de l'accord.
 - [x] Tableaux SVG natifs, redimensionnables et éditables via un contenu TSV.
 - [x] Graphiques barres, lignes et secteurs avec données TSV modifiables et type sélectionnable.
 - [x] Frames téléphone/tablette/navigateur/desktop, swimlanes et frontière.
@@ -85,10 +85,22 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 
 **Critère de sortie :** parcours complet création → édition → sauvegarde → fermeture → restauration → export, en ligne et hors ligne pour les fonctions locales.
 
+### P7 — Bibliothèque Koboyo, icônes et SVG
+- [ ] Vérifier et archiver l'accord Koboyo ainsi que ses limites : usage dans Yekola, redistribution des assets, modification, attribution, usage commercial et distribution publique/privée.
+- [ ] Activer l'adaptateur Koboyo sans casser les documents existants ni le fournisseur Lucide.
+- [ ] Intégrer l'index local des icônes, catégories, recherche, filtres et favoris ; prévoir une navigation performante du catalogue.
+- [ ] Choisir une stratégie de packaging adaptée au volume du catalogue : index léger, modules/SVG locaux chargés à la demande, découpage et cache PWA ; aucune dépendance CDN au rendu.
+- [ ] Gérer les SVG comme des ressources vectorielles sûres : validation/sanitisation, dimensions/viewBox, couleurs, styles, aperçu et erreurs de parsing.
+- [ ] Permettre l'insertion, le déplacement, le redimensionnement, la rotation et la recoloration lorsque le SVG le permet.
+- [ ] Garantir le cycle complet : sauvegarde IndexedDB, duplication, import/export JSON, rendu SVG/PNG, présentation et restauration hors ligne.
+- [ ] Ajouter des tests sur la compatibilité des anciens éléments Lucide, les identifiants Koboyo, les SVG invalides et les exports.
+
+**Critère de sortie :** les icônes Koboyo et SVG importés restent nets, éditables et disponibles hors ligne, sans régression sur les tableaux existants ni dépassement des droits accordés.
+
 ## État des livraisons
 
 - Base : branche `fix/p0-canvas-safety`.
-- Icônes : architecture multi-fournisseur préparée ; fournisseur Koboyo verrouillé en attente d'autorisation écrite.
+- Icônes : architecture multi-fournisseur préparée ; accord Koboyo annoncé par le propriétaire du projet, intégration complète planifiée en P7 après vérification de son périmètre.
 - P0 : culling viewport + marge, index spatial uniforme pour culling/hit-testing/snapping, tests LRU RoughJS et requête spatiale 1k éléments ; waypoints préservés au drag et au nudge, bindings internes conservés à la duplication ; benchmark navigateur 1k–10k et vérification visuelle des gestes encore nécessaires.
 - P1 : catalogue de formes étendu, registre, menu contextuel et barre de propriétés filtrée selon le type livrés ; ancres échantillonnées ajoutées pour plusieurs contours courbes, d'autres formes organiques restent à valider.
 - P2 : connecteurs courbes et multi-points, insertion/déplacement de waypoints, midpoint de libellé, flèches début/fin et prévisualisation des ancres cardinales au survol ; validation complète des contours après resize/rotation encore à faire.
