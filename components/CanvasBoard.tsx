@@ -1547,7 +1547,7 @@ export default function CanvasBoard({
         if (state.points.length < 2) {
           onElementsLiveUpdate(state.baseElements);
         } else {
-          onElementsCommit(elementsRef.current, []);
+          onElementsCommit(elementsRef.current, [], state.baseElements);
         }
       } else if (
         (state.mode === 'drag' ||
