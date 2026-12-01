@@ -207,6 +207,10 @@ export interface CanvasElement {
   /** Local annotation status; comments are stored with the board. */
   commentResolved?: boolean;
   chartKind?: 'bar' | 'line' | 'pie';
+  /** Visual treatment for native table elements; omitted legacy values use the grid style. */
+  tableStyle?: 'grid' | 'striped' | 'minimal' | 'bold';
+  /** Color palette for chart series; omitted legacy values use the vivid palette. */
+  chartPalette?: 'vivid' | 'ocean' | 'earth' | 'mono';
   opacity?: number;
   // Connector-specific fields
   startPoint?: Point;
