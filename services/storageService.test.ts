@@ -210,6 +210,10 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
           height: 180,
           text: 'Nom\tValeur\nA\t10',
           tableStyle: 'striped',
+          tableCellAlign: 'center',
+          tableDensity: 'compact',
+          tableBorder: 'horizontal',
+          tableHeaderColor: '#2563EB',
         },
         {
           id: 'multi-connector',
@@ -276,6 +280,10 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
   assert.equal(withRichText?.elements[1].type, 'table');
   assert.equal(withRichText?.elements[1].text, 'Nom\tValeur\nA\t10');
   assert.equal(withRichText?.elements[1].tableStyle, 'striped');
+  assert.equal(withRichText?.elements[1].tableCellAlign, 'center');
+  assert.equal(withRichText?.elements[1].tableDensity, 'compact');
+  assert.equal(withRichText?.elements[1].tableBorder, 'horizontal');
+  assert.equal(withRichText?.elements[1].tableHeaderColor, '#2563EB');
   assert.equal(withRichText?.elements.find((element) => element.id === 'chart-1')?.chartKind, 'radar');
   assert.equal(withRichText?.elements[2].connectorStyle, 'multi');
   assert.equal(withRichText?.elements[3].type, 'embed');
