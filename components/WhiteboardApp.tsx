@@ -561,7 +561,10 @@ function WhiteboardWorkspace() {
         const img = new Image();
         img.onload = () => {
           const latest = activeBoardRef.current;
-          if (!latest) return;
+          if (!latest || latest.id !== currentBoard.id) {
+            URL.revokeObjectURL(objectUrl);
+            return;
+          }
           hydratedUrlsRef.current.push(objectUrl);
           const maxDim = 360;
           const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
@@ -660,6 +663,10 @@ function WhiteboardWorkspace() {
         (element) => element.id === imageId && element.type === 'image'
       );
       if (!currentBoard || !source) return;
+      if (
+        typeof window !== 'undefined' &&
+        !window.confirm('Supprimer cette image et toutes ses occurrences de ce tableau ?')
+      ) return;
 
       const isSameAsset = (element: CanvasElement) =>
         element.type === 'image' &&
