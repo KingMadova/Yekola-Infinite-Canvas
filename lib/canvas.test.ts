@@ -686,4 +686,7 @@ test('chart data validation reports missing labels, invalid numbers and negative
     'Ligne 4 : les valeurs négatives ne sont pas prises en charge.',
   ]);
   assert.deepEqual(validateChartRows([['Produit A', '0']]), []);
+  assert.deepEqual(validateChartRows([['Produit A', '12', 'série non prise en charge']]), [
+    'Ligne 1 : supprime les colonnes supplémentaires ; un graphique utilise deux colonnes.',
+  ]);
 });
