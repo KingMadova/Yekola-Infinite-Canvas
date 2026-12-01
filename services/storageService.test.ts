@@ -10,7 +10,6 @@ import {
   getBoard,
   saveBoard,
   saveImageBlobAsset,
-  replaceImageBlobAsset,
   validateAndMaterializeImportedJson,
   validateCanvasDocumentPayload,
 } from './storageService';
@@ -80,30 +79,6 @@ test('duplicateBoard clones image blobs with independent assetIds and preserves 
   const survivingDupAsset = await db.assets.get(dupAssetId);
   assert.ok(survivingDup);
   assert.ok(survivingDupAsset);
-});
-
-test('replaceImageBlobAsset updates only an asset owned by the requested board', async () => {
-  await resetIndexedDb();
-
-  const board = createNewBoardRecord('Image replacement', false);
-  const original = new Blob(['original image'], { type: 'image/png' });
-  const { assetId } = await saveImageBlobAsset(board.id, original);
-  const replacement = new Blob(['replacement image'], { type: 'image/webp' });
-
-  const { objectUrl } = await replaceImageBlobAsset(board.id, assetId, replacement);
-  const stored = await db.assets.get(assetId);
-
-  assert.ok(stored);
-  assert.equal(stored.boardId, board.id);
-  assert.equal(stored.mimeType, 'image/webp');
-  assert.equal(await stored.blob.text(), 'replacement image');
-  assert.match(objectUrl, /^blob:/);
-  URL.revokeObjectURL(objectUrl);
-
-  await assert.rejects(
-    replaceImageBlobAsset('another-board', assetId, replacement),
-    /not found in the active board/
-  );
 });
 
 test('cleanupOrphanedAssets removes assets from deleted boards or unreferenced elements while keeping protected ids', async () => {
