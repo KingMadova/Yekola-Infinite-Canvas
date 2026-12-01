@@ -538,12 +538,12 @@ export default function CanvasBoard({
   );
 
   const commitStructuredData = useCallback(
-    (nextText: string) => {
+    (nextText: string, options?: Partial<CanvasElement>) => {
       if (!structuredDataId) return;
       const target = elementsRef.current.find((element) => element.id === structuredDataId);
-      if (target && target.text !== nextText) {
+      if (target && (target.text !== nextText || (options && Object.entries(options).some(([key, value]) => target[key as keyof CanvasElement] !== value)))) {
         const next = elementsRef.current.map((element) =>
-          element.id === structuredDataId ? { ...element, text: nextText } : element
+          element.id === structuredDataId ? { ...element, text: nextText, ...options } : element
         );
         onElementsCommit(next, [structuredDataId]);
       }
