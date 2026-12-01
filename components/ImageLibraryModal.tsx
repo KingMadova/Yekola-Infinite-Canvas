@@ -2,7 +2,7 @@
 
 import React, { useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
-import { Check, ImagePlus, Pencil, Replace, Search, Trash2, X } from 'lucide-react';
+import { Check, ImagePlus, Pencil, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import type { CanvasElement } from '@/types/canvas';
 
 interface ImageLibraryModalProps {
@@ -205,7 +205,7 @@ export default function ImageLibraryModal({
                       }}
                       className="flex items-center justify-center gap-1 rounded-lg border border-black/10 dark:border-white/10 px-2 py-1.5 text-xs hover:bg-black/5 dark:hover:bg-white/10"
                     >
-                      <Replace className="w-3 h-3" /> Remplacer
+                      <RefreshCw className="w-3 h-3" /> Remplacer
                     </button>
                     <button
                       type="button"
