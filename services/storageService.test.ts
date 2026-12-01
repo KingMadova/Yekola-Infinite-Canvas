@@ -281,7 +281,7 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
   assert.equal(withRichText?.elements[3].type, 'embed');
   assert.equal(withRichText?.elements[3].embedUrl, 'https://example.com/embed');
   assert.equal(withRichText?.elements[4].type, 'chart');
-  assert.equal(withRichText?.elements[4].chartKind, 'pie');
+  assert.equal(withRichText?.elements[4].chartKind, 'radar');
   assert.equal(withRichText?.elements[4].chartPalette, 'ocean');
   assert.equal(withRichText?.elements[4].text, 'A\t10\nB\t20');
   assert.equal(withRichText?.elements[5].type, 'embed');
