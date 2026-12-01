@@ -35,6 +35,7 @@ import { ConnectorsLayer } from './canvas/ConnectorsLayer';
 import { ElementsLayer } from './canvas/ElementsLayer';
 import { SelectionOverlayLayer } from './canvas/SelectionOverlayLayer';
 import { LaserPoint, TransientToolsLayer } from './canvas/TransientToolsLayer';
+import { StructuredDataEditor } from './canvas/StructuredDataEditor';
 
 interface CanvasBoardProps {
   svgRef: React.RefObject<SVGSVGElement | null>;
@@ -324,6 +325,7 @@ export default function CanvasBoard({
   const [snapTargetId, setSnapTargetId] = useState<string | null>(null);
   const [hoveredElementId, setHoveredElementId] = useState<string | null>(null);
   const [activeEmbedId, setActiveEmbedId] = useState<string | null>(null);
+  const [structuredDataId, setStructuredDataId] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
     y: number;
@@ -530,6 +532,21 @@ export default function CanvasBoard({
       onStartEditing(null);
     },
     [editingId, onElementsCommit, onStartEditing]
+  );
+
+  const commitStructuredData = useCallback(
+    (nextText: string) => {
+      if (!structuredDataId) return;
+      const target = elementsRef.current.find((element) => element.id === structuredDataId);
+      if (target && target.text !== nextText) {
+        const next = elementsRef.current.map((element) =>
+          element.id === structuredDataId ? { ...element, text: nextText } : element
+        );
+        onElementsCommit(next, [structuredDataId]);
+      }
+      setStructuredDataId(null);
+    },
+    [onElementsCommit, structuredDataId]
   );
 
   // Native non-passive wheel listener for smooth cursor-anchored zoom without passive-listener errors
@@ -1720,6 +1737,10 @@ export default function CanvasBoard({
             setActiveEmbedId(el.id);
             return;
           }
+          if (el.type === 'table' || el.type === 'chart') {
+            setStructuredDataId(el.id);
+            return;
+          }
           onStartEditing(el.id);
           return;
         }
@@ -1979,6 +2000,15 @@ export default function CanvasBoard({
             </button>
           )}
         </div>
+      )}
+
+      {structuredDataId && elementsMap.get(structuredDataId) && (
+        <StructuredDataEditor
+          element={elementsMap.get(structuredDataId)!}
+          theme={theme}
+          onCommit={commitStructuredData}
+          onCancel={() => setStructuredDataId(null)}
+        />
       )}
 
       {/* Inline Text Editing Overlay */}
