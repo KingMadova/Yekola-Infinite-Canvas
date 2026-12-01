@@ -943,7 +943,9 @@ export default function CanvasBoard({
           text: 'En-tête 1\tEn-tête 2\tEn-tête 3\nValeur 1\tValeur 2\tValeur 3\nValeur 4\tValeur 5\tValeur 6',
         };
         const baseElements = [...elementsRef.current];
-        onElementsLiveUpdate([...baseElements, table]);
+        const nextElements = [...baseElements, table];
+        elementsRef.current = nextElements;
+        onElementsLiveUpdate(nextElements);
         interactionRef.current = { mode: 'createShape', elementId: id, startWorld: worldPt, baseElements };
         return;
       }
@@ -972,7 +974,9 @@ export default function CanvasBoard({
           chartKind,
         };
         const baseElements = [...elementsRef.current];
-        onElementsLiveUpdate([...baseElements, chart]);
+        const nextElements = [...baseElements, chart];
+        elementsRef.current = nextElements;
+        onElementsLiveUpdate(nextElements);
         interactionRef.current = { mode: 'createShape', elementId: id, startWorld: worldPt, baseElements };
         return;
       }
