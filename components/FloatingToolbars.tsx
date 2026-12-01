@@ -640,32 +640,32 @@ export default function FloatingToolbars({
           <MessageCircle className="w-4 h-4" />
         </button>
 
-        <button
-          type="button"
-          aria-label="Insérer un tableau"
-          title="Insérer un tableau"
-          onClick={() => {
-            closeLeftPopovers();
-            onSelectTool('table');
-          }}
-          className={`${toolBtnBase} ${activeTool === 'table' ? toolBtnActive : toolBtnIdle}`}
-        >
-          <Grid className="w-4 h-4" />
-        </button>
-
-        <button
-          type="button"
-          aria-label="Insérer un graphique"
-          title="Insérer un graphique"
-          onClick={() => {
-            closeLeftPopovers();
-            onSelectTool('chart');
-          }}
-          className={`${toolBtnBase} ${activeTool === 'chart' ? toolBtnActive : toolBtnIdle}`}
-        >
-          <Grid className="w-4 h-4" />
-        </button>
-
+        <div className="relative">
+          <button
+            type="button"
+            aria-label="Tableaux et graphiques (G)"
+            title="Tableaux et graphiques (G)"
+            aria-expanded={tableChartsOpen}
+            onClick={() => {
+              setMoreShapesOpen(false);
+              setDrawPopoverOpen(false);
+              setConnectorPopoverOpen(false);
+              setTableChartsOpen((open) => !open);
+            }}
+            className={toolBtnBase + ' ' + (tableChartsOpen || activeTool === 'table' || activeTool === 'chart' ? toolBtnActive : toolBtnIdle)}
+          >
+            <Grid className="w-4 h-4" />
+            <span className="absolute -right-0.5 -bottom-0.5 rounded bg-current/10 px-0.5 text-[8px] font-bold leading-3">G</span>
+          </button>
+          <TableChartsMenu
+            open={tableChartsOpen}
+            theme={theme}
+            activeTool={activeTool}
+            chartKind={chartKind}
+            onChooseTable={() => { onSelectTool('table'); setTableChartsOpen(false); }}
+            onChooseChart={(kind) => { onSelectChartKind(kind); onSelectTool('chart'); setTableChartsOpen(false); }}
+          />
+        </div>
         <button
           type="button"
           aria-label="Intégrer une page web (W)"
