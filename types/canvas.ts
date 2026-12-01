@@ -220,6 +220,12 @@ export interface CanvasElement {
   tableHeaderColor?: string;
   /** Color palette for chart series; omitted legacy values use the vivid palette. */
   chartPalette?: 'vivid' | 'ocean' | 'earth' | 'mono';
+  /** Optional labels and colors for multi-series bar, line and area charts. */
+  chartSeriesNames?: string[];
+  chartSeriesColors?: string[];
+  chartXAxisLabel?: string;
+  chartYAxisLabel?: string;
+  chartShowLegend?: boolean;
   opacity?: number;
   // Connector-specific fields
   startPoint?: Point;
