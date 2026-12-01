@@ -1540,7 +1540,7 @@ export default function CanvasBoard({
           // Too tiny: remove accidental click
           onElementsLiveUpdate(state.baseElements);
         } else {
-          onElementsCommit(elementsRef.current, [state.elementId]);
+          onElementsCommit(elementsRef.current, [state.elementId], state.baseElements);
         }
         onToolResetToSelect();
       } else if (state.mode === 'drawFreehand') {
