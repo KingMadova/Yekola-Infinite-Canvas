@@ -687,7 +687,23 @@ test('chart data validation reports missing labels, invalid numbers and negative
   ]);
   assert.deepEqual(validateChartRows([['Produit A', '0']]), []);
   assert.deepEqual(validateChartRows([['Produit A', '12', 'série non prise en charge']]), [
-    'Ligne 1 : supprime les colonnes supplémentaires ; un graphique utilise deux colonnes.',
+    'Ligne 1 : ce type de graphique accepte deux colonnes au maximum.',
+  ]);
+});
+
+test('bar, line and area charts validate multiple numeric series', () => {
+  assert.deepEqual(validateChartRows([
+    ['Janvier', '12', '8'],
+    ['Février', '16', '11'],
+  ], 'bar'), []);
+  assert.deepEqual(validateChartRows([['Janvier', '12', '']], 'line'), [
+    'Ligne 1 : toutes les séries doivent avoir une valeur.',
+  ]);
+  assert.deepEqual(validateChartRows([['Janvier', '12', 'abc']], 'area'), [
+    'Ligne 1 : toutes les valeurs des séries doivent être numériques.',
+  ]);
+  assert.deepEqual(validateChartRows([['Janvier', '12', '8']], 'pie'), [
+    'Ligne 1 : ce type de graphique accepte deux colonnes au maximum.',
   ]);
 });
 
