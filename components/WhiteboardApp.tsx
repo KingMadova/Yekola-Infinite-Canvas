@@ -250,7 +250,9 @@ function WhiteboardWorkspace() {
       await saveBoard(target);
       const updatedList = await listBoards();
       setBoards(updatedList);
+      setSaveErrorMessage(null);
       setSaveStatus('saved');
+      void refreshStorageEstimate();
     } catch (error) {
       setSaveErrorMessage(getStorageErrorMessage(error));
       setSaveStatus('error');
