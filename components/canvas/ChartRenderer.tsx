@@ -49,6 +49,7 @@ export function ChartRenderer({ element, theme }: ChartRendererProps) {
   const data = rows.map((row) => ({
     label: row[0] ?? '',
     value: Number(row[1]),
+    seriesValues: row.slice(1).map(Number),
     x: Number(row[0]),
     y: Number(row[1]),
   }));
@@ -83,6 +84,62 @@ export function ChartRenderer({ element, theme }: ChartRendererProps) {
   }
 
   const transform = `translate(${element.x}, ${element.y}) rotate(${(element.angle * 180) / Math.PI}, ${element.width / 2}, ${element.height / 2})`;
+
+  const seriesCount = Math.max(1, ...rows.map((row) => row.length - 1));
+  const multiSeries = seriesCount > 1 && (kind === 'bar' || kind === 'line' || kind === 'area');
+  const seriesColor = (index: number) => element.chartSeriesColors?.[index] || palette[index % palette.length];
+  if (multiSeries) {
+    const maxSeriesValue = Math.max(1, ...data.flatMap((item) => item.seriesValues));
+    const categorySlot = plot.width / Math.max(1, data.length);
+    const legendY = element.height - 7;
+    return (
+      <g data-element-id={element.id} data-element-type="chart" transform={transform} opacity={element.opacity ?? 1}>
+        {[0, 1, 2, 3, 4].map((step) => {
+          const y = plot.y + (plot.height * step) / 4;
+          return <g key={step}>
+            <line x1={plot.x} y1={y} x2={plot.x + plot.width} y2={y} stroke={stroke} strokeOpacity={0.17} strokeDasharray="3 4" />
+            <text x={plot.x - 6} y={y} textAnchor="end" dominantBaseline="middle" fontSize={8} fill={stroke} opacity={0.7}>{Math.round(maxSeriesValue * (1 - step / 4))}</text>
+          </g>;
+        })}
+        {kind === 'bar' ? data.map((item, categoryIndex) => item.seriesValues.map((value, seriesIndex) => {
+          const groupWidth = categorySlot * 0.78;
+          const barWidth = groupWidth / seriesCount;
+          const height = (value / maxSeriesValue) * plot.height;
+          return <rect key={`${categoryIndex}-${seriesIndex}`} x={plot.x + categoryIndex * categorySlot + (categorySlot - groupWidth) / 2 + seriesIndex * barWidth} y={plot.y + plot.height - height} width={Math.max(2, barWidth - 2)} height={height} rx={2} fill={seriesColor(seriesIndex)} />;
+        })) : data.map((item, categoryIndex) => {
+          const points = item.seriesValues.map((value, seriesIndex) => ({
+            x: plot.x + (data.length <= 1 ? plot.width / 2 : (plot.width * categoryIndex) / (data.length - 1)),
+            y: plot.y + plot.height - (value / maxSeriesValue) * plot.height,
+            color: seriesColor(seriesIndex),
+          }));
+          return <g key={categoryIndex}>
+            {kind === 'area' && points.length > 1 && <path d={`M ${points[0].x} ${plot.y + plot.height} L ${points.map((point) => `${point.x} ${point.y}`).join(' L ')} L ${points[points.length - 1].x} ${plot.y + plot.height} Z`} fill={seriesColor(categoryIndex)} fillOpacity={0.12} />}
+          </g>;
+        })}
+        {Array.from({ length: seriesCount }, (_, seriesIndex) => {
+          const points = data.map((item, categoryIndex) => ({
+            x: plot.x + (data.length <= 1 ? plot.width / 2 : (plot.width * categoryIndex) / (data.length - 1)),
+            y: plot.y + plot.height - ((item.seriesValues[seriesIndex] ?? 0) / maxSeriesValue) * plot.height,
+          }));
+          return <g key={seriesIndex}>
+            {kind !== 'bar' && <polyline points={points.map((point) => `${point.x},${point.y}`).join(' ')} fill="none" stroke={seriesColor(seriesIndex)} strokeWidth={Math.max(2, element.strokeWidth)} strokeLinecap="round" strokeLinejoin="round" />}
+            {kind !== 'bar' && points.map((point, index) => <circle key={index} cx={point.x} cy={point.y} r={3} fill={seriesColor(seriesIndex)} />)}
+          </g>;
+        })}
+        {data.map((item, index) => <text key={index} x={plot.x + (index + 0.5) * categorySlot} y={plot.y + plot.height + 14} textAnchor="middle" fontFamily={element.fontFamily} fontSize={fontSize} fill={stroke}>{item.label.slice(0, 10)}</text>)}
+        {!!element.chartXAxisLabel && <text x={plot.x + plot.width / 2} y={element.height - (element.chartShowLegend === false ? 5 : 22)} textAnchor="middle" fontSize={fontSize} fill={stroke}>{element.chartXAxisLabel}</text>}
+        {!!element.chartYAxisLabel && <text x={9} y={plot.y + plot.height / 2} textAnchor="middle" fontSize={fontSize} fill={stroke} transform={`rotate(-90 9 ${plot.y + plot.height / 2})`}>{element.chartYAxisLabel}</text>}
+        {element.chartShowLegend !== false && Array.from({ length: seriesCount }, (_, index) => {
+          const x = plot.x + (index % 3) * (plot.width / Math.min(3, seriesCount));
+          const y = legendY - Math.floor(index / 3) * 12;
+          return <g key={index}>
+            <rect x={x} y={y - 7} width={7} height={7} rx={1} fill={seriesColor(index)} />
+            <text x={x + 10} y={y} fontSize={8} fill={stroke}>{(element.chartSeriesNames?.[index] || `Série ${index + 1}`).slice(0, 18)}</text>
+          </g>;
+        })}
+      </g>
+    );
+  }
 
   if (kind === 'pie' || kind === 'donut') {
     const innerRadius = kind === 'donut' ? radius * 0.56 : 0;
