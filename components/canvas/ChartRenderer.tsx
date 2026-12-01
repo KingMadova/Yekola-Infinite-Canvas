@@ -85,14 +85,16 @@ export function ChartRenderer({ element, theme }: ChartRendererProps) {
   const transform = `translate(${element.x}, ${element.y}) rotate(${(element.angle * 180) / Math.PI}, ${element.width / 2}, ${element.height / 2})`;
 
   if (kind === 'pie' || kind === 'donut') {
-    let accumulated = 0;
     const innerRadius = kind === 'donut' ? radius * 0.56 : 0;
     return (
       <g data-element-id={element.id} data-element-type="chart" transform={transform} opacity={element.opacity ?? 1}>
         {data.map((item, index) => {
-          const start = (accumulated / Math.max(1, total)) * Math.PI * 2 - Math.PI / 2;
-          accumulated += item.value;
-          const end = (accumulated / Math.max(1, total)) * Math.PI * 2 - Math.PI / 2;
+          const previousTotal = data
+            .slice(0, index)
+            .reduce((sum, slice) => sum + slice.value, 0);
+          const cumulativeTotal = previousTotal + item.value;
+          const start = (previousTotal / Math.max(1, total)) * Math.PI * 2 - Math.PI / 2;
+          const end = (cumulativeTotal / Math.max(1, total)) * Math.PI * 2 - Math.PI / 2;
           const path = total > 0 ? slicePath(cx, cy, radius, innerRadius, start, end) : '';
           const mid = (start + end) / 2;
           const labelPoint = polarPoint(cx, cy, kind === 'donut' ? radius * 0.78 : radius * 0.67, mid);
