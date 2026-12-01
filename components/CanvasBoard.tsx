@@ -22,6 +22,7 @@ import { buildCanvasSpatialIndex, queryCanvasSpatialIndex } from '@/lib/spatialI
 import { getSafeEmbedUrl, getSafeExternalUrl } from '@/lib/richText';
 import {
   CanvasElement,
+  ChartKind,
   DrawSubTool,
   Point,
   StyleDefaults,
@@ -45,6 +46,7 @@ interface CanvasBoardProps {
   showGrid: boolean;
   viewport: ViewportState;
   activeTool: ToolType;
+  chartKind: ChartKind;
   drawSubTool: DrawSubTool;
   styleDefaults: StyleDefaults;
   editingId: string | null;
@@ -309,6 +311,7 @@ export default function CanvasBoard({
   showGrid,
   viewport,
   activeTool,
+  chartKind,
   drawSubTool,
   styleDefaults,
   editingId,
@@ -926,8 +929,8 @@ export default function CanvasBoard({
           type: 'table',
           x: worldPt.x,
           y: worldPt.y,
-          width: 320,
-          height: 180,
+          width: 4,
+          height: 4,
           angle: 0,
           seed: createSeed(),
           strokeColor: styleDefaults.strokeColor,
@@ -939,8 +942,9 @@ export default function CanvasBoard({
           fontSize: 14,
           text: 'En-tête 1\tEn-tête 2\tEn-tête 3\nValeur 1\tValeur 2\tValeur 3\nValeur 4\tValeur 5\tValeur 6',
         };
-        onElementsCommit([...elementsRef.current, table], [id]);
-        onToolResetToSelect();
+        const baseElements = [...elementsRef.current];
+        onElementsLiveUpdate([...baseElements, table]);
+        interactionRef.current = { mode: 'createShape', elementId: id, startWorld: worldPt, baseElements };
         return;
       }
 
@@ -951,8 +955,8 @@ export default function CanvasBoard({
           type: 'chart',
           x: worldPt.x,
           y: worldPt.y,
-          width: 340,
-          height: 220,
+          width: 4,
+          height: 4,
           angle: 0,
           seed: createSeed(),
           strokeColor: styleDefaults.strokeColor,
@@ -962,11 +966,14 @@ export default function CanvasBoard({
           strokeStyle: styleDefaults.strokeStyle,
           fontFamily: styleDefaults.fontFamily,
           fontSize: 14,
-          text: 'Produit A\t12\nProduit B\t18\nProduit C\t9\nProduit D\t24',
-          chartKind: 'bar',
+          text: chartKind === 'scatter' || chartKind === 'quadrant'
+            ? '2\t8\n5\t4\n8\t9\n10\t3'
+            : 'Produit A\t12\nProduit B\t18\nProduit C\t9\nProduit D\t24',
+          chartKind,
         };
-        onElementsCommit([...elementsRef.current, chart], [id]);
-        onToolResetToSelect();
+        const baseElements = [...elementsRef.current];
+        onElementsLiveUpdate([...baseElements, chart]);
+        interactionRef.current = { mode: 'createShape', elementId: id, startWorld: worldPt, baseElements };
         return;
       }
 
@@ -1118,6 +1125,7 @@ export default function CanvasBoard({
       spacePressed,
       spatialIndex,
       styleDefaults,
+      chartKind,
       viewport,
     ]
   );
@@ -1508,8 +1516,8 @@ export default function CanvasBoard({
         let finalElements = elementsRef.current;
         if (created && created.width < 18 && created.height < 18) {
           // Click-to-place default dimensions
-          const defaultW = created.type === 'diamond' ? 150 : created.type === 'sticky' ? 180 : 170;
-          const defaultH = created.type === 'diamond' ? 116 : created.type === 'sticky' ? 130 : 90;
+          const defaultW = created.type === 'table' ? 320 : created.type === 'chart' ? 340 : created.type === 'diamond' ? 150 : created.type === 'sticky' ? 180 : 170;
+          const defaultH = created.type === 'table' ? 180 : created.type === 'chart' ? 340 : created.type === 'diamond' ? 116 : created.type === 'sticky' ? 130 : 90;
           finalElements = elementsRef.current.map((el) =>
             el.id === state.elementId
               ? {
