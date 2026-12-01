@@ -1899,8 +1899,15 @@ export default function CanvasBoard({
                 type="button"
                 role="menuitem"
                 onClick={() => {
-                  onSelectIds([contextMenu.elementId!]);
-                  onStartEditing(contextMenu.elementId);
+                  const targetId = contextMenu.elementId;
+                  if (!targetId) return;
+                  const target = elementsMap.get(targetId);
+                  onSelectIds([targetId]);
+                  if (target?.type === 'table' || target?.type === 'chart') {
+                    setStructuredDataId(targetId);
+                  } else {
+                    onStartEditing(targetId);
+                  }
                   closeContextMenu();
                 }}
                 className="koboyo-btn px-3 py-2 text-xs text-left hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
