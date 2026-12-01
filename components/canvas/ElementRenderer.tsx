@@ -71,6 +71,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
     const cellWidth = el.width / columnCount;
     const cellHeight = el.height / rowCount;
     const headerFill = resolveFillColor(el.fillColor, el.fillStyle, theme) ?? 'none';
+    const tableStyle = el.tableStyle ?? 'grid';
     const dashArray =
       el.strokeStyle === 'dashed'
         ? `${el.strokeWidth * 4} ${el.strokeWidth * 2}`
@@ -97,17 +98,21 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
                   y={y}
                   width={cellWidth}
                   height={cellHeight}
-                  fill={rowIndex === 0 ? headerFill : 'none'}
-                  stroke={stroke}
+                  fill={rowIndex === 0 ? (tableStyle === 'bold' ? stroke : headerFill) : tableStyle === 'striped' && rowIndex % 2 === 0 ? '#4DABF7' : 'none'}
+                  fillOpacity={tableStyle === 'striped' && rowIndex > 0 ? 0.12 : 1}
+                  stroke={tableStyle === 'minimal' ? 'none' : stroke}
                   strokeWidth={el.strokeWidth}
-                  strokeDasharray={dashArray}
+                  strokeDasharray={tableStyle === 'minimal' ? undefined : dashArray}
                 />
+                {tableStyle === 'minimal' && (
+                  <line x1={x} y1={y + cellHeight} x2={x + cellWidth} y2={y + cellHeight} stroke={stroke} strokeWidth={Math.max(0.75, el.strokeWidth * 0.7)} opacity={0.45} />
+                )}
                 <text
                   x={x + 8}
                   y={y + cellHeight / 2}
                   dominantBaseline="middle"
                   textAnchor="start"
-                  fill={stroke}
+                  fill={tableStyle === 'bold' && rowIndex === 0 ? '#FFFFFF' : stroke}
                   fontFamily={el.fontFamily}
                   fontSize={Math.max(8, Math.min(el.fontSize, cellHeight * 0.58))}
                   fontWeight={rowIndex === 0 || el.bold ? 'bold' : undefined}
@@ -151,17 +156,26 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
   }
 
   if (el.type === 'chart') {
-    const data = (el.text || '')
+    const rawData = (el.text || '')
       .split('\n')
       .map((line) => {
-        const [label = '', rawValue = '0'] = line.split('\t');
-        return { label, value: Number(rawValue) };
-      })
-      .filter((item) => item.label.trim() && Number.isFinite(item.value) && item.value >= 0);
+        const [label = '', rawValue = ''] = line.split('\t');
+        return { label, rawValue, value: Number(rawValue) };
+      });
+    const hasInvalidData = rawData.some((item) =>
+      !item.label.trim() || !item.rawValue.trim() || !Number.isFinite(item.value) || item.value < 0
+    );
+    const data = rawData.map(({ label, value }) => ({ label, value }));
     const plot = { x: 34, y: 20, width: Math.max(40, el.width - 48), height: Math.max(40, el.height - 58) };
     const maxValue = Math.max(1, ...data.map((item) => item.value));
     const total = data.reduce((sum, item) => sum + item.value, 0);
-    const palette = ['#4DABF7', '#CC5DE8', '#51CF66', '#FF922B', '#FCC419', '#F06595'];
+    const palettes = {
+      vivid: ['#4DABF7', '#CC5DE8', '#51CF66', '#FF922B', '#FCC419', '#F06595'],
+      ocean: ['#0B7285', '#15AABF', '#74C0FC', '#364FC7', '#5C7CFA', '#99E9F2'],
+      earth: ['#2B8A3E', '#82C91E', '#D9480F', '#E67700', '#A61E4D', '#8D6E63'],
+      mono: ['#343A40', '#495057', '#868E96', '#ADB5BD', '#CED4DA', '#212529'],
+    };
+    const palette = palettes[el.chartPalette ?? 'vivid'];
     const cx = el.width / 2;
     const cy = el.height / 2 - 8;
     const radius = Math.max(20, Math.min(el.width, el.height) * 0.34);
@@ -173,7 +187,11 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
         transform={transform}
         opacity={el.opacity ?? 1}
       >
-        {el.chartKind === 'pie' ? (
+        {hasInvalidData ? (
+          <text x={el.width / 2} y={el.height / 2} textAnchor="middle" dominantBaseline="middle" fontFamily={el.fontFamily} fontSize={Math.max(10, el.fontSize - 1)} fill={stroke}>
+            Données invalides — double-clique pour corriger
+          </text>
+        ) : el.chartKind === 'pie' ? (
           <>
             {data.map((item, index) => {
               const previous = data.slice(0, index).reduce((sum, entry) => sum + entry.value, 0);
