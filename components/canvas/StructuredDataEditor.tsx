@@ -64,7 +64,7 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [chartErrors.length, normalizedRows, onCancel, onCommit, isChart, tableStyle, tableCellAlign, tableDensity, tableBorder, tableHeaderColor]);
+  }, [chartErrors.length, normalizedRows, onCancel, onCommit, isChart, tableStyle, tableCellAlign, tableDensity, tableBorder, tableHeaderColor, seriesNames, seriesColors, chartXAxisLabel, chartYAxisLabel, chartShowLegend]);
 
   const updateCell = (rowIndex: number, columnIndex: number, value: string) => {
     setRows((current) => current.map((row, index) => {
