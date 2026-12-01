@@ -31,6 +31,7 @@ import { buildCanvasSpatialIndex, queryCanvasSpatialIndex } from './spatialIndex
 import { mergeDiagramElements, namespaceDiagramElements } from './diagramApply';
 import { compileDiagramToElements, serializeElementsToKoboyoCode } from '../diagram/compiler';
 import { parseDiagramSource } from '../diagram/parser';
+import { parseTsvRows, serializeTsvRows, validateChartRows } from './structuredData';
 
 function makeRect(id: string, x: number, y: number, width = 160, height = 80): CanvasElement {
   return {
@@ -664,4 +665,25 @@ test('expanded native shape catalog produces SVG paths', () => {
     const rendered = generateElementPaths(shape, 'light', new Map());
     assert.ok(rendered.paths.length > 0, `expected SVG paths for ${type}`);
   }
+});
+
+
+test('structured TSV parsing and serialization preserve empty cells', () => {
+  const rows = parseTsvRows('Nom\\tValeur\\r\\nAlpha\\t12\\r\\nBeta\\t', []);
+  assert.deepEqual(rows, [['Nom', 'Valeur'], ['Alpha', '12'], ['Beta', '']]);
+  assert.equal(serializeTsvRows(rows), 'Nom\\tValeur\\nAlpha\\t12\\nBeta\\t');
+});
+
+test('chart data validation reports missing labels, invalid numbers and negative values', () => {
+  assert.deepEqual(validateChartRows([
+    ['Produit A', '12'],
+    ['', '8'],
+    ['Produit C', 'abc'],
+    ['Produit D', '-2'],
+  ]), [
+    'Ligne 2 : le libellé est obligatoire.',
+    'Ligne 3 : entre une valeur numérique valide.',
+    'Ligne 4 : les valeurs négatives ne sont pas prises en charge.',
+  ]);
+  assert.deepEqual(validateChartRows([['Produit A', '0']]), []);
 });
