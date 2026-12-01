@@ -1,18 +1,24 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { Check, Code2, Play, X } from 'lucide-react';
 import {
   compileDiagramToElements,
   serializeElementsToKoboyoCode,
 } from '@/diagram/compiler';
+import { parseDiagramSource, DiagramDiagnostic } from '@/diagram/parser';
 import { CanvasElement } from '@/types/canvas';
+import { namespaceDiagramElements } from '@/lib/diagramApply';
 
 interface CodePanelProps {
   open: boolean;
   elements: CanvasElement[];
   onClose: () => void;
   onApplyElements: (nextElements: CanvasElement[]) => void;
+}
+
+interface CodePanelInnerProps extends Omit<CodePanelProps, 'open'> {
+  diagramGroupId: string;
 }
 
 const DIAGRAM_TEMPLATES: { id: string; label: string; source: string }[] = [
@@ -104,9 +110,11 @@ function CodePanelInner({
   elements,
   onClose,
   onApplyElements,
-}: Omit<CodePanelProps, 'open'>) {
+  diagramGroupId,
+}: CodePanelInnerProps) {
   const [code, setCode] = useState(() => serializeElementsToKoboyoCode(elements));
   const [appliedFlash, setAppliedFlash] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<DiagramDiagnostic[]>([]);
 
   useEffect(() => {
     if (!appliedFlash) return;
@@ -115,9 +123,13 @@ function CodePanelInner({
   }, [appliedFlash]);
 
   const handleApply = (sourceToCompile = code) => {
+    const ast = parseDiagramSource(sourceToCompile);
+    const nextDiagnostics = ast.diagnostics ?? [];
+    setDiagnostics(nextDiagnostics);
+    if (nextDiagnostics.some((diagnostic) => diagnostic.severity === 'error')) return;
     const parsed = compileDiagramToElements(sourceToCompile);
     if (parsed.length > 0) {
-      onApplyElements(parsed);
+      onApplyElements(namespaceDiagramElements(parsed, diagramGroupId));
       setAppliedFlash(true);
     }
   };
@@ -170,16 +182,41 @@ function CodePanelInner({
       <textarea
         aria-label="Éditeur Diagram-as-Code"
         value={code}
-        onChange={(e) => setCode(e.target.value)}
+        onChange={(e) => {
+          const nextCode = e.target.value;
+          setCode(nextCode);
+          setDiagnostics(parseDiagramSource(nextCode).diagnostics ?? []);
+        }}
         spellCheck={false}
         className="flex-1 w-full p-4 bg-transparent resize-none outline-none text-xs leading-relaxed"
         style={{ fontFamily: '"JetBrains Mono", monospace' }}
       />
 
+      {diagnostics.length > 0 && (
+        <div
+          role={diagnostics.some((diagnostic) => diagnostic.severity === 'error') ? 'alert' : 'status'}
+          aria-live="polite"
+          className={`max-h-28 overflow-y-auto px-4 py-2 border-t text-[11px] space-y-1 ${diagnostics.some((diagnostic) => diagnostic.severity === 'error') ? 'border-red-500/25 bg-red-500/5' : 'border-amber-500/20 bg-amber-500/5'}`}
+        >
+          {diagnostics.map((diagnostic, index) => (
+            <p key={`${diagnostic.line}-${index}`}>
+              <span className="font-semibold">
+                {diagnostic.severity === 'error' ? 'Erreur' : 'Avertissement'} · Ligne {diagnostic.line} :
+              </span>{' '}
+              {diagnostic.message}
+            </p>
+          ))}
+        </div>
+      )}
+
       <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-black/10 dark:border-white/10">
         <button
           type="button"
-          onClick={() => setCode(serializeElementsToKoboyoCode(elements))}
+          onClick={() => {
+            const nextCode = serializeElementsToKoboyoCode(elements);
+            setCode(nextCode);
+            setDiagnostics(parseDiagramSource(nextCode).diagnostics ?? []);
+          }}
           className="koboyo-btn px-3 py-1.5 text-xs font-medium hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
         >
           Synchroniser depuis le canevas
@@ -213,12 +250,16 @@ export default function CodePanel({
   onClose,
   onApplyElements,
 }: CodePanelProps) {
+  const reactId = useId();
+  const diagramGroupId = `diagram-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+
   if (!open) return null;
   return (
     <CodePanelInner
       elements={elements}
       onClose={onClose}
       onApplyElements={onApplyElements}
+      diagramGroupId={diagramGroupId}
     />
   );
 }

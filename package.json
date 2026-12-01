@@ -1,11 +1,11 @@
 {
-  "name": "ai-studio-applet",
+  "name": "yekola-infinite-canvas",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
-    "build": "next build",
-    "start": "next start",
+    "build": "next build && node scripts/prepare-standalone.mjs",
+    "start": "node .next/standalone/server.js",
     "lint": "eslint .",
     "clean": "next clean"
   },

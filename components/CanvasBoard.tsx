@@ -4,19 +4,25 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   applyResize,
   boundsIntersect,
-  findSnapTarget,
+  findSnapAnchor,
   getConnectorEndpoints,
   getConnectorMidpoint,
   getConnectorPolyline,
   getElementBounds,
+  getGroupBounds,
+  isBoundsIntersectingPolygon,
+  isPolylineIntersectingPolygon,
   isPointInElement,
   ResizeHandle,
   resolveStrokeColor,
   screenToWorld,
   zoomAtPoint,
 } from '@/lib/geometry';
+import { buildCanvasSpatialIndex, queryCanvasSpatialIndex } from '@/lib/spatialIndex';
+import { getSafeEmbedUrl, getSafeExternalUrl } from '@/lib/richText';
 import {
   CanvasElement,
+  ChartKind,
   DrawSubTool,
   Point,
   StyleDefaults,
@@ -30,6 +36,7 @@ import { ConnectorsLayer } from './canvas/ConnectorsLayer';
 import { ElementsLayer } from './canvas/ElementsLayer';
 import { SelectionOverlayLayer } from './canvas/SelectionOverlayLayer';
 import { LaserPoint, TransientToolsLayer } from './canvas/TransientToolsLayer';
+import { StructuredDataEditor } from './canvas/StructuredDataEditor';
 
 interface CanvasBoardProps {
   svgRef: React.RefObject<SVGSVGElement | null>;
@@ -39,12 +46,13 @@ interface CanvasBoardProps {
   showGrid: boolean;
   viewport: ViewportState;
   activeTool: ToolType;
+  chartKind: ChartKind;
   drawSubTool: DrawSubTool;
   styleDefaults: StyleDefaults;
   editingId: string | null;
   onSelectIds: (ids: string[]) => void;
   onViewportChange: (vp: ViewportState) => void;
-  onElementsCommit: (nextElements: CanvasElement[], nextSelectedIds?: string[]) => void;
+  onElementsCommit: (nextElements: CanvasElement[], nextSelectedIds?: string[], historySnapshot?: CanvasElement[]) => void;
   onElementsLiveUpdate: (nextElements: CanvasElement[]) => void;
   onStartEditing: (id: string | null) => void;
   onToolResetToSelect: () => void;
@@ -52,12 +60,22 @@ interface CanvasBoardProps {
 
 type InteractionState =
   | { mode: 'idle' }
-  | { mode: 'pan'; startScreen: Point; initialPan: Point }
+  | { mode: 'pan'; startScreen: Point; initialPan: Point; button?: number; hasMoved?: boolean }
   | {
       mode: 'marquee';
       startWorld: Point;
       currentWorld: Point;
       additive: boolean;
+      baseSelectedIds: string[];
+    }
+  | {
+      mode: 'erase';
+      baseElements: CanvasElement[];
+      erasedIds: Set<string>;
+    }
+  | {
+      mode: 'lasso';
+      points: Point[];
       baseSelectedIds: string[];
     }
   | {
@@ -105,6 +123,13 @@ type InteractionState =
       hasMoved: boolean;
     }
   | {
+      mode: 'dragConnectorWaypoint';
+      elementId: string;
+      waypointIndex: number;
+      initialElements: CanvasElement[];
+      hasMoved: boolean;
+    }
+  | {
       mode: 'drawFreehand';
       elementId: string;
       origin: Point;
@@ -128,7 +153,17 @@ function InlineTextEditor({
   fontSize,
   color,
   backgroundColor,
+  textAlign,
+  textPadding,
+  lineHeight,
+  letterSpacing,
+  bold,
+  italic,
+  underline,
+  strikethrough,
+  tabInsertsCell,
   onCommit,
+  onCancel,
 }: {
   initialText: string;
   editingRect: { left: number; top: number; width: number; height: number; angle: number };
@@ -136,15 +171,68 @@ function InlineTextEditor({
   fontSize: number;
   color: string;
   backgroundColor: string;
+  textAlign: 'left' | 'center' | 'right';
+  textPadding: number;
+  lineHeight: number;
+  letterSpacing: number;
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  strikethrough: boolean;
+  tabInsertsCell: boolean;
   onCommit: (nextText: string) => void;
+  onCancel: () => void;
 }) {
   const [text, setText] = useState(initialText);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const finishedRef = useRef(false);
+
+  const handleCommit = () => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    onCommit(text);
+  };
+
+  const handleCancel = () => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    onCancel();
+  };
 
   useEffect(() => {
     textareaRef.current?.focus();
     textareaRef.current?.select();
   }, []);
+
+  const insertTextAtSelection = (value: string) => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const nextText = `${text.slice(0, start)}${value}${text.slice(end)}`;
+    setText(nextText);
+    const nextCursor = start + value.length;
+    requestAnimationFrame(() => {
+      textarea.focus();
+      textarea.setSelectionRange(nextCursor, nextCursor);
+    });
+  };
+
+  const wrapSelection = (prefix: string, suffix = prefix) => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const selected = text.slice(start, end);
+    const nextText = `${text.slice(0, start)}${prefix}${selected}${suffix}${text.slice(end)}`;
+    setText(nextText);
+    const nextStart = start + prefix.length;
+    const nextEnd = nextStart + selected.length;
+    requestAnimationFrame(() => {
+      textarea.focus();
+      textarea.setSelectionRange(nextStart, nextEnd);
+    });
+  };
 
   return (
     <textarea
@@ -152,17 +240,45 @@ function InlineTextEditor({
       aria-label="Éditer le texte de l'élément"
       value={text}
       onChange={(e) => setText(e.target.value)}
-      onBlur={() => onCommit(text)}
+      onBlur={handleCommit}
       onKeyDown={(e) => {
+        if (e.key === 'Tab' && tabInsertsCell) {
+          e.preventDefault();
+          insertTextAtSelection('\t');
+          return;
+        }
+        if ((e.metaKey || e.ctrlKey) && !e.altKey) {
+          const key = e.key.toLowerCase();
+          if (key === 'b') {
+            e.preventDefault();
+            wrapSelection('**');
+            return;
+          }
+          if (key === 'i') {
+            e.preventDefault();
+            wrapSelection('*');
+            return;
+          }
+          if (key === 'u') {
+            e.preventDefault();
+            wrapSelection('__');
+            return;
+          }
+          if (key === 'x' && e.shiftKey) {
+            e.preventDefault();
+            wrapSelection('~~');
+            return;
+          }
+        }
         if (e.key === 'Escape') {
           e.preventDefault();
-          onCommit(text);
+          handleCancel();
         } else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
           e.preventDefault();
-          onCommit(text);
+          handleCommit();
         }
       }}
-      className="absolute z-30 bg-transparent outline-none resize-none text-center flex items-center justify-center p-2 rounded-md border border-[#4DA1FF]"
+      className="absolute z-30 bg-transparent outline-none resize-none flex items-center justify-center p-2 rounded-md border border-[#4DA1FF]"
       style={{
         left: `${editingRect.left}px`,
         top: `${editingRect.top}px`,
@@ -171,7 +287,15 @@ function InlineTextEditor({
         transform: `rotate(${(editingRect.angle * 180) / Math.PI}deg)`,
         fontFamily,
         fontSize: `${fontSize}px`,
-        lineHeight: 1.25,
+        fontWeight: bold ? 'bold' : undefined,
+        fontStyle: italic ? 'italic' : undefined,
+        textDecoration: [underline ? 'underline' : null, strikethrough ? 'line-through' : null]
+          .filter(Boolean)
+          .join(' ') || undefined,
+        textAlign,
+        lineHeight,
+        letterSpacing: `${letterSpacing}px`,
+        padding: `${textPadding}px`,
         color,
         backgroundColor,
       }}
@@ -187,6 +311,7 @@ export default function CanvasBoard({
   showGrid,
   viewport,
   activeTool,
+  chartKind,
   drawSubTool,
   styleDefaults,
   editingId,
@@ -198,8 +323,19 @@ export default function CanvasBoard({
   onToolResetToSelect,
 }: CanvasBoardProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
   const [spacePressed, setSpacePressed] = useState(false);
   const [snapTargetId, setSnapTargetId] = useState<string | null>(null);
+  const [hoveredElementId, setHoveredElementId] = useState<string | null>(null);
+  const [activeEmbedId, setActiveEmbedId] = useState<string | null>(null);
+  const [structuredDataId, setStructuredDataId] = useState<string | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    world: Point;
+    elementId: string | null;
+  } | null>(null);
+  const [lassoPoints, setLassoPoints] = useState<Point[]>([]);
   const [marqueeBox, setMarqueeBox] = useState<{
     x: number;
     y: number;
@@ -211,6 +347,7 @@ export default function CanvasBoard({
     now: 0,
   });
   const interactionRef = useRef<InteractionState>({ mode: 'idle' });
+  const suppressContextMenuRef = useRef(false);
   const elementsRef = useRef(elements);
   const viewportRef = useRef(viewport);
   const moveRafRef = useRef<number | null>(null);
@@ -218,6 +355,25 @@ export default function CanvasBoard({
   const wheelRafRef = useRef<number | null>(null);
   const pendingViewportRef = useRef<ViewportState | null>(null);
   const onViewportChangeRef = useRef(onViewportChange);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const updateSize = () => {
+      setCanvasSize({ width: container.clientWidth, height: container.clientHeight });
+    };
+    updateSize();
+
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateSize);
+      return () => window.removeEventListener('resize', updateSize);
+    }
+
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     elementsRef.current = elements;
@@ -237,6 +393,88 @@ export default function CanvasBoard({
     () => new Map(elements.map((el) => [el.id, el])),
     [elements]
   );
+
+  // Cheap bounds checks avoid running precise shape/connector hit-tests for
+  // elements that cannot possibly contain the pointer.
+  const elementBoundsMap = useMemo(() => {
+    const boundsById = new Map<string, { x: number; y: number; width: number; height: number }>();
+    for (const element of elements) {
+      if (element.type === 'connector') {
+        const { start, end } = getConnectorEndpoints(element, elementsMap);
+        const routePoints = [start, ...(element.connectorPoints ?? []), end];
+        const padding = Math.max(
+          element.connectorStyle === 'curved' ? 48 : 10,
+          element.strokeWidth * 3
+        );
+        const minX = Math.min(...routePoints.map((point) => point.x));
+        const minY = Math.min(...routePoints.map((point) => point.y));
+        const maxX = Math.max(...routePoints.map((point) => point.x));
+        const maxY = Math.max(...routePoints.map((point) => point.y));
+        boundsById.set(element.id, {
+          x: minX - padding,
+          y: minY - padding,
+          width: maxX - minX + padding * 2,
+          height: maxY - minY + padding * 2,
+        });
+      } else {
+        boundsById.set(element.id, getGroupBounds([element]) ?? getElementBounds(element));
+      }
+    }
+    return boundsById;
+  }, [elements, elementsMap]);
+
+  const spatialIndex = useMemo(
+    () => buildCanvasSpatialIndex(elements, elementBoundsMap),
+    [elements, elementBoundsMap]
+  );
+
+  const findSnapAnchorNear = useCallback(
+    (point: Point, candidates: CanvasElement[], excludeIds?: Set<string>) => {
+      const tolerance = 26;
+      const nearbyIds = new Set(
+        queryCanvasSpatialIndex(spatialIndex, {
+          x: point.x - tolerance,
+          y: point.y - tolerance,
+          width: tolerance * 2,
+          height: tolerance * 2,
+        }).map((element) => element.id)
+      );
+      return findSnapAnchor(
+        point,
+        candidates.filter((element) => nearbyIds.has(element.id)),
+        excludeIds
+      );
+    },
+    [spatialIndex]
+  );
+
+  // Render only elements near the visible viewport. Keep the full element map
+  // for connector bindings and history. The spatial index stays stable while
+  // the viewport pans or zooms, avoiding a full scan on every animation frame.
+  const visibleElements = useMemo(() => {
+    if (canvasSize.width <= 0 || canvasSize.height <= 0) return elements;
+    const overscan = 240 / Math.max(0.15, viewport.zoom);
+    const visibleBounds = {
+      x: -viewport.panX / viewport.zoom - overscan,
+      y: -viewport.panY / viewport.zoom - overscan,
+      width: canvasSize.width / viewport.zoom + overscan * 2,
+      height: canvasSize.height / viewport.zoom + overscan * 2,
+    };
+
+    const candidates = queryCanvasSpatialIndex(spatialIndex, visibleBounds);
+    const candidateMap = new Map(candidates.map((element) => [element.id, element] as const));
+    for (const id of selectedSet) {
+      const selectedElement = elementsMap.get(id);
+      if (selectedElement) candidateMap.set(id, selectedElement);
+    }
+    if (editingId) {
+      const editingElement = elementsMap.get(editingId);
+      if (editingElement) candidateMap.set(editingId, editingElement);
+    }
+    return Array.from(candidateMap.values()).sort(
+      (a, b) => (spatialIndex.orderById.get(a.id) ?? 0) - (spatialIndex.orderById.get(b.id) ?? 0)
+    );
+  }, [canvasSize, editingId, elements, elementsMap, selectedSet, spatialIndex, viewport]);
 
   // Track Spacebar for Space + Drag panning
   useEffect(() => {
@@ -299,7 +537,48 @@ export default function CanvasBoard({
     [editingId, onElementsCommit, onStartEditing]
   );
 
+  const commitStructuredData = useCallback(
+    (nextText: string, options?: Partial<CanvasElement>) => {
+      if (!structuredDataId) return;
+      const target = elementsRef.current.find((element) => element.id === structuredDataId);
+      if (target && (target.text !== nextText || (options && Object.entries(options).some(([key, value]) => target[key as keyof CanvasElement] !== value)))) {
+        const next = elementsRef.current.map((element) =>
+          element.id === structuredDataId ? { ...element, text: nextText, ...options } : element
+        );
+        onElementsCommit(next, [structuredDataId]);
+      }
+      setStructuredDataId(null);
+    },
+    [onElementsCommit, structuredDataId]
+  );
+
   // Native non-passive wheel listener for smooth cursor-anchored zoom without passive-listener errors
+  useEffect(() => {
+    if (!activeEmbedId) return;
+    const closeEmbed = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setActiveEmbedId(null);
+    };
+    window.addEventListener('keydown', closeEmbed);
+    return () => window.removeEventListener('keydown', closeEmbed);
+  }, [activeEmbedId]);
+
+  useEffect(() => {
+    const cancelActiveGesture = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      const current = interactionRef.current;
+      if (current.mode === 'lasso') {
+        interactionRef.current = { mode: 'idle' };
+        setLassoPoints([]);
+      } else if (current.mode === 'erase') {
+        elementsRef.current = current.baseElements;
+        onElementsLiveUpdate(current.baseElements);
+        interactionRef.current = { mode: 'idle' };
+      }
+    };
+    window.addEventListener('keydown', cancelActiveGesture);
+    return () => window.removeEventListener('keydown', cancelActiveGesture);
+  }, [onElementsLiveUpdate]);
+
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -347,13 +626,22 @@ export default function CanvasBoard({
 
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<SVGSVGElement>) => {
-      if (editingId) {
-        onStartEditing(null);
-        return;
-      }
-
+      // Let the textarea receive its native blur before processing the canvas
+      // pointer event. Unmounting the editor here would discard its draft text.
       const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
       const worldPt = screenToWorld(screenPt, viewport);
+      if (e.button === 2) {
+        suppressContextMenuRef.current = false;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        interactionRef.current = {
+          mode: 'pan',
+          startScreen: screenPt,
+          initialPan: { x: viewport.panX, y: viewport.panY },
+          button: 2,
+          hasMoved: false,
+        };
+        return;
+      }
       e.currentTarget.setPointerCapture(e.pointerId);
 
       // Pan via middle click, Space+Drag, or Hand tool
@@ -367,6 +655,54 @@ export default function CanvasBoard({
       }
 
       if (e.button !== 0) return;
+
+      if (activeTool === 'eraser') {
+        const baseElements = [...elementsRef.current];
+        const baseMap = new Map(baseElements.map((element) => [element.id, element]));
+        const tolerance = 10 / viewport.zoom;
+        const candidates = queryCanvasSpatialIndex(spatialIndex, {
+          x: worldPt.x - tolerance,
+          y: worldPt.y - tolerance,
+          width: tolerance * 2,
+          height: tolerance * 2,
+        });
+        let hit: CanvasElement | null = null;
+        for (let i = candidates.length - 1; i >= 0; i--) {
+          if (isPointInElement(worldPt, candidates[i], baseMap, tolerance)) {
+            hit = candidates[i];
+            break;
+          }
+        }
+        const erasedIds = new Set<string>();
+        if (hit) erasedIds.add(hit.id);
+        const next = baseElements
+          .filter((element) => !erasedIds.has(element.id))
+          .map((element) =>
+            element.type === 'connector'
+              ? {
+                  ...element,
+                  startBindingId: element.startBindingId && erasedIds.has(element.startBindingId) ? null : element.startBindingId,
+                  endBindingId: element.endBindingId && erasedIds.has(element.endBindingId) ? null : element.endBindingId,
+                }
+              : element
+          );
+        elementsRef.current = next;
+        if (hit) onElementsLiveUpdate(next);
+        interactionRef.current = { mode: 'erase', baseElements, erasedIds };
+        return;
+      }
+
+      if (activeTool === 'lasso') {
+        const baseSelectedIds = e.shiftKey ? selectedIds : [];
+        if (!e.shiftKey) onSelectIds([]);
+        interactionRef.current = {
+          mode: 'lasso',
+          points: [worldPt],
+          baseSelectedIds,
+        };
+        setLassoPoints([worldPt]);
+        return;
+      }
 
       // Check selection handles first via data attributes
       const targetEl = e.target as SVGElement | null;
@@ -414,6 +750,21 @@ export default function CanvasBoard({
               hasMoved: false,
             };
             return;
+          }
+
+          const waypointIndexAttr = targetEl?.getAttribute('data-connector-waypoint-index');
+          if (waypointIndexAttr !== null && targetObj.type === 'connector') {
+            const waypointIndex = Number(waypointIndexAttr);
+            if (Number.isInteger(waypointIndex) && waypointIndex >= 0) {
+              interactionRef.current = {
+                mode: 'dragConnectorWaypoint',
+                elementId: targetObj.id,
+                waypointIndex,
+                initialElements: [...elementsRef.current],
+                hasMoved: false,
+              };
+              return;
+            }
           }
 
           if (connEndpoint) {
@@ -504,9 +855,36 @@ export default function CanvasBoard({
         return;
       }
 
+      if (activeTool === 'comment') {
+        const id = createId('comment');
+        const comment: CanvasElement = {
+          id,
+          type: 'comment',
+          x: worldPt.x,
+          y: worldPt.y,
+          width: 260,
+          height: 140,
+          angle: 0,
+          seed: createSeed(),
+          strokeColor: styleDefaults.strokeColor,
+          fillColor: '#FFFBEB',
+          fillStyle: 'solid',
+          strokeWidth: 1.5,
+          strokeStyle: 'solid',
+          fontFamily: styleDefaults.fontFamily,
+          fontSize: 14,
+          text: 'Nouveau commentaire',
+          commentResolved: false,
+        };
+        onElementsCommit([...elementsRef.current, comment], [id]);
+        onToolResetToSelect();
+        onStartEditing(id);
+        return;
+      }
+
       if (activeTool === 'connector') {
         const id = createId('conn');
-        const snapStart = findSnapTarget(worldPt, elementsRef.current);
+        const snapStart = findSnapAnchorNear(worldPt, elementsRef.current);
         const newConn: CanvasElement = {
           id,
           type: 'connector',
@@ -524,10 +902,12 @@ export default function CanvasBoard({
           fontFamily: styleDefaults.fontFamily,
           fontSize: 14,
           text: '',
-          startPoint: worldPt,
+          startPoint: snapStart?.point ?? worldPt,
           endPoint: worldPt,
-          startBindingId: snapStart?.id ?? null,
+          startBindingId: snapStart?.element.id ?? null,
           endBindingId: null,
+          startAnchorId: snapStart?.anchorId ?? null,
+          endAnchorId: null,
           connectorStyle: styleDefaults.connectorStyle,
         };
         const baseElements = [...elementsRef.current];
@@ -536,9 +916,68 @@ export default function CanvasBoard({
           mode: 'createConnector',
           elementId: id,
           startWorld: worldPt,
-          startBindingId: snapStart?.id ?? null,
+          startBindingId: snapStart?.element.id ?? null,
           baseElements,
         };
+        return;
+      }
+
+      if (activeTool === 'table') {
+        const id = createId('table');
+        const table: CanvasElement = {
+          id,
+          type: 'table',
+          x: worldPt.x,
+          y: worldPt.y,
+          width: 4,
+          height: 4,
+          angle: 0,
+          seed: createSeed(),
+          strokeColor: styleDefaults.strokeColor,
+          fillColor: styleDefaults.fillColor,
+          fillStyle: styleDefaults.fillStyle,
+          strokeWidth: styleDefaults.strokeWidth,
+          strokeStyle: styleDefaults.strokeStyle,
+          fontFamily: styleDefaults.fontFamily,
+          fontSize: 14,
+          text: 'En-tête 1\tEn-tête 2\tEn-tête 3\nValeur 1\tValeur 2\tValeur 3\nValeur 4\tValeur 5\tValeur 6',
+        };
+        const baseElements = [...elementsRef.current];
+        const nextElements = [...baseElements, table];
+        elementsRef.current = nextElements;
+        onElementsLiveUpdate(nextElements);
+        interactionRef.current = { mode: 'createShape', elementId: id, startWorld: worldPt, baseElements };
+        return;
+      }
+
+      if (activeTool === 'chart') {
+        const id = createId('chart');
+        const chart: CanvasElement = {
+          id,
+          type: 'chart',
+          x: worldPt.x,
+          y: worldPt.y,
+          width: 4,
+          height: 4,
+          angle: 0,
+          seed: createSeed(),
+          strokeColor: styleDefaults.strokeColor,
+          fillColor: styleDefaults.fillColor,
+          fillStyle: styleDefaults.fillStyle,
+          strokeWidth: styleDefaults.strokeWidth,
+          strokeStyle: styleDefaults.strokeStyle,
+          fontFamily: styleDefaults.fontFamily,
+          fontSize: 14,
+          text: chartKind === 'scatter' || chartKind === 'quadrant'
+            ? '2\t8\n5\t4\n8\t9\n10\t3'
+            : 'Produit A\t12\nProduit B\t18\nProduit C\t9\nProduit D\t24',
+          chartKind,
+        };
+        const baseElements = [...elementsRef.current];
+        const nextElements = [...baseElements, chart];
+        elementsRef.current = nextElements;
+        onElementsLiveUpdate(nextElements);
+        interactionRef.current = { mode: 'createShape', elementId: id, startWorld: worldPt, baseElements };
         return;
       }
 
@@ -562,8 +1001,10 @@ export default function CanvasBoard({
           strokeWidth: styleDefaults.strokeWidth,
           strokeStyle: styleDefaults.strokeStyle,
           fontFamily: shapeType === 'sticky' ? 'Caveat' : styleDefaults.fontFamily,
-          fontSize: shapeType === 'sticky' ? 22 : styleDefaults.fontSize,
-          text: '',
+          fontSize: shapeType === 'sticky' ? 22 : shapeType === 'stepBadge' ? 20 : styleDefaults.fontSize,
+          text: shapeType === 'stepBadge'
+            ? String(elementsRef.current.filter((element) => element.type === 'stepBadge').length + 1)
+            : '',
         };
         const baseElements = [...elementsRef.current];
         onElementsLiveUpdate([...baseElements, newShape]);
@@ -576,11 +1017,19 @@ export default function CanvasBoard({
         return;
       }
 
-      // Select tool hit-testing (topmost element first)
+      // Query nearby spatial cells, then run precise hit-testing topmost-first.
       let hit: CanvasElement | null = null;
-      for (let i = elementsRef.current.length - 1; i >= 0; i--) {
-        if (isPointInElement(worldPt, elementsRef.current[i], elementsMap, 8 / viewport.zoom)) {
-          hit = elementsRef.current[i];
+      const hitTolerance = 8 / viewport.zoom;
+      const hitCandidates = queryCanvasSpatialIndex(spatialIndex, {
+        x: worldPt.x - hitTolerance,
+        y: worldPt.y - hitTolerance,
+        width: hitTolerance * 2,
+        height: hitTolerance * 2,
+      });
+      for (let i = hitCandidates.length - 1; i >= 0; i--) {
+        const candidate = hitCandidates[i];
+        if (isPointInElement(worldPt, candidate, elementsMap, hitTolerance)) {
+          hit = candidate;
           break;
         }
       }
@@ -593,27 +1042,37 @@ export default function CanvasBoard({
             : [...selectedIds, hit.id];
         } else if (selectedSet.has(hit.id)) {
           nextSelected = selectedIds;
+        } else if (hit.groupId) {
+          nextSelected = elementsRef.current
+            .filter((element) => element.groupId === hit.groupId)
+            .map((element) => element.id);
         } else {
           nextSelected = [hit.id];
         }
 
         // Alt + Drag duplicates selected elements immediately
         if (e.altKey) {
-          const idMap = new Map<string, string>();
-          const clones: CanvasElement[] = [];
-          for (const selId of nextSelected) {
+          const idMap = new Map(
+            nextSelected
+              .filter((id) => elementsMap.has(id))
+              .map((id) => [id, createId('dup')] as const)
+          );
+          const clones: CanvasElement[] = nextSelected.flatMap((selId) => {
             const orig = elementsMap.get(selId);
-            if (!orig) continue;
-            const cloneId = createId('dup');
-            idMap.set(orig.id, cloneId);
-            clones.push({
+            const cloneId = idMap.get(selId);
+            if (!orig || !cloneId) return [];
+            return [{
               ...orig,
               id: cloneId,
               seed: createSeed(),
-              startBindingId: null,
-              endBindingId: null,
-            });
-          }
+              startBindingId: orig.startBindingId
+                ? idMap.get(orig.startBindingId) ?? null
+                : null,
+              endBindingId: orig.endBindingId
+                ? idMap.get(orig.endBindingId) ?? null
+                : null,
+            }];
+          });
           const combined = [...elementsRef.current, ...clones];
           const cloneIds = clones.map((c) => c.id);
           onSelectIds(cloneIds);
@@ -657,8 +1116,8 @@ export default function CanvasBoard({
     [
       activeTool,
       drawSubTool,
-      editingId,
       elementsMap,
+      findSnapAnchorNear,
       getLocalScreenPoint,
       onElementsCommit,
       onElementsLiveUpdate,
@@ -668,7 +1127,9 @@ export default function CanvasBoard({
       selectedIds,
       selectedSet,
       spacePressed,
+      spatialIndex,
       styleDefaults,
+      chartKind,
       viewport,
     ]
   );
@@ -684,6 +1145,10 @@ export default function CanvasBoard({
       if (state.mode === 'pan') {
         const dx = screenPt.x - state.startScreen.x;
         const dy = screenPt.y - state.startScreen.y;
+        if (Math.hypot(dx, dy) > 4) {
+          state.hasMoved = true;
+          if (state.button === 2) suppressContextMenuRef.current = true;
+        }
         const nextVp: ViewportState = {
           ...currentVp,
           panX: state.initialPan.x + dx,
@@ -720,6 +1185,50 @@ export default function CanvasBoard({
         return;
       }
 
+      if (state.mode === 'erase') {
+        const tolerance = 10 / currentVp.zoom;
+        const candidates = queryCanvasSpatialIndex(spatialIndex, {
+          x: worldPt.x - tolerance,
+          y: worldPt.y - tolerance,
+          width: tolerance * 2,
+          height: tolerance * 2,
+        }).filter((element) => !state.erasedIds.has(element.id));
+        const currentMap = new Map(elementsRef.current.map((element) => [element.id, element]));
+        let hit: CanvasElement | null = null;
+        for (let i = candidates.length - 1; i >= 0; i--) {
+          if (isPointInElement(worldPt, candidates[i], currentMap, tolerance)) {
+            hit = candidates[i];
+            break;
+          }
+        }
+        if (hit) {
+          state.erasedIds.add(hit.id);
+          const next = state.baseElements
+            .filter((element) => !state.erasedIds.has(element.id))
+            .map((element) =>
+              element.type === 'connector'
+                ? {
+                    ...element,
+                    startBindingId: element.startBindingId && state.erasedIds.has(element.startBindingId) ? null : element.startBindingId,
+                    endBindingId: element.endBindingId && state.erasedIds.has(element.endBindingId) ? null : element.endBindingId,
+                  }
+                : element
+            );
+          elementsRef.current = next;
+          onElementsLiveUpdate(next);
+        }
+        return;
+      }
+
+      if (state.mode === 'lasso') {
+        const last = state.points[state.points.length - 1];
+        if (!last || Math.hypot(worldPt.x - last.x, worldPt.y - last.y) >= 3 / currentVp.zoom) {
+          state.points.push(worldPt);
+          setLassoPoints([...state.points]);
+        }
+        return;
+      }
+
       if (state.mode === 'drag') {
         const dx = worldPt.x - state.startWorld.x;
         const dy = worldPt.y - state.startWorld.y;
@@ -739,6 +1248,10 @@ export default function CanvasBoard({
               endPoint: el.endPoint
                 ? { x: el.endPoint.x + dx, y: el.endPoint.y + dy }
                 : undefined,
+              connectorPoints: el.connectorPoints?.map((point) => ({
+                x: point.x + dx,
+                y: point.y + dy,
+              })),
               startBindingId:
                 el.startBindingId && state.draggedIds.has(el.startBindingId)
                   ? el.startBindingId
@@ -784,8 +1297,10 @@ export default function CanvasBoard({
       if (state.mode === 'createShape') {
         const x = Math.min(state.startWorld.x, worldPt.x);
         const y = Math.min(state.startWorld.y, worldPt.y);
-        const width = Math.max(8, Math.abs(worldPt.x - state.startWorld.x));
-        const height = Math.max(8, Math.abs(worldPt.y - state.startWorld.y));
+        const creatingElement = elementsRef.current.find((element) => element.id === state.elementId);
+        const isStructuredElement = creatingElement?.type === 'table' || creatingElement?.type === 'chart';
+        const width = Math.max(isStructuredElement ? 160 : 8, Math.abs(worldPt.x - state.startWorld.x));
+        const height = Math.max(isStructuredElement ? 120 : 8, Math.abs(worldPt.y - state.startWorld.y));
         const next = elementsRef.current.map((el) =>
           el.id === state.elementId ? { ...el, x, y, width, height } : el
         );
@@ -795,14 +1310,15 @@ export default function CanvasBoard({
       }
 
       if (state.mode === 'createConnector') {
-        const snap = findSnapTarget(worldPt, state.baseElements);
-        setSnapTargetId(snap?.id ?? null);
+        const snap = findSnapAnchorNear(worldPt, state.baseElements);
+        setSnapTargetId(snap?.element.id ?? null);
         const next = elementsRef.current.map((el) =>
           el.id === state.elementId
             ? {
                 ...el,
-                endPoint: worldPt,
-                endBindingId: snap?.id ?? null,
+                endPoint: snap?.point ?? worldPt,
+                endBindingId: snap?.element.id ?? null,
+                endAnchorId: snap?.anchorId ?? null,
                 width: worldPt.x - (el.startPoint?.x ?? el.x),
                 height: worldPt.y - (el.startPoint?.y ?? el.y),
               }
@@ -813,23 +1329,39 @@ export default function CanvasBoard({
         return;
       }
 
+      if (state.mode === 'dragConnectorWaypoint') {
+        state.hasMoved = true;
+        const next = state.initialElements.map((el) => {
+          if (el.id !== state.elementId || el.type !== 'connector') return el;
+          const points = [...(el.connectorPoints ?? [])];
+          if (!points[state.waypointIndex]) return el;
+          points[state.waypointIndex] = worldPt;
+          return { ...el, connectorStyle: 'multi' as const, connectorPoints: points };
+        });
+        elementsRef.current = next;
+        onElementsLiveUpdate(next);
+        return;
+      }
+
       if (state.mode === 'dragConnectorHandle') {
         state.hasMoved = true;
-        const snap = findSnapTarget(worldPt, state.initialElements, new Set([state.elementId]));
-        setSnapTargetId(snap?.id ?? null);
+        const snap = findSnapAnchorNear(worldPt, state.initialElements, new Set([state.elementId]));
+        setSnapTargetId(snap?.element.id ?? null);
         const next = state.initialElements.map((el) => {
           if (el.id !== state.elementId) return el;
           if (state.endpoint === 'start') {
             return {
               ...el,
-              startPoint: worldPt,
-              startBindingId: snap?.id ?? null,
+              startPoint: snap?.point ?? worldPt,
+              startBindingId: snap?.element.id ?? null,
+              startAnchorId: snap?.anchorId ?? null,
             };
           }
           return {
             ...el,
-            endPoint: worldPt,
-            endBindingId: snap?.id ?? null,
+            endPoint: snap?.point ?? worldPt,
+            endBindingId: snap?.element.id ?? null,
+            endAnchorId: snap?.anchorId ?? null,
           };
         });
         elementsRef.current = next;
@@ -845,13 +1377,39 @@ export default function CanvasBoard({
         onElementsLiveUpdate(next);
       }
     },
-    [onElementsLiveUpdate, onSelectIds]
+    [findSnapAnchorNear, onElementsLiveUpdate, onSelectIds, spatialIndex]
   );
 
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<SVGSVGElement>) => {
       const state = interactionRef.current;
-      if (state.mode === 'idle') return;
+      if (state.mode === 'idle') {
+        if (activeTool !== 'connector') {
+          setHoveredElementId(null);
+          return;
+        }
+        const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
+        const worldPt = screenToWorld(screenPt, viewportRef.current);
+        const tolerance = 10 / viewportRef.current.zoom;
+        const candidates = queryCanvasSpatialIndex(spatialIndex, {
+          x: worldPt.x - tolerance,
+          y: worldPt.y - tolerance,
+          width: tolerance * 2,
+          height: tolerance * 2,
+        });
+        const nearbyPort = findSnapAnchorNear(worldPt, elementsRef.current);
+        let hovered: CanvasElement | null = nearbyPort?.element ?? null;
+        if (!hovered) {
+          for (let i = candidates.length - 1; i >= 0; i--) {
+            if (isPointInElement(worldPt, candidates[i], elementsMap, tolerance)) {
+              hovered = candidates[i];
+              break;
+            }
+          }
+        }
+        setHoveredElementId(hovered?.id ?? null);
+        return;
+      }
 
       const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
       if (state.mode === 'drawFreehand') {
@@ -878,7 +1436,23 @@ export default function CanvasBoard({
         });
       }
     },
-    [applyPointerMove, getLocalScreenPoint]
+    [activeTool, applyPointerMove, elementsMap, findSnapAnchorNear, getLocalScreenPoint, spatialIndex]
+  );
+
+  const handlePointerCancel = useCallback(
+    (e: React.PointerEvent<SVGSVGElement>) => {
+      const state = interactionRef.current;
+      if (state.mode === 'erase') {
+        elementsRef.current = state.baseElements;
+        onElementsLiveUpdate(state.baseElements);
+      }
+      if (state.mode === 'lasso') setLassoPoints([]);
+      interactionRef.current = { mode: 'idle' };
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    },
+    [onElementsLiveUpdate]
   );
 
   const handlePointerUp = useCallback(
@@ -902,13 +1476,54 @@ export default function CanvasBoard({
       setSnapTargetId(null);
       setMarqueeBox(null);
 
+      if (state.mode === 'erase') {
+        if (state.erasedIds.size > 0) {
+          onElementsCommit(
+            elementsRef.current,
+            selectedIds.filter((id) => !state.erasedIds.has(id))
+          );
+        } else {
+          onElementsLiveUpdate(state.baseElements);
+        }
+        interactionRef.current = { mode: 'idle' };
+        return;
+      }
+
+      if (state.mode === 'lasso') {
+        if (state.points.length >= 3) {
+          const currentMap = new Map(elementsRef.current.map((element) => [element.id, element]));
+          const hitIds = elementsRef.current
+            .filter((element) => {
+              if (element.type === 'connector') {
+                const { start, end } = getConnectorEndpoints(element, currentMap);
+                const route = getConnectorPolyline(
+                  start,
+                  end,
+                  element.connectorStyle ?? 'elbow',
+                  element.connectorPoints
+                );
+                return isPolylineIntersectingPolygon(route, state.points);
+              }
+              return isBoundsIntersectingPolygon(getElementBounds(element), state.points);
+            })
+            .map((element) => element.id);
+          onSelectIds(Array.from(new Set([...state.baseSelectedIds, ...hitIds])));
+        } else {
+          onSelectIds(state.baseSelectedIds);
+        }
+        setLassoPoints([]);
+        interactionRef.current = { mode: 'idle' };
+        return;
+      }
+
+      setLassoPoints([]);
       if (state.mode === 'createShape') {
         const created = elementsRef.current.find((el) => el.id === state.elementId);
         let finalElements = elementsRef.current;
         if (created && created.width < 18 && created.height < 18) {
           // Click-to-place default dimensions
-          const defaultW = created.type === 'diamond' ? 150 : created.type === 'sticky' ? 180 : 170;
-          const defaultH = created.type === 'diamond' ? 116 : created.type === 'sticky' ? 130 : 90;
+          const defaultW = created.type === 'table' ? 320 : created.type === 'chart' ? 340 : created.type === 'diamond' ? 150 : created.type === 'sticky' ? 180 : 170;
+          const defaultH = created.type === 'table' ? 180 : created.type === 'chart' ? 220 : created.type === 'diamond' ? 116 : created.type === 'sticky' ? 130 : 90;
           finalElements = elementsRef.current.map((el) =>
             el.id === state.elementId
               ? {
@@ -921,7 +1536,7 @@ export default function CanvasBoard({
               : el
           );
         }
-        onElementsCommit(finalElements, [state.elementId]);
+        onElementsCommit(finalElements, [state.elementId], state.baseElements);
         onToolResetToSelect();
       } else if (state.mode === 'createConnector') {
         const created = elementsRef.current.find((el) => el.id === state.elementId);
@@ -931,20 +1546,21 @@ export default function CanvasBoard({
           // Too tiny: remove accidental click
           onElementsLiveUpdate(state.baseElements);
         } else {
-          onElementsCommit(elementsRef.current, [state.elementId]);
+          onElementsCommit(elementsRef.current, [state.elementId], state.baseElements);
         }
         onToolResetToSelect();
       } else if (state.mode === 'drawFreehand') {
         if (state.points.length < 2) {
           onElementsLiveUpdate(state.baseElements);
         } else {
-          onElementsCommit(elementsRef.current, []);
+          onElementsCommit(elementsRef.current, [], state.baseElements);
         }
       } else if (
         (state.mode === 'drag' ||
           state.mode === 'resize' ||
           state.mode === 'rotate' ||
-          state.mode === 'dragConnectorHandle') &&
+          state.mode === 'dragConnectorHandle' ||
+          state.mode === 'dragConnectorWaypoint') &&
         state.hasMoved
       ) {
         onElementsCommit(elementsRef.current, selectedIds);
@@ -952,24 +1568,199 @@ export default function CanvasBoard({
 
       interactionRef.current = { mode: 'idle' };
     },
-    [applyPointerMove, onElementsCommit, onElementsLiveUpdate, onToolResetToSelect, selectedIds]
+    [applyPointerMove, onElementsCommit, onElementsLiveUpdate, onSelectIds, onToolResetToSelect, selectedIds]
   );
+
+  const handleContextMenu = useCallback(
+    (e: React.MouseEvent<SVGSVGElement>) => {
+      e.preventDefault();
+      if (suppressContextMenuRef.current) {
+        suppressContextMenuRef.current = false;
+        return;
+      }
+      // The editor commits on blur; do not unmount it before the browser
+      // dispatches that blur event.
+      const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
+      const worldPt = screenToWorld(screenPt, viewportRef.current);
+      const tolerance = 8 / viewportRef.current.zoom;
+      let hit: CanvasElement | null = null;
+
+      const candidates = queryCanvasSpatialIndex(spatialIndex, {
+        x: worldPt.x - tolerance,
+        y: worldPt.y - tolerance,
+        width: tolerance * 2,
+        height: tolerance * 2,
+      });
+      for (let i = candidates.length - 1; i >= 0; i--) {
+        const candidate = candidates[i];
+        if (isPointInElement(worldPt, candidate, elementsMap, tolerance)) {
+          hit = candidate;
+          break;
+        }
+      }
+
+      if (hit && !selectedSet.has(hit.id)) {
+        const nextIds = hit.groupId
+          ? elementsRef.current.filter((element) => element.groupId === hit.groupId).map((element) => element.id)
+          : [hit.id];
+        onSelectIds(nextIds);
+      }
+      setContextMenu({ x: screenPt.x, y: screenPt.y, world: worldPt, elementId: hit?.id ?? null });
+    },
+    [
+      elementsMap,
+      getLocalScreenPoint,
+      onSelectIds,
+      spatialIndex,
+      selectedSet,
+    ]
+  );
+
+  const closeContextMenu = useCallback(() => setContextMenu(null), []);
+
+  const duplicateContextElement = useCallback(() => {
+    if (!contextMenu?.elementId) return;
+    const source = elementsRef.current.find((el) => el.id === contextMenu.elementId);
+    if (!source) return;
+    const targets = source.groupId
+      ? elementsRef.current.filter((el) => el.groupId === source.groupId)
+      : [source];
+    const offset = 24;
+    const idMap = new Map(targets.map((el) => [el.id, createId('context-dup')] as const));
+    const nextGroupId = source.groupId ? createId('group') : undefined;
+    const clones: CanvasElement[] = targets.map((el) => ({
+      ...el,
+      id: idMap.get(el.id)!,
+      x: el.x + offset,
+      y: el.y + offset,
+      seed: createSeed(),
+      groupId: nextGroupId,
+      diagramGroupId: undefined,
+      startPoint: el.startPoint
+        ? { x: el.startPoint.x + offset, y: el.startPoint.y + offset }
+        : undefined,
+      endPoint: el.endPoint
+        ? { x: el.endPoint.x + offset, y: el.endPoint.y + offset }
+        : undefined,
+      connectorPoints: el.connectorPoints?.map((point) => ({
+        x: point.x + offset,
+        y: point.y + offset,
+      })),
+      startBindingId: el.startBindingId ? idMap.get(el.startBindingId) ?? null : null,
+      endBindingId: el.endBindingId ? idMap.get(el.endBindingId) ?? null : null,
+    }));
+    onElementsCommit([...elementsRef.current, ...clones], clones.map((clone) => clone.id));
+    closeContextMenu();
+  }, [closeContextMenu, contextMenu, onElementsCommit]);
+
+  const deleteContextElement = useCallback(() => {
+    if (!contextMenu?.elementId) return;
+    const deletedId = contextMenu.elementId;
+    const next = elementsRef.current
+      .filter((el) => el.id !== deletedId)
+      .map((el) =>
+        el.type === 'connector'
+          ? {
+              ...el,
+              startBindingId: el.startBindingId === deletedId ? null : el.startBindingId,
+              endBindingId: el.endBindingId === deletedId ? null : el.endBindingId,
+            }
+          : el
+      );
+    onElementsCommit(next, []);
+    closeContextMenu();
+  }, [closeContextMenu, contextMenu, onElementsCommit]);
+
+  const moveContextElement = useCallback(
+    (toFront: boolean) => {
+      if (!contextMenu?.elementId) return;
+      const target = elementsRef.current.find((el) => el.id === contextMenu.elementId);
+      if (!target) return;
+      const rest = elementsRef.current.filter((el) => el.id !== target.id);
+      onElementsCommit(toFront ? [...rest, target] : [target, ...rest], [target.id]);
+      closeContextMenu();
+    },
+    [closeContextMenu, contextMenu, onElementsCommit]
+  );
+
+  const createContextShape = useCallback(() => {
+    if (!contextMenu) return;
+    const id = createId('shape');
+    const shape: CanvasElement = {
+      id,
+      type: 'rectangle',
+      x: contextMenu.world.x - 85,
+      y: contextMenu.world.y - 45,
+      width: 170,
+      height: 90,
+      angle: 0,
+      seed: createSeed(),
+      strokeColor: styleDefaults.strokeColor,
+      fillColor: styleDefaults.fillColor,
+      fillStyle: styleDefaults.fillStyle,
+      strokeWidth: styleDefaults.strokeWidth,
+      strokeStyle: styleDefaults.strokeStyle,
+      fontFamily: styleDefaults.fontFamily,
+      fontSize: styleDefaults.fontSize,
+      text: '',
+    };
+    onElementsCommit([...elementsRef.current, shape], [id]);
+    closeContextMenu();
+    onToolResetToSelect();
+  }, [closeContextMenu, contextMenu, onElementsCommit, onToolResetToSelect, styleDefaults]);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setContextMenu(null);
+        setActiveEmbedId(null);
+      }
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      if (!target?.closest('[data-canvas-context-menu]')) setContextMenu(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [contextMenu]);
 
   const handleDoubleClick = useCallback(
     (e: React.MouseEvent<SVGSVGElement>) => {
+      if (activeTool !== 'select') return;
       const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
       const worldPt = screenToWorld(screenPt, viewport);
-      for (let i = elementsRef.current.length - 1; i >= 0; i--) {
-        const el = elementsRef.current[i];
+      const tolerance = 10 / viewport.zoom;
+      const candidates = queryCanvasSpatialIndex(spatialIndex, {
+        x: worldPt.x - tolerance,
+        y: worldPt.y - tolerance,
+        width: tolerance * 2,
+        height: tolerance * 2,
+      });
+      for (let i = candidates.length - 1; i >= 0; i--) {
+        const el = candidates[i];
         if (el.type === 'freehand' || el.type === 'image') continue;
-        if (isPointInElement(worldPt, el, elementsMap, 10 / viewport.zoom)) {
+        if (isPointInElement(worldPt, el, elementsMap, tolerance)) {
           onSelectIds([el.id]);
+          if (el.type === 'embed') {
+            setActiveEmbedId(el.id);
+            return;
+          }
+          if (el.type === 'table' || el.type === 'chart') {
+            setStructuredDataId(el.id);
+            return;
+          }
           onStartEditing(el.id);
           return;
         }
       }
     },
-    [elementsMap, getLocalScreenPoint, onSelectIds, onStartEditing, viewport]
+    [activeTool, elementsMap, getLocalScreenPoint, onSelectIds, onStartEditing, spatialIndex, viewport]
   );
 
   const cursorClass =
@@ -992,7 +1783,12 @@ export default function CanvasBoard({
     if (!editingEl) return null;
     if (editingEl.type === 'connector') {
       const { start, end } = getConnectorEndpoints(editingEl, elementsMap);
-      const poly = getConnectorPolyline(start, end, editingEl.connectorStyle ?? 'elbow');
+      const poly = getConnectorPolyline(
+        start,
+        end,
+        editingEl.connectorStyle ?? 'elbow',
+        editingEl.connectorPoints
+      );
       const mid = getConnectorMidpoint(poly);
       return {
         left: (mid.x - 80) * viewport.zoom + viewport.panX,
@@ -1024,8 +1820,11 @@ export default function CanvasBoard({
         className="w-full h-full touch-none block"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
+        onPointerLeave={() => setHoveredElementId(null)}
         onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
         onDoubleClick={handleDoubleClick}
+        onContextMenu={handleContextMenu}
       >
         <BackgroundGridLayer theme={theme} showGrid={showGrid} viewport={viewport} />
 
@@ -1033,9 +1832,9 @@ export default function CanvasBoard({
           data-world-group="true"
           transform={`translate(${viewport.panX}, ${viewport.panY}) scale(${viewport.zoom})`}
         >
-          <ElementsLayer elements={elements} theme={theme} editingId={editingId} />
+          <ElementsLayer elements={visibleElements} theme={theme} editingId={editingId} selectedIds={selectedIds} />
           <ConnectorsLayer
-            elements={elements}
+            elements={visibleElements}
             elementsMap={elementsMap}
             theme={theme}
             editingId={editingId}
@@ -1044,17 +1843,194 @@ export default function CanvasBoard({
             selectedElements={selectedElements}
             elementsMap={elementsMap}
             snapTargetId={snapTargetId}
+            hoveredElement={hoveredElementId ? elementsMap.get(hoveredElementId) ?? null : null}
+            showAnchorPreview={activeTool === 'connector'}
             theme={theme}
             zoom={viewport.zoom}
           />
           <TransientToolsLayer
             marqueeBox={marqueeBox}
+            lassoPoints={lassoPoints}
             laserState={laserState}
             theme={theme}
             zoom={viewport.zoom}
           />
         </g>
       </svg>
+
+      {activeEmbedId && (() => {
+        const embed = elementsMap.get(activeEmbedId);
+        const embedUrl = embed?.type === 'embed' ? getSafeEmbedUrl(embed.embedUrl) : undefined;
+        if (!embed || embed.type !== 'embed' || !embedUrl) return null;
+        const angle = (embed.angle * 180) / Math.PI;
+        return (
+          <div
+            data-active-web-embed={embed.id}
+            className="absolute z-30 overflow-hidden rounded-xl border border-black/20 dark:border-white/20 bg-white shadow-2xl"
+            style={{
+              left: embed.x * viewport.zoom + viewport.panX,
+              top: embed.y * viewport.zoom + viewport.panY,
+              width: embed.width * viewport.zoom,
+              height: embed.height * viewport.zoom,
+              transform: `rotate(${angle}deg)`,
+              transformOrigin: 'center center',
+            }}
+          >
+            <iframe
+              title={embed.text || 'Contenu web intégré'}
+              src={embedUrl}
+              className="w-full h-full border-0"
+              sandbox="allow-scripts allow-presentation"
+              allow="fullscreen; autoplay; encrypted-media; picture-in-picture"
+              referrerPolicy="no-referrer"
+              loading="lazy"
+            />
+            <button
+              type="button"
+              onClick={() => setActiveEmbedId(null)}
+              className="absolute top-2 right-2 z-10 rounded-md bg-black/75 px-2.5 py-1.5 text-xs font-medium text-white shadow-lg hover:bg-black"
+            >
+              Fermer l’intégration
+            </button>
+          </div>
+        );
+      })()}
+
+      {contextMenu && (
+        <div
+          data-canvas-context-menu
+          role="menu"
+          aria-label="Actions du canevas"
+          className="koboyo-toolbar absolute z-40 min-w-44 p-1.5 flex flex-col gap-1"
+          style={{
+            left: Math.min(contextMenu.x, Math.max(8, canvasSize.width - 190)),
+            top: Math.min(contextMenu.y, Math.max(8, canvasSize.height - 230)),
+          }}
+        >
+          {contextMenu.elementId ? (
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  const targetId = contextMenu.elementId;
+                  if (!targetId) return;
+                  const target = elementsMap.get(targetId);
+                  onSelectIds([targetId]);
+                  if (target?.type === 'table' || target?.type === 'chart') {
+                    setStructuredDataId(targetId);
+                  } else {
+                    onStartEditing(targetId);
+                  }
+                  closeContextMenu();
+                }}
+                className="koboyo-btn px-3 py-2 text-xs text-left hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+              >
+                {elementsMap.get(contextMenu.elementId!)?.type === 'table' || elementsMap.get(contextMenu.elementId!)?.type === 'chart' ? 'Modifier les données' : 'Modifier le texte'}
+              </button>
+              {getSafeExternalUrl(
+                elementsMap.get(contextMenu.elementId!)?.linkUrl ?? elementsMap.get(contextMenu.elementId!)?.embedUrl ?? elementsMap.get(contextMenu.elementId!)?.embedUrl
+              ) && (
+                <a
+                  href={getSafeExternalUrl(elementsMap.get(contextMenu.elementId!)?.linkUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  role="menuitem"
+                  onClick={closeContextMenu}
+                  className="koboyo-btn px-3 py-2 text-xs text-left text-blue-600 dark:text-blue-400 hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+                >
+                  Ouvrir le lien
+                </a>
+              )}
+              {elementsMap.get(contextMenu.elementId!)?.type === 'comment' && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const targetId = contextMenu.elementId;
+                    if (!targetId) return;
+                    const next = elementsRef.current.map((element) =>
+                      element.id === targetId
+                        ? { ...element, commentResolved: element.commentResolved !== true }
+                        : element
+                    );
+                    onElementsCommit(next, [targetId]);
+                    closeContextMenu();
+                  }}
+                  className="koboyo-btn px-3 py-2 text-xs text-left hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+                >
+                  {elementsMap.get(contextMenu.elementId!)?.commentResolved ? 'Rouvrir le commentaire' : 'Marquer comme résolu'}
+                </button>
+              )}
+              {elementsMap.get(contextMenu.elementId)?.type === 'embed' &&
+                getSafeEmbedUrl(elementsMap.get(contextMenu.elementId)?.embedUrl) && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setActiveEmbedId(contextMenu.elementId);
+                      closeContextMenu();
+                    }}
+                    className="koboyo-btn px-3 py-2 text-xs text-left text-blue-600 dark:text-blue-400 hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+                  >
+                    Interagir avec le contenu
+                  </button>
+                )}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={duplicateContextElement}
+                className="koboyo-btn px-3 py-2 text-xs text-left hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+              >
+                Dupliquer
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => moveContextElement(true)}
+                className="koboyo-btn px-3 py-2 text-xs text-left hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+              >
+                Mettre au premier plan
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => moveContextElement(false)}
+                className="koboyo-btn px-3 py-2 text-xs text-left hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+              >
+                Envoyer à l&apos;arrière-plan
+              </button>
+              <div className="h-px bg-black/10 dark:bg-white/10 my-0.5" />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={deleteContextElement}
+                className="koboyo-btn px-3 py-2 text-xs text-left text-red-500 hover:bg-red-500/10"
+              >
+                Supprimer
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={createContextShape}
+              className="koboyo-btn px-3 py-2 text-xs text-left hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+            >
+              Créer un rectangle ici
+            </button>
+          )}
+        </div>
+      )}
+
+      {structuredDataId && elementsMap.get(structuredDataId) && (
+        <StructuredDataEditor
+          element={elementsMap.get(structuredDataId)!}
+          theme={theme}
+          onCommit={commitStructuredData}
+          onCancel={() => setStructuredDataId(null)}
+        />
+      )}
 
       {/* Inline Text Editing Overlay */}
       {editingId && editingEl && editingRect && (
@@ -1066,7 +2042,17 @@ export default function CanvasBoard({
           fontSize={editingEl.fontSize * viewport.zoom}
           color={resolveStrokeColor(editingEl.strokeColor, theme)}
           backgroundColor={editingEl.type === 'connector' ? tokens.canvasBg : 'transparent'}
+          textAlign={editingEl.textAlign ?? (editingEl.type === 'text' || editingEl.type === 'table' || editingEl.type === 'chart' || editingEl.type === 'comment' ? 'left' : 'center')}
+          textPadding={(editingEl.textPadding ?? 8) * viewport.zoom}
+          lineHeight={editingEl.lineHeight ?? 1.25}
+          letterSpacing={(editingEl.letterSpacing ?? 0) * viewport.zoom}
+          bold={editingEl.bold ?? false}
+          italic={editingEl.italic ?? false}
+          underline={editingEl.underline ?? false}
+          strikethrough={editingEl.strikethrough ?? false}
+          tabInsertsCell={editingEl.type === 'table' || editingEl.type === 'chart'}
           onCommit={commitInlineText}
+          onCancel={() => onStartEditing(null)}
         />
       )}
     </div>

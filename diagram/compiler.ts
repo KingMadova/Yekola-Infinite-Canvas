@@ -275,193 +275,29 @@ function compileTreeLayout(ast: DiagramAST, orientation: 'top-down' | 'radial'):
 }
 
 function compileChart(ast: DiagramAST): CanvasElement[] {
-  const result: CanvasElement[] = [];
   const items = ast.nodes.filter((n) => typeof n.numericValue === 'number');
   if (items.length === 0) return [];
 
-  const maxVal = Math.max(1, ...items.map((n) => Math.abs(n.numericValue ?? 1)));
-  const originX = 180;
-  const baseY = 440;
-  const maxBarH = 240;
-
-  // Axes
-  result.push({
-    id: 'chart_y_axis',
-    type: 'connector',
-    x: originX,
-    y: baseY,
-    width: 0,
-    height: -maxBarH - 40,
+  const chartKind = ast.kind === 'chart-line' ? 'line' : ast.kind === 'chart-pie' ? 'pie' : 'bar';
+  return [{
+    id: 'diagram-chart',
+    type: 'chart',
+    x: 180,
+    y: 120,
+    width: 560,
+    height: 360,
     angle: 0,
     seed: 910,
     strokeColor: DEFAULT_STYLE.strokeColor,
-    fillColor: 'none',
-    fillStyle: 'outline',
+    fillColor: PALETTE_COLORS[5].hex,
+    fillStyle: 'pastel',
     strokeWidth: 2.5,
     strokeStyle: 'solid',
     fontFamily: DEFAULT_STYLE.fontFamily,
     fontSize: 14,
-    text: '',
-    startPoint: { x: originX, y: baseY },
-    endPoint: { x: originX, y: baseY - maxBarH - 40 },
-    connectorStyle: 'straight',
-    connectorArrowEnd: true,
-  });
-
-  const axisEndX = originX + items.length * 120 + 40;
-  result.push({
-    id: 'chart_x_axis',
-    type: 'connector',
-    x: originX,
-    y: baseY,
-    width: axisEndX - originX,
-    height: 0,
-    angle: 0,
-    seed: 911,
-    strokeColor: DEFAULT_STYLE.strokeColor,
-    fillColor: 'none',
-    fillStyle: 'outline',
-    strokeWidth: 2.5,
-    strokeStyle: 'solid',
-    fontFamily: DEFAULT_STYLE.fontFamily,
-    fontSize: 14,
-    text: '',
-    startPoint: { x: originX, y: baseY },
-    endPoint: { x: axisEndX, y: baseY },
-    connectorStyle: 'straight',
-    connectorArrowEnd: true,
-  });
-
-  if (ast.kind === 'chart-line') {
-    const pts: CanvasElement[] = [];
-    items.forEach((n, idx) => {
-      const val = n.numericValue ?? 0;
-      const py = baseY - (val / maxVal) * maxBarH;
-      const px = originX + 70 + idx * 120;
-      const dot: CanvasElement = {
-        id: `chart_pt_${idx}`,
-        type: 'ellipse',
-        x: px - 18,
-        y: py - 18,
-        width: 36,
-        height: 36,
-        angle: 0,
-        seed: makeSeed(idx),
-        strokeColor: DEFAULT_STYLE.strokeColor,
-        fillColor: n.fillColor,
-        fillStyle: 'solid',
-        strokeWidth: 2.5,
-        strokeStyle: 'solid',
-        fontFamily: n.fontFamily,
-        fontSize: 13,
-        text: String(val),
-      };
-      pts.push(dot);
-      result.push(dot);
-      result.push({
-        id: `chart_lbl_${idx}`,
-        type: 'text',
-        x: px - 45,
-        y: baseY + 10,
-        width: 90,
-        height: 32,
-        angle: 0,
-        seed: makeSeed(200 + idx),
-        strokeColor: DEFAULT_STYLE.strokeColor,
-        fillColor: 'none',
-        fillStyle: 'outline',
-        strokeWidth: 2,
-        strokeStyle: 'solid',
-        fontFamily: n.fontFamily,
-        fontSize: 14,
-        text: n.label,
-      });
-    });
-
-    for (let i = 0; i < pts.length - 1; i++) {
-      result.push(
-        buildConnector(
-          `chart_seg_${i}`,
-          pts[i],
-          pts[i + 1],
-          { from: pts[i].id, to: pts[i + 1].id, op: '-', label: '' },
-          makeSeed(400 + i),
-          'straight'
-        )
-      );
-    }
-    return result;
-  }
-
-  if (ast.kind === 'chart-pie') {
-    const cx = 420;
-    const cy = 280;
-    const r = 135;
-    result.push({
-      id: 'chart_pie_circle',
-      type: 'ellipse',
-      x: cx - r,
-      y: cy - r,
-      width: r * 2,
-      height: r * 2,
-      angle: 0,
-      seed: 950,
-      strokeColor: DEFAULT_STYLE.strokeColor,
-      fillColor: PALETTE_COLORS[5].hex,
-      fillStyle: 'pastel',
-      strokeWidth: 2.5,
-      strokeStyle: 'solid',
-      fontFamily: DEFAULT_STYLE.fontFamily,
-      fontSize: 18,
-      text: items.map((i) => `${i.label}: ${i.numericValue}`).join('\n'),
-    });
-    return result;
-  }
-
-  // Default: chart-bar
-  items.forEach((n, idx) => {
-    const val = n.numericValue ?? 0;
-    const h = Math.max(24, (val / maxVal) * maxBarH);
-    const bx = originX + 36 + idx * 120;
-    result.push({
-      id: `chart_bar_${idx}`,
-      type: 'rectangle',
-      x: bx,
-      y: baseY - h,
-      width: 72,
-      height: h,
-      angle: 0,
-      seed: makeSeed(idx),
-      strokeColor: DEFAULT_STYLE.strokeColor,
-      fillColor: n.fillColor,
-      fillStyle: n.fillStyle,
-      strokeWidth: 2.5,
-      strokeStyle: 'solid',
-      fontFamily: n.fontFamily,
-      fontSize: 15,
-      text: String(val),
-    });
-    result.push({
-      id: `chart_bar_lbl_${idx}`,
-      type: 'text',
-      x: bx - 10,
-      y: baseY + 10,
-      width: 92,
-      height: 32,
-      angle: 0,
-      seed: makeSeed(300 + idx),
-      strokeColor: DEFAULT_STYLE.strokeColor,
-      fillColor: 'none',
-      fillStyle: 'outline',
-      strokeWidth: 2,
-      strokeStyle: 'solid',
-      fontFamily: n.fontFamily,
-      fontSize: 14,
-      text: n.label,
-    });
-  });
-
-  return result;
+    text: items.map((item) => `${item.label}\t${item.numericValue ?? 0}`).join('\n'),
+    chartKind,
+  }];
 }
 
 export function compileDiagramToElements(source: string): CanvasElement[] {
@@ -589,6 +425,19 @@ export function compileDiagramToElements(source: string): CanvasElement[] {
 }
 
 export function serializeElementsToKoboyoCode(elements: CanvasElement[]): string {
+  if (elements.length === 1 && elements[0].type === 'chart') {
+    const chart = elements[0];
+    const rows = (chart.text || '').split('\n').filter(Boolean);
+    return [
+      `chart ${chart.chartKind ?? 'bar'}`,
+      ...rows.map((row) => {
+        const [label = '', value = '0'] = row.split('\t');
+        const safeLabel = /^[A-Za-z0-9_-]+$/.test(label) ? label : JSON.stringify(label);
+        return `${safeLabel}: ${Number(value) || 0}`;
+      }),
+    ].join('\n');
+  }
+
   const lines: string[] = ['flowchart', ''];
   const nonConnectors = elements.filter(
     (el) => el.type !== 'connector' && el.type !== 'freehand' && el.type !== 'image'
@@ -606,7 +455,9 @@ export function serializeElementsToKoboyoCode(elements: CanvasElement[]): string
       attrs.push(`icon: ${el.iconName.toLowerCase()}`);
     } else {
       const shapeTag =
-        el.type === 'cylinder'
+        el.type === 'comment'
+          ? 'note'
+          : el.type === 'cylinder'
           ? 'cylinder'
           : el.type === 'sticky'
           ? 'note'

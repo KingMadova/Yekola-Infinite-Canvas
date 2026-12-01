@@ -17,6 +17,22 @@ import {
 export const UI_PREFS_KEY = 'koboyo_ui_prefs_v1';
 export const LEGACY_STORAGE_KEY = 'koboyo_canvas_document_v1';
 
+export function getStorageErrorMessage(error: unknown): string {
+  const name = error instanceof DOMException ? error.name : '';
+  const message = error instanceof Error ? error.message.toLowerCase() : '';
+
+  if (name === 'QuotaExceededError' || message.includes('quota') || message.includes('storage full')) {
+    return "L'espace de stockage local est plein. Libère de l'espace dans ton navigateur puis réessaie.";
+  }
+  if (name === 'SecurityError' || name === 'NotAllowedError') {
+    return "Le navigateur a bloqué l'accès au stockage local. Vérifie les paramètres de confidentialité.";
+  }
+  if (name === 'InvalidStateError' || name === 'UnknownError') {
+    return "La base locale est momentanément indisponible. Recharge Yekola et réessaie.";
+  }
+  return "La sauvegarde locale a échoué. Tes dernières modifications ne sont peut-être pas enregistrées.";
+}
+
 export function createStarterElements(): CanvasElement[] {
   const n1: CanvasElement = {
     id: 'starter_client',
@@ -555,16 +571,74 @@ const VALID_ELEMENT_TYPES = new Set<ElementType>([
   'cloud',
   'star',
   'speechBubble',
+  'parallelogram',
+  'trapezoid',
+  'hexagon',
+  'pentagon',
+  'octagon',
+  'heart',
+  'cross',
+  'plus',
+  'bolt',
+  'document',
+  'predefinedProcess',
+  'manualInput',
+  'checkbox',
+  'crossbox',
+  'arrowUp',
+  'arrowDown',
+  'arrowLeft',
+  'arrowRight',
+  'chevron',
+  'cube',
+  'actor',
+  'doubleCircle',
+  'card',
+  'delay',
+  'forkJoin',
+  'multiDocument',
+  'multiProcess',
+  'package',
+  'component',
+  'brace',
+  'phoneFrame',
+  'tabletFrame',
+  'browserFrame',
+  'desktopFrame',
+  'swimlane',
+  'verticalSwimlane',
+  'boundary',
+  'wireButton',
+  'wireInput',
+  'wireCheckbox',
+  'wireRadio',
+  'wireToggle',
+  'wireDropdown',
+  'wireCard',
+  'wireBadge',
+  'wireProgress',
+  'wireAlert',
+  'wireNavbar',
+  'wireTabs',
+  'wireAvatar',
+  'wireImage',
+  'wireTextArea',
+  'wireModal',
+  'stepBadge',
   'connector',
   'text',
   'freehand',
   'image',
   'icon',
+  'table',
+  'chart',
+  'embed',
+  'comment',
 ]);
 
 const VALID_FILL_STYLES = new Set<FillStyle>(['pastel', 'solid', 'outline', 'hachure']);
 const VALID_STROKE_STYLES = new Set<StrokeStyle>(['solid', 'dotted', 'dashed']);
-const VALID_CONNECTOR_STYLES = new Set<ConnectorStyle>(['straight', 'elbow']);
+const VALID_CONNECTOR_STYLES = new Set<ConnectorStyle>(['straight', 'elbow', 'curved', 'multi']);
 const VALID_FONT_FAMILIES = new Set(FONT_OPTIONS.map((f) => f.value));
 const MAX_IMPORTED_ELEMENTS = 50000;
 
@@ -582,6 +656,15 @@ function clampNumber(v: number, min: number, max: number): number {
 
 function isValidPoint(v: unknown): v is Point {
   return isPlainObject(v) && isFiniteNumber(v.x) && isFiniteNumber(v.y);
+}
+
+function isSafeExternalUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
 }
 
 export function isSafeImageDataUrl(url: string): boolean {
@@ -719,6 +802,53 @@ export function validateCanvasDocumentPayload(rawJson: string): ValidatedImportP
       if (isFiniteNumber(item.opacity)) {
         base.opacity = clampNumber(item.opacity, 0, 1);
       }
+      if (item.textAlign === 'left' || item.textAlign === 'center' || item.textAlign === 'right') {
+        base.textAlign = item.textAlign;
+      }
+      if (item.verticalAlign === 'top' || item.verticalAlign === 'middle' || item.verticalAlign === 'bottom') {
+        base.verticalAlign = item.verticalAlign;
+      }
+      if (isFiniteNumber(item.textPadding)) base.textPadding = clampNumber(item.textPadding, 0, 256);
+      if (isFiniteNumber(item.lineHeight)) base.lineHeight = clampNumber(item.lineHeight, 0.5, 4);
+      if (isFiniteNumber(item.letterSpacing)) base.letterSpacing = clampNumber(item.letterSpacing, -8, 16);
+      if (typeof item.bold === 'boolean') base.bold = item.bold;
+      if (typeof item.italic === 'boolean') base.italic = item.italic;
+      if (typeof item.underline === 'boolean') base.underline = item.underline;
+      if (typeof item.strikethrough === 'boolean') base.strikethrough = item.strikethrough;
+      if (typeof item.linkUrl === 'string' && isSafeExternalUrl(item.linkUrl)) {
+        base.linkUrl = item.linkUrl.slice(0, 2048);
+      }
+      if (typeof item.embedUrl === 'string' && isSafeExternalUrl(item.embedUrl)) {
+        base.embedUrl = item.embedUrl.slice(0, 2048);
+      }
+      if (item.chartKind === 'bar' || item.chartKind === 'line' || item.chartKind === 'area' || item.chartKind === 'scatter' || item.chartKind === 'pie' || item.chartKind === 'donut' || item.chartKind === 'radar' || item.chartKind === 'quadrant') {
+        base.chartKind = item.chartKind;
+      }
+      if (item.tableStyle === 'grid' || item.tableStyle === 'striped' || item.tableStyle === 'minimal' || item.tableStyle === 'bold') {
+        base.tableStyle = item.tableStyle;
+      }
+      if (item.tableCellAlign === 'left' || item.tableCellAlign === 'center' || item.tableCellAlign === 'right') base.tableCellAlign = item.tableCellAlign;
+      if (item.tableDensity === 'compact' || item.tableDensity === 'comfortable') base.tableDensity = item.tableDensity;
+      if (item.tableBorder === 'all' || item.tableBorder === 'horizontal' || item.tableBorder === 'vertical' || item.tableBorder === 'none') base.tableBorder = item.tableBorder;
+      if (typeof item.tableHeaderColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(item.tableHeaderColor)) base.tableHeaderColor = item.tableHeaderColor;
+      if (item.chartPalette === 'vivid' || item.chartPalette === 'ocean' || item.chartPalette === 'earth' || item.chartPalette === 'mono') {
+        base.chartPalette = item.chartPalette;
+      }
+      if (Array.isArray(item.chartSeriesNames)) {
+        base.chartSeriesNames = item.chartSeriesNames.slice(0, 8).map((name) => typeof name === 'string' ? name.slice(0, 60) : '').filter(Boolean);
+      }
+      if (Array.isArray(item.chartSeriesColors)) {
+        base.chartSeriesColors = item.chartSeriesColors.slice(0, 8).map((color) => typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color) ? color : '');
+      }
+      if (typeof item.chartXAxisLabel === 'string') base.chartXAxisLabel = item.chartXAxisLabel.slice(0, 60);
+      if (typeof item.chartYAxisLabel === 'string') base.chartYAxisLabel = item.chartYAxisLabel.slice(0, 60);
+      if (typeof item.chartShowLegend === 'boolean') base.chartShowLegend = item.chartShowLegend;
+      if (typeof item.diagramGroupId === 'string' && item.diagramGroupId.trim()) {
+        base.diagramGroupId = item.diagramGroupId.trim().slice(0, 128);
+      }
+      if (typeof item.groupId === 'string' && item.groupId.trim()) {
+        base.groupId = item.groupId.trim().slice(0, 128);
+      }
 
       if (elType === 'connector') {
         if (item.startPoint !== undefined && !isValidPoint(item.startPoint)) return null;
@@ -744,6 +874,14 @@ export function validateCanvasDocumentPayload(rawJson: string): ValidatedImportP
         if (typeof item.connectorArrowEnd === 'boolean') {
           base.connectorArrowEnd = item.connectorArrowEnd;
         }
+        if (Array.isArray(item.connectorPoints)) {
+          const routePoints = item.connectorPoints.slice(0, 64);
+          if (!routePoints.every(isValidPoint)) return null;
+          base.connectorPoints = routePoints.map((point) => ({
+            x: clampNumber(point.x, -1e6, 1e6),
+            y: clampNumber(point.y, -1e6, 1e6),
+          }));
+        }
       } else if (elType === 'freehand') {
         if (!Array.isArray(item.points) || !item.points.every(isValidPoint)) {
           return null;
@@ -756,11 +894,24 @@ export function validateCanvasDocumentPayload(rawJson: string): ValidatedImportP
         if (typeof item.imageDataUrl === 'string' && isSafeImageDataUrl(item.imageDataUrl)) {
           base.imageDataUrl = item.imageDataUrl;
         }
+        if (typeof item.imageName === 'string') {
+          base.imageName = item.imageName.slice(0, 180);
+        }
         // Do not preserve untrusted external assetId references across imports
       } else if (elType === 'icon') {
         if (typeof item.iconName === 'string' && item.iconName.trim()) {
           base.iconName = item.iconName.trim().slice(0, 64);
         }
+        if (item.iconProvider === 'lucide' || item.iconProvider === 'koboyo') {
+          base.iconProvider = item.iconProvider;
+        }
+      } else if (elType === 'embed') {
+        if (typeof item.embedUrl !== 'string' || !isSafeExternalUrl(item.embedUrl)) {
+          return null;
+        }
+        base.embedUrl = item.embedUrl.slice(0, 2048);
+      } else if (elType === 'comment') {
+        base.commentResolved = item.commentResolved === true;
       }
 
       sanitized.push(base);

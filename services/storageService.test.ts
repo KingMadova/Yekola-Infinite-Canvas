@@ -8,6 +8,7 @@ import {
   deleteBoard,
   duplicateBoard,
   getBoard,
+  getStorageErrorMessage,
   saveBoard,
   saveImageBlobAsset,
   validateAndMaterializeImportedJson,
@@ -157,6 +158,189 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
   assert.equal(withBadSvg.elements[0].imageDataUrl, undefined);
   assert.equal(withBadSvg.elements[1].startBindingId, null);
   assert.equal(withBadSvg.elements[1].endBindingId, null);
+
+  const withDiagramGroup = validateCanvasDocumentPayload(
+    JSON.stringify({
+      title: 'Diagram group metadata',
+      elements: [
+        {
+          id: 'diagram-node',
+          type: 'rectangle',
+          x: 0,
+          y: 0,
+          width: 100,
+          height: 60,
+          diagramGroupId: 'diagram-panel-1',
+        },
+      ],
+    })
+  );
+  assert.equal(withDiagramGroup?.elements[0].diagramGroupId, 'diagram-panel-1');
+
+  const withRichText = validateCanvasDocumentPayload(
+    JSON.stringify({
+      title: 'Rich text and new shapes',
+      elements: [
+        {
+          id: 'heart-node',
+          type: 'heart',
+          x: 0,
+          y: 0,
+          width: 120,
+          height: 100,
+          text: '**Important**',
+          textAlign: 'right',
+          verticalAlign: 'bottom',
+          textPadding: 16,
+          lineHeight: 1.5,
+          letterSpacing: 0.5,
+          bold: true,
+          italic: true,
+          underline: true,
+          strikethrough: false,
+          opacity: 0.7,
+          linkUrl: 'https://example.com',
+          groupId: 'group-1',
+        },
+        {
+          id: 'table-1',
+          type: 'table',
+          x: 20,
+          y: 30,
+          width: 300,
+          height: 180,
+          text: 'Nom\tValeur\nA\t10',
+          tableStyle: 'striped',
+          tableCellAlign: 'center',
+          tableDensity: 'compact',
+          tableBorder: 'horizontal',
+          tableHeaderColor: '#2563EB',
+        },
+        {
+          id: 'multi-connector',
+          type: 'connector',
+          x: 0,
+          y: 0,
+          width: 100,
+          height: 60,
+          connectorStyle: 'multi',
+          connectorPoints: [{ x: 40, y: 10 }, { x: 60, y: 50 }],
+        },
+        {
+          id: 'embed-1',
+          type: 'embed',
+          x: 70,
+          y: 80,
+          width: 420,
+          height: 260,
+          embedUrl: 'https://example.com/embed',
+        },
+        {
+          id: 'chart-1',
+          type: 'chart',
+          x: 50,
+          y: 60,
+          width: 320,
+          height: 200,
+          text: 'A\t10\nB\t20',
+          chartKind: 'radar',
+          chartPalette: 'ocean',
+          chartSeriesNames: ['Revenus', 'Dépenses'],
+          chartSeriesColors: ['#2563EB', '#DC2626'],
+          chartXAxisLabel: 'Mois',
+          chartYAxisLabel: 'Montant',
+          chartShowLegend: false,
+        },
+        {
+          id: 'youtube-embed',
+          type: 'embed',
+          x: 400,
+          y: 80,
+          width: 480,
+          height: 300,
+          embedUrl: 'https://www.youtube-nocookie.com/embed/AbCdEf12345',
+          text: 'Vidéo de démonstration',
+        },
+        {
+          id: 'comment-1',
+          type: 'comment',
+          x: 900,
+          y: 80,
+          width: 260,
+          height: 140,
+          text: 'À vérifier',
+          commentResolved: true,
+        },
+      ],
+    })
+  );
+  assert.equal(withRichText?.elements[0].type, 'heart');
+  assert.equal(withRichText?.elements[0].textAlign, 'right');
+  assert.equal(withRichText?.elements[0].verticalAlign, 'bottom');
+  assert.equal(withRichText?.elements[0].textPadding, 16);
+  assert.equal(withRichText?.elements[0].lineHeight, 1.5);
+  assert.equal(withRichText?.elements[0].letterSpacing, 0.5);
+  assert.equal(withRichText?.elements[0].bold, true);
+  assert.equal(withRichText?.elements[0].linkUrl, 'https://example.com');
+  assert.equal(withRichText?.elements[0].groupId, 'group-1');
+  assert.equal(withRichText?.elements[1].type, 'table');
+  assert.equal(withRichText?.elements[1].text, 'Nom\tValeur\nA\t10');
+  assert.equal(withRichText?.elements[1].tableStyle, 'striped');
+  assert.equal(withRichText?.elements[1].tableCellAlign, 'center');
+  assert.equal(withRichText?.elements[1].tableDensity, 'compact');
+  assert.equal(withRichText?.elements[1].tableBorder, 'horizontal');
+  assert.equal(withRichText?.elements[1].tableHeaderColor, '#2563EB');
+  assert.equal(withRichText?.elements.find((element) => element.id === 'chart-1')?.chartKind, 'radar');
+  assert.equal(withRichText?.elements[2].connectorStyle, 'multi');
+  assert.equal(withRichText?.elements[3].type, 'embed');
+  assert.equal(withRichText?.elements[3].embedUrl, 'https://example.com/embed');
+  assert.equal(withRichText?.elements[4].type, 'chart');
+  assert.equal(withRichText?.elements[4].chartKind, 'radar');
+  assert.equal(withRichText?.elements[4].chartPalette, 'ocean');
+  assert.deepEqual(withRichText?.elements[4].chartSeriesNames, ['Revenus', 'Dépenses']);
+  assert.deepEqual(withRichText?.elements[4].chartSeriesColors, ['#2563EB', '#DC2626']);
+  assert.equal(withRichText?.elements[4].chartXAxisLabel, 'Mois');
+  assert.equal(withRichText?.elements[4].chartYAxisLabel, 'Montant');
+  assert.equal(withRichText?.elements[4].chartShowLegend, false);
+  assert.equal(withRichText?.elements[4].text, 'A\t10\nB\t20');
+  assert.equal(withRichText?.elements[5].type, 'embed');
+  assert.equal(withRichText?.elements[5].embedUrl, 'https://www.youtube-nocookie.com/embed/AbCdEf12345');
+  assert.equal(withRichText?.elements[6].type, 'comment');
+  assert.equal(withRichText?.elements[6].commentResolved, true);
+  assert.deepEqual(withRichText?.elements[2].connectorPoints, [
+    { x: 40, y: 10 },
+    { x: 60, y: 50 },
+  ]);
+
+  const withUnsafeLink = validateCanvasDocumentPayload(
+    JSON.stringify({
+      elements: [{
+        id: 'unsafe-link',
+        type: 'rectangle',
+        x: 0,
+        y: 0,
+        width: 100,
+        height: 60,
+        linkUrl: 'javascript:alert(1)',
+      }],
+    })
+  );
+  assert.equal(withUnsafeLink?.elements[0].linkUrl, undefined);
+
+  const withUnsafeEmbed = validateCanvasDocumentPayload(
+    JSON.stringify({
+      elements: [{
+        id: 'unsafe-embed',
+        type: 'embed',
+        x: 0,
+        y: 0,
+        width: 480,
+        height: 300,
+        embedUrl: 'javascript:alert(1)',
+      }],
+    })
+  );
+  assert.equal(withUnsafeEmbed, null);
 });
 
 test('validateAndMaterializeImportedJson imports valid board and materializes image blobs into IndexedDB', async () => {
@@ -190,6 +374,27 @@ test('validateAndMaterializeImportedJson imports valid board and materializes im
         width: 64,
         height: 64,
         imageDataUrl: pngDataUrl,
+        imageName: 'capture-ecran.png',
+      },
+      {
+        id: 'comment1',
+        type: 'comment',
+        x: 520,
+        y: 100,
+        width: 260,
+        height: 140,
+        text: 'Commentaire importé',
+        commentResolved: true,
+      },
+      {
+        id: 'embed1',
+        type: 'embed',
+        x: 420,
+        y: 100,
+        width: 480,
+        height: 300,
+        embedUrl: 'https://www.youtube-nocookie.com/embed/AbCdEf12345',
+        text: 'Vidéo importée',
       },
     ],
   });
@@ -199,14 +404,38 @@ test('validateAndMaterializeImportedJson imports valid board and materializes im
   assert.equal(imported.board.title, 'Import Validé');
   assert.equal(imported.theme, 'dark');
   assert.equal(imported.showGrid, false);
-  assert.equal(imported.board.elements.length, 2);
+  assert.equal(imported.board.elements.length, 4);
 
   const importedImg = imported.board.elements[1];
   assert.ok(importedImg.assetId);
   assert.equal(importedImg.imageDataUrl, undefined);
+  assert.equal(importedImg.imageName, 'capture-ecran.png');
 
   const storedAsset = await db.assets.get(importedImg.assetId);
   assert.ok(storedAsset);
   assert.equal(storedAsset.boardId, imported.board.id);
   assert.ok(storedAsset.blob.size > 0);
+
+  const importedEmbed = imported.board.elements[3];
+  assert.equal(importedEmbed.type, 'embed');
+  assert.equal(importedEmbed.embedUrl, 'https://www.youtube-nocookie.com/embed/AbCdEf12345');
+  const importedComment = imported.board.elements[2];
+  assert.equal(importedComment.type, 'comment');
+  assert.equal(importedComment.commentResolved, true);
+});
+
+
+test('getStorageErrorMessage explains quota and browser storage failures', () => {
+  assert.match(
+    getStorageErrorMessage(new DOMException('Storage full', 'QuotaExceededError')),
+    /plein/
+  );
+  assert.match(
+    getStorageErrorMessage(new DOMException('Blocked', 'SecurityError')),
+    /bloqué/
+  );
+  assert.match(
+    getStorageErrorMessage(new Error('Unexpected write failure')),
+    /sauvegarde locale a échoué/
+  );
 });

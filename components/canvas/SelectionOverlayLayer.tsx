@@ -3,6 +3,7 @@
 import React from 'react';
 import {
   getConnectorEndpoints,
+  getNamedAnchorPoint,
   getElementBounds,
   getGroupBounds,
   ResizeHandle,
@@ -13,6 +14,8 @@ interface SelectionOverlayLayerProps {
   selectedElements: CanvasElement[];
   elementsMap: Map<string, CanvasElement>;
   snapTargetId: string | null;
+  hoveredElement: CanvasElement | null;
+  showAnchorPreview: boolean;
   theme: ThemeMode;
   zoom: ViewportState['zoom'];
 }
@@ -21,6 +24,8 @@ export const SelectionOverlayLayer = React.memo(function SelectionOverlayLayer({
   selectedElements,
   elementsMap,
   snapTargetId,
+  hoveredElement,
+  showAnchorPreview,
   theme,
   zoom,
 }: SelectionOverlayLayerProps) {
@@ -31,6 +36,35 @@ export const SelectionOverlayLayer = React.memo(function SelectionOverlayLayer({
 
   return (
     <g data-layer="selection-overlay" data-export-ignore="true">
+      {showAnchorPreview && hoveredElement && hoveredElement.type !== 'connector' && (() => {
+        const anchors = (['north', 'east', 'south', 'west'] as const).map((id) => ({
+          id,
+          point: getNamedAnchorPoint(hoveredElement, id),
+        }));
+        return (
+          <g data-anchor-preview={hoveredElement.id} pointerEvents="none">
+            {anchors.map(({ id, point }) => (
+              <g key={id} data-anchor-id={id}>
+                <circle
+                  cx={point.x}
+                  cy={point.y}
+                  r={7 / zoom}
+                  fill="#FFFFFF"
+                  stroke={tokens.selection}
+                  strokeWidth={1.8 / zoom}
+                />
+                <circle
+                  cx={point.x}
+                  cy={point.y}
+                  r={2.4 / zoom}
+                  fill={tokens.selection}
+                />
+              </g>
+            ))}
+          </g>
+        );
+      })()}
+
       {snapTarget && (
         <rect
           x={snapTarget.x - 6}
@@ -72,6 +106,20 @@ export const SelectionOverlayLayer = React.memo(function SelectionOverlayLayer({
               data-target-id={singleSelected.id}
               data-connector-endpoint="end"
             />
+            {(singleSelected.connectorPoints ?? []).map((point, index) => (
+              <circle
+                key={`waypoint-${index}`}
+                cx={point.x}
+                cy={point.y}
+                r={r * 0.9}
+                fill={tokens.selection}
+                stroke="#FFFFFF"
+                strokeWidth={1.5 / zoom}
+                className="cursor-move"
+                data-target-id={singleSelected.id}
+                data-connector-waypoint-index={index}
+              />
+            ))}
           </g>
         );
       })()}

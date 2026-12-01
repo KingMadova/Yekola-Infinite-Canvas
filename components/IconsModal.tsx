@@ -1,32 +1,26 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Search, X } from 'lucide-react';
-import { ICON_CATALOG } from '@/lib/iconRegistry';
+import { getIconProviderAdapter, ICON_PROVIDER_INFO } from '@/lib/iconRegistry';
+import type { IconProviderId } from '@/types/canvas';
 
 interface IconsModalProps {
   open: boolean;
   onClose: () => void;
-  onPickIcon: (iconName: string, label: string) => void;
+  onPickIcon: (iconName: string, label: string, provider: IconProviderId) => void;
 }
 
 export default function IconsModal({ open, onClose, onPickIcon }: IconsModalProps) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string>('Tous');
+  const [provider, setProvider] = useState<IconProviderId>('lucide');
+  const activeProvider = getIconProviderAdapter(provider);
+  const categories = activeProvider?.getCategories() ?? ['Tous'];
 
-  const categories = ['Tous', 'Infra', 'Dev', 'Produit', 'Statut', 'Divers'];
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return ICON_CATALOG.filter((item) => {
-      const catOk = category === 'Tous' || item.category === category;
-      const qOk =
-        !q ||
-        item.label.toLowerCase().includes(q) ||
-        item.name.toLowerCase().includes(q);
-      return catOk && qOk;
-    });
-  }, [category, query]);
+  // The catalog is small enough to filter directly; this also avoids stale
+  // memo dependencies when a provider adapter is registered or replaced.
+  const filtered = activeProvider?.search(query, category) ?? [];
 
   if (!open) return null;
 
@@ -54,7 +48,34 @@ export default function IconsModal({ open, onClose, onPickIcon }: IconsModalProp
           </button>
         </div>
 
+        <div className="px-4 pt-3 flex items-center gap-2 border-b border-black/10 dark:border-white/10">
+          {ICON_PROVIDER_INFO.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              disabled={!item.enabled}
+              title={item.description}
+              aria-pressed={provider === item.id}
+              onClick={() => {
+                setProvider(item.id);
+                setCategory('Tous');
+              }}
+              className={`koboyo-btn px-3 py-1.5 text-xs font-medium transition-colors ${
+                provider === item.id
+                  ? 'bg-[#4DA1FF] text-white'
+                  : item.enabled
+                    ? 'hover:bg-black/[0.06] dark:hover:bg-white/[0.08]'
+                    : 'opacity-45 cursor-not-allowed'
+              }`}
+            >
+              {item.label}{!item.enabled ? ' · verrouillé' : ''}
+            </button>
+          ))}
+        </div>
         <div className="p-4 space-y-3 border-b border-black/10 dark:border-white/10">
+          <p className="text-xs opacity-60">
+            Koboyo est verrouillé jusqu’à obtention d’une autorisation écrite pour Yekola.
+          </p>
           <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-black/10 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.03]">
             <Search className="w-4 h-4 opacity-50" />
             <input
@@ -93,7 +114,7 @@ export default function IconsModal({ open, onClose, onPickIcon }: IconsModalProp
                 key={item.name}
                 type="button"
                 onClick={() => {
-                  onPickIcon(item.name, item.label);
+                  onPickIcon(item.name, item.label, provider);
                   onClose();
                 }}
                 className="koboyo-btn p-2.5 flex flex-col items-center gap-1.5 hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition-colors"

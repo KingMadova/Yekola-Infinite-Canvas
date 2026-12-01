@@ -13,6 +13,7 @@ import CanvasBoard from './CanvasBoard';
 import CodePanel from './CodePanel';
 import FloatingToolbars from './FloatingToolbars';
 import IconsModal from './IconsModal';
+import ImageLibraryModal from './ImageLibraryModal';
 import PresentationMode from './PresentationMode';
 import ShortcutsModal from './ShortcutsModal';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
@@ -26,12 +27,15 @@ import {
   zoomAtPoint,
 } from '@/lib/geometry';
 import { exportCanvasAsPng, exportCanvasAsSvg, exportDocumentAsJson } from '@/lib/exportUtils';
+import { mergeDiagramElements } from '@/lib/diagramApply';
+import { getSafeEmbedUrl } from '@/lib/richText';
 import {
   bootstrapBoardsFromStorage,
   createNewBoardRecord,
   deleteBoard,
   duplicateBoard,
   getBoard,
+  getStorageErrorMessage,
   hydrateBoardAssets,
   listBoards,
   loadUIPreferences,
@@ -44,6 +48,7 @@ import {
   BoardRecord,
   CanvasDocument,
   CanvasElement,
+  ChartKind,
   ConnectorStyle,
   DEFAULT_STYLE,
   DrawSubTool,
@@ -95,6 +100,8 @@ function WhiteboardWorkspace() {
   const [boards, setBoards] = useState<BoardRecord[]>([]);
   const [activeBoard, setActiveBoard] = useState<BoardRecord | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
+  const [saveErrorMessage, setSaveErrorMessage] = useState<string | null>(null);
+  const [storageUsagePercent, setStorageUsagePercent] = useState<number | null>(null);
 
   const [history, setHistory] = useState<{ past: CanvasElement[][]; future: CanvasElement[][] }>({
     past: [],
@@ -104,18 +111,48 @@ function WhiteboardWorkspace() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [drawSubTool, setDrawSubTool] = useState<DrawSubTool>(() => prefs.drawSubTool);
   const [activeTool, setActiveTool] = useState<ToolType>(() => prefs.activeTool);
+  const [chartKind, setChartKind] = useState<ChartKind>('bar');
   const [styleDefaults, setStyleDefaults] = useState<StyleDefaults>(DEFAULT_STYLE);
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const [codeOpen, setCodeOpen] = useState(false);
   const [iconsOpen, setIconsOpen] = useState(false);
+  const [imageLibraryOpen, setImageLibraryOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [presentOpen, setPresentOpen] = useState(false);
   const [boardsOpen, setBoardsOpen] = useState(false);
 
   const isOnline = useOnlineStatus();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
-  const { updateAvailable, applyUpdate } = useServiceWorker();
+  const { updateAvailable, applyUpdate, offlineCacheReady } = useServiceWorker();
+
+  const readStorageUsagePercent = useCallback(async (): Promise<number | null> => {
+    if (typeof navigator === 'undefined' || !navigator.storage?.estimate) return null;
+    try {
+      const estimate = await navigator.storage.estimate();
+      if (typeof estimate.usage === 'number' && typeof estimate.quota === 'number' && estimate.quota > 0) {
+        return Math.min(100, Math.round((estimate.usage / estimate.quota) * 100));
+      }
+    } catch {
+      // Storage estimates are advisory and may be unavailable in restricted contexts.
+    }
+    return null;
+  }, []);
+
+  const refreshStorageEstimate = useCallback(async () => {
+    const usagePercent = await readStorageUsagePercent();
+    if (usagePercent !== null) setStorageUsagePercent(usagePercent);
+  }, [readStorageUsagePercent]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void readStorageUsagePercent().then((usagePercent) => {
+      if (!cancelled && usagePercent !== null) setStorageUsagePercent(usagePercent);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [readStorageUsagePercent]);
 
   const activeBoardRef = useRef<BoardRecord | null>(activeBoard);
   useEffect(() => {
@@ -225,11 +262,14 @@ function WhiteboardWorkspace() {
       await saveBoard(target);
       const updatedList = await listBoards();
       setBoards(updatedList);
+      setSaveErrorMessage(null);
       setSaveStatus('saved');
-    } catch {
+      void refreshStorageEstimate();
+    } catch (error) {
+      setSaveErrorMessage(getStorageErrorMessage(error));
       setSaveStatus('error');
     }
-  }, []);
+  }, [refreshStorageEstimate]);
 
   const scheduleBoardSave = useCallback((nextBoard: BoardRecord) => {
     isDirtyRef.current = true;
@@ -247,13 +287,16 @@ function WhiteboardWorkspace() {
         .then(async () => {
           const updatedList = await listBoards();
           setBoards(updatedList);
+          setSaveErrorMessage(null);
           setSaveStatus('saved');
+          void refreshStorageEstimate();
         })
-        .catch(() => {
+        .catch((error: unknown) => {
+          setSaveErrorMessage(getStorageErrorMessage(error));
           setSaveStatus('error');
         });
     }, 450);
-  }, []);
+  }, [refreshStorageEstimate]);
 
   // Flush pending IndexedDB write if user backgrounds or closes tab
   useEffect(() => {
@@ -298,8 +341,8 @@ function WhiteboardWorkspace() {
   );
 
   const commitElements = useCallback(
-    (nextElements: CanvasElement[], nextSelectedIds?: string[]) => {
-      const currentElements = activeBoardRef.current?.elements ?? [];
+    (nextElements: CanvasElement[], nextSelectedIds?: string[], historySnapshot?: CanvasElement[]) => {
+      const currentElements = historySnapshot ?? activeBoardRef.current?.elements ?? [];
       setHistory((prev) => ({
         past: [...prev.past.slice(-49), currentElements],
         future: [],
@@ -352,31 +395,74 @@ function WhiteboardWorkspace() {
   const handleDuplicateSelected = useCallback(() => {
     const currentBoard = activeBoardRef.current;
     if (!currentBoard || selectedIds.length === 0) return;
-    const clones: CanvasElement[] = [];
-    for (const el of currentBoard.elements) {
-      if (!selectedSet.has(el.id)) continue;
-      clones.push({
+    const selectedElements = currentBoard.elements.filter((el) => selectedSet.has(el.id));
+    const idMap = new Map(selectedElements.map((el) => [el.id, makeId('dup')] as const));
+    const groupIdMap = new Map<string, string>();
+    const clones = selectedElements.map((el) => {
+      let groupId: string | undefined;
+      if (el.groupId) {
+        groupId = groupIdMap.get(el.groupId);
+        if (!groupId) {
+          groupId = makeId('group');
+          groupIdMap.set(el.groupId, groupId);
+        }
+      }
+      return {
         ...el,
-        id: makeId('dup'),
+        id: idMap.get(el.id)!,
         x: el.x + 28,
         y: el.y + 28,
         seed: makeSeed(),
+        groupId,
+        diagramGroupId: undefined,
         startPoint: el.startPoint
           ? { x: el.startPoint.x + 28, y: el.startPoint.y + 28 }
           : undefined,
         endPoint: el.endPoint
           ? { x: el.endPoint.x + 28, y: el.endPoint.y + 28 }
           : undefined,
-        startBindingId: null,
-        endBindingId: null,
-      });
-    }
+        connectorPoints: el.connectorPoints?.map((point) => ({
+          x: point.x + 28,
+          y: point.y + 28,
+        })),
+        startBindingId: el.startBindingId ? idMap.get(el.startBindingId) ?? null : null,
+        endBindingId: el.endBindingId ? idMap.get(el.endBindingId) ?? null : null,
+      };
+    });
     if (clones.length > 0) {
       commitElements(
         [...currentBoard.elements, ...clones],
-        clones.map((c) => c.id)
+        clones.map((clone) => clone.id)
       );
     }
+  }, [commitElements, selectedIds, selectedSet]);
+
+  const handleGroupSelected = useCallback(() => {
+    const currentBoard = activeBoardRef.current;
+    if (!currentBoard || selectedIds.length < 2) return;
+    const groupId = makeId('group');
+    const next = currentBoard.elements.map((el) =>
+      selectedSet.has(el.id) ? { ...el, groupId } : el
+    );
+    commitElements(next, selectedIds);
+  }, [commitElements, selectedIds, selectedSet]);
+
+  const handleUngroupSelected = useCallback(() => {
+    const currentBoard = activeBoardRef.current;
+    if (!currentBoard || selectedIds.length === 0) return;
+    const groupIds = new Set(
+      currentBoard.elements
+        .filter((el) => selectedSet.has(el.id) && el.groupId)
+        .map((el) => el.groupId as string)
+    );
+    if (groupIds.size === 0) return;
+    const ungroupedIds: string[] = [];
+    const next = currentBoard.elements.map((el) => {
+      if (!el.groupId || !groupIds.has(el.groupId)) return el;
+      ungroupedIds.push(el.id);
+      return { ...el, groupId: undefined };
+    });
+    commitElements(next, ungroupedIds);
   }, [commitElements, selectedIds.length, selectedSet]);
 
   const handleDeleteSelected = useCallback(() => {
@@ -467,7 +553,7 @@ function WhiteboardWorkspace() {
   }, [updateActiveBoard]);
 
   const handlePickIcon = useCallback(
-    (iconName: string, label: string) => {
+    (iconName: string, label: string, iconProvider: CanvasElement['iconProvider'] = 'lucide') => {
       const currentBoard = activeBoardRef.current;
       if (!currentBoard) return;
       const cx = typeof window !== 'undefined' ? window.innerWidth / 2 : 720;
@@ -492,6 +578,7 @@ function WhiteboardWorkspace() {
         fontSize: 14,
         text: label,
         iconName,
+        iconProvider,
       };
       commitElements([...currentBoard.elements, newEl], [id]);
       setActiveTool('select');
@@ -503,12 +590,20 @@ function WhiteboardWorkspace() {
     async (file: File) => {
       const currentBoard = activeBoardRef.current;
       if (!currentBoard) return;
+      const supportedTypes = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+      if (!supportedTypes.has(file.type) || file.size > 25 * 1024 * 1024) {
+        setSaveStatus('error');
+        return;
+      }
       try {
         const { assetId, objectUrl } = await saveImageBlobAsset(currentBoard.id, file);
         const img = new Image();
         img.onload = () => {
           const latest = activeBoardRef.current;
-          if (!latest) return;
+          if (!latest || latest.id !== currentBoard.id) {
+            URL.revokeObjectURL(objectUrl);
+            return;
+          }
           hydratedUrlsRef.current.push(objectUrl);
           const maxDim = 360;
           const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
@@ -537,9 +632,14 @@ function WhiteboardWorkspace() {
             text: '',
             assetId,
             imageDataUrl: objectUrl,
+            imageName: file.name,
           };
           commitElements([...latest.elements, el], [id]);
           setActiveTool('select');
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          setSaveStatus('error');
         };
         img.src = objectUrl;
       } catch {
@@ -547,6 +647,178 @@ function WhiteboardWorkspace() {
       }
     },
     [commitElements, styleDefaults.fontFamily]
+  );
+
+  const handlePickImageFromLibrary = useCallback(
+    (sourceId: string) => {
+      const currentBoard = activeBoardRef.current;
+      const source = currentBoard?.elements.find(
+        (element) => element.id === sourceId && element.type === 'image'
+      );
+      if (!currentBoard || !source) return;
+
+      const cx = typeof window !== 'undefined' ? window.innerWidth / 2 : 720;
+      const cy = typeof window !== 'undefined' ? window.innerHeight / 2 : 450;
+      const worldCenter = screenToWorld({ x: cx, y: cy }, currentBoard.viewport);
+      const id = makeId('img');
+      const clone: CanvasElement = {
+        ...source,
+        id,
+        x: worldCenter.x - source.width / 2,
+        y: worldCenter.y - source.height / 2,
+        seed: makeSeed(),
+      };
+      commitElements([...currentBoard.elements, clone], [id]);
+      setImageLibraryOpen(false);
+      setActiveTool('select');
+    },
+    [commitElements]
+  );
+
+  const handleRenameImage = useCallback(
+    (imageId: string, nextName: string) => {
+      const currentBoard = activeBoardRef.current;
+      const source = currentBoard?.elements.find(
+        (element) => element.id === imageId && element.type === 'image'
+      );
+      const name = nextName.trim().slice(0, 120);
+      if (!currentBoard || !source || !name) return;
+
+      const next = currentBoard.elements.map((element) => {
+        const isSameAsset =
+          element.type === 'image' &&
+          (source.assetId ? element.assetId === source.assetId : element.id === source.id);
+        return isSameAsset ? { ...element, imageName: name } : element;
+      });
+      commitElements(next, selectedIds);
+    },
+    [commitElements, selectedIds]
+  );
+
+  const handleDeleteImageFromLibrary = useCallback(
+    (imageId: string) => {
+      const currentBoard = activeBoardRef.current;
+      const source = currentBoard?.elements.find(
+        (element) => element.id === imageId && element.type === 'image'
+      );
+      if (!currentBoard || !source) return;
+      if (
+        typeof window !== 'undefined' &&
+        !window.confirm('Supprimer cette image et toutes ses occurrences de ce tableau ?')
+      ) return;
+
+      const isSameAsset = (element: CanvasElement) =>
+        element.type === 'image' &&
+        (source.assetId ? element.assetId === source.assetId : element.id === source.id);
+      const removedIds = new Set(currentBoard.elements.filter(isSameAsset).map((element) => element.id));
+      const next = currentBoard.elements.filter((element) => !removedIds.has(element.id));
+      commitElements(next, selectedIds.filter((id) => !removedIds.has(id)));
+    },
+    [commitElements, selectedIds]
+  );
+
+  const handleReplaceImage = useCallback(
+    async (imageId: string, file: File) => {
+      const currentBoard = activeBoardRef.current;
+      const source = currentBoard?.elements.find(
+        (element) => element.id === imageId && element.type === 'image'
+      );
+      if (!currentBoard || !source?.assetId) return;
+
+      const supportedTypes = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+      if (!supportedTypes.has(file.type) || file.size > 25 * 1024 * 1024) {
+        setSaveStatus('error');
+        return;
+      }
+
+      const previewUrl = URL.createObjectURL(file);
+      const dimensions = await new Promise<{ width: number; height: number } | null>((resolve) => {
+        const preview = new Image();
+        preview.onload = () => resolve({
+          width: preview.naturalWidth || preview.width,
+          height: preview.naturalHeight || preview.height,
+        });
+        preview.onerror = () => resolve(null);
+        preview.src = previewUrl;
+      });
+      URL.revokeObjectURL(previewUrl);
+
+      if (!dimensions || dimensions.width <= 0 || dimensions.height <= 0) {
+        setSaveStatus('error');
+        return;
+      }
+
+      try {
+        const { assetId: replacementAssetId, objectUrl } = await saveImageBlobAsset(currentBoard.id, file);
+        const latest = activeBoardRef.current;
+        if (!latest || latest.id !== currentBoard.id) {
+          URL.revokeObjectURL(objectUrl);
+          return;
+        }
+
+        hydratedUrlsRef.current.push(objectUrl);
+        const next = latest.elements.map((element) => {
+          if (element.type !== 'image' || element.assetId !== source.assetId) return element;
+          const scale = Math.min(
+            element.width / dimensions.width,
+            element.height / dimensions.height
+          );
+          const width = Math.max(1, dimensions.width * scale);
+          const height = Math.max(1, dimensions.height * scale);
+          return {
+            ...element,
+            assetId: replacementAssetId,
+            x: element.x + (element.width - width) / 2,
+            y: element.y + (element.height - height) / 2,
+            width,
+            height,
+            imageDataUrl: objectUrl,
+            imageName: file.name,
+          };
+        });
+        commitElements(next, selectedIds);
+      } catch {
+        setSaveStatus('error');
+      }
+    },
+    [commitElements, selectedIds]
+  );
+
+  const handleCreateEmbed = useCallback(
+    (rawUrl: string) => {
+      const currentBoard = activeBoardRef.current;
+      const embedUrl = getSafeEmbedUrl(rawUrl);
+      if (!currentBoard || !embedUrl) return;
+
+      const cx = typeof window !== 'undefined' ? window.innerWidth / 2 : 720;
+      const cy = typeof window !== 'undefined' ? window.innerHeight / 2 : 450;
+      const worldCenter = screenToWorld({ x: cx, y: cy }, currentBoard.viewport);
+      const width = 480;
+      const height = 300;
+      const id = makeId('embed');
+      const newElement: CanvasElement = {
+        id,
+        type: 'embed',
+        x: worldCenter.x - width / 2,
+        y: worldCenter.y - height / 2,
+        width,
+        height,
+        angle: 0,
+        seed: makeSeed(),
+        strokeColor: styleDefaults.strokeColor,
+        fillColor: '#F8FAFC',
+        fillStyle: 'solid',
+        strokeWidth: 1.75,
+        strokeStyle: 'solid',
+        fontFamily: styleDefaults.fontFamily,
+        fontSize: 18,
+        text: new URL(embedUrl).hostname,
+        embedUrl,
+      };
+      commitElements([...currentBoard.elements, newElement], [id]);
+      setActiveTool('select');
+    },
+    [commitElements, styleDefaults.fontFamily, styleDefaults.strokeColor]
   );
 
   // Global keyboard shortcuts
@@ -563,6 +835,55 @@ function WhiteboardWorkspace() {
       if (editingId || isInput || presentOpen) return;
 
       const mod = e.ctrlKey || e.metaKey;
+      const currentBoard = activeBoardRef.current;
+      const isArrowKey =
+        e.key === 'ArrowUp' ||
+        e.key === 'ArrowDown' ||
+        e.key === 'ArrowLeft' ||
+        e.key === 'ArrowRight';
+
+      // Nudge is available with arrows (1px), Shift+arrows (10px),
+      // and Ctrl/Cmd+Shift+arrows (100px).
+      if (
+        isArrowKey &&
+        selectedIds.length > 0 &&
+        currentBoard &&
+        (!mod || e.shiftKey)
+      ) {
+        e.preventDefault();
+        const step = mod && e.shiftKey ? 100 : e.shiftKey ? 10 : 1;
+        const dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0;
+        const dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0;
+        const currentMap = new Map(currentBoard.elements.map((item) => [item.id, item]));
+        const next = currentBoard.elements.map((el) => {
+          if (!selectedSet.has(el.id)) return el;
+          if (el.type === 'connector') {
+            const { start, end } = getConnectorEndpoints(el, currentMap);
+            return {
+              ...el,
+              x: el.x + dx,
+              y: el.y + dy,
+              startPoint: { x: start.x + dx, y: start.y + dy },
+              endPoint: { x: end.x + dx, y: end.y + dy },
+              connectorPoints: el.connectorPoints?.map((point) => ({
+                x: point.x + dx,
+                y: point.y + dy,
+              })),
+              startBindingId:
+                el.startBindingId && selectedSet.has(el.startBindingId)
+                  ? el.startBindingId
+                  : null,
+              endBindingId:
+                el.endBindingId && selectedSet.has(el.endBindingId)
+                  ? el.endBindingId
+                  : null,
+            };
+          }
+          return { ...el, x: el.x + dx, y: el.y + dy };
+        });
+        commitElements(next, selectedIds);
+        return;
+      }
 
       if (e.altKey && e.key.toLowerCase() === 'd') {
         e.preventDefault();
@@ -572,6 +893,16 @@ function WhiteboardWorkspace() {
 
       if (mod) {
         const k = e.key.toLowerCase();
+        if (k === 'g' && e.shiftKey) {
+          e.preventDefault();
+          handleUngroupSelected();
+          return;
+        }
+        if (k === 'g' && !e.shiftKey) {
+          e.preventDefault();
+          handleGroupSelected();
+          return;
+        }
         if (k === 'z' && !e.shiftKey) {
           e.preventDefault();
           handleUndo();
@@ -639,7 +970,6 @@ function WhiteboardWorkspace() {
         return;
       }
 
-      const currentBoard = activeBoardRef.current;
       if (e.key === 'Tab' && selectedIds.length === 1 && currentBoard) {
         const current = currentBoard.elements.find((el) => el.id === selectedIds[0]);
         if (current && current.type !== 'connector' && current.type !== 'freehand') {
@@ -666,45 +996,6 @@ function WhiteboardWorkspace() {
         }
       }
 
-      if (
-        selectedIds.length > 0 &&
-        currentBoard &&
-        (e.key === 'ArrowUp' ||
-          e.key === 'ArrowDown' ||
-          e.key === 'ArrowLeft' ||
-          e.key === 'ArrowRight')
-      ) {
-        e.preventDefault();
-        const step = e.shiftKey ? 10 : 1;
-        const dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0;
-        const dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0;
-        const currentMap = new Map(currentBoard.elements.map((item) => [item.id, item]));
-        const next = currentBoard.elements.map((el) => {
-          if (!selectedSet.has(el.id)) return el;
-          if (el.type === 'connector') {
-            const { start, end } = getConnectorEndpoints(el, currentMap);
-            return {
-              ...el,
-              x: el.x + dx,
-              y: el.y + dy,
-              startPoint: { x: start.x + dx, y: start.y + dy },
-              endPoint: { x: end.x + dx, y: end.y + dy },
-              startBindingId:
-                el.startBindingId && selectedSet.has(el.startBindingId)
-                  ? el.startBindingId
-                  : null,
-              endBindingId:
-                el.endBindingId && selectedSet.has(el.endBindingId)
-                  ? el.endBindingId
-                  : null,
-            };
-          }
-          return { ...el, x: el.x + dx, y: el.y + dy };
-        });
-        commitElements(next, selectedIds);
-        return;
-      }
-
       if (!e.altKey && !e.shiftKey) {
         switch (e.key.toLowerCase()) {
           case 'v':
@@ -712,6 +1003,18 @@ function WhiteboardWorkspace() {
             break;
           case 'h':
             setActiveTool('hand');
+            break;
+          case 'q':
+            setActiveTool('lasso');
+            break;
+          case 'b':
+            setActiveTool('stepBadge');
+            break;
+          case 'e':
+            setActiveTool('eraser');
+            break;
+          case 'c':
+            setActiveTool('comment');
             break;
           case 'r':
             setActiveTool('rectangle');
@@ -747,6 +1050,8 @@ function WhiteboardWorkspace() {
     editingId,
     handleDeleteSelected,
     handleDuplicateSelected,
+    handleGroupSelected,
+    handleUngroupSelected,
     handleRedo,
     handleUndo,
     handleZoomBy,
@@ -896,6 +1201,7 @@ function WhiteboardWorkspace() {
       data-board-id={activeBoard.id}
       data-element-count={activeBoard.elements.length}
       data-online={isOnline ? 'true' : 'false'}
+      data-offline-cache-ready={offlineCacheReady ? 'true' : 'false'}
     >
       <CanvasBoard
         svgRef={svgRef}
@@ -905,6 +1211,7 @@ function WhiteboardWorkspace() {
         showGrid={prefs.showGrid}
         viewport={activeBoard.viewport}
         activeTool={activeTool}
+        chartKind={chartKind}
         drawSubTool={drawSubTool}
         styleDefaults={styleDefaults}
         editingId={editingId}
@@ -922,6 +1229,7 @@ function WhiteboardWorkspace() {
         showGrid={prefs.showGrid}
         zoom={activeBoard.viewport.zoom}
         activeTool={activeTool}
+        chartKind={selectedElements.length === 1 && selectedElements[0].type === 'chart' ? selectedElements[0].chartKind ?? chartKind : chartKind}
         drawSubTool={drawSubTool}
         connectorStyle={styleDefaults.connectorStyle}
         canUndo={history.past.length > 0}
@@ -929,7 +1237,11 @@ function WhiteboardWorkspace() {
         selectedElements={selectedElements}
         codeOpen={codeOpen}
         saveStatus={saveStatus}
+        saveErrorMessage={saveErrorMessage}
+        storageUsagePercent={storageUsagePercent}
         isOnline={isOnline}
+        offlineCacheReady={offlineCacheReady}
+        presentationOpen={presentOpen}
         boardsCount={boards.length}
         isInstallable={isInstallable}
         isInstalled={isInstalled}
@@ -954,12 +1266,15 @@ function WhiteboardWorkspace() {
         onInstallApp={() => void install()}
         onApplyUpdate={applyUpdate}
         onSelectTool={setActiveTool}
+        onSelectChartKind={setChartKind}
         onSelectDrawSubTool={setDrawSubTool}
         onSelectConnectorStyle={(style: ConnectorStyle) =>
           setStyleDefaults((prev) => ({ ...prev, connectorStyle: style }))
         }
         onOpenIcons={() => setIconsOpen(true)}
+        onOpenImageLibrary={() => setImageLibraryOpen(true)}
         onImportImageFile={(file) => void handleImportImageFile(file)}
+        onCreateEmbed={handleCreateEmbed}
         onUndo={handleUndo}
         onRedo={handleRedo}
         onZoomIn={() => handleZoomBy(1.15)}
@@ -980,14 +1295,19 @@ function WhiteboardWorkspace() {
         open={codeOpen}
         elements={activeBoard.elements}
         onClose={() => setCodeOpen(false)}
-        onApplyElements={(nextElements) => {
+        onApplyElements={(diagramElements) => {
+          const currentElements = activeBoardRef.current?.elements ?? [];
+          const nextElements = mergeDiagramElements(
+            currentElements,
+            diagramElements,
+            diagramElements[0]?.diagramGroupId ?? ''
+          );
           commitElements(nextElements, []);
           const w = typeof window !== 'undefined' ? window.innerWidth : 1440;
           const h = typeof window !== 'undefined' ? window.innerHeight : 900;
           updateActiveBoard((prev) => ({
             ...prev,
-            elements: nextElements,
-            viewport: computeFitViewport(nextElements, w, h),
+            viewport: computeFitViewport(diagramElements, w, h),
           }));
         }}
       />
@@ -1008,6 +1328,16 @@ function WhiteboardWorkspace() {
         open={iconsOpen}
         onClose={() => setIconsOpen(false)}
         onPickIcon={handlePickIcon}
+      />
+
+      <ImageLibraryModal
+        open={imageLibraryOpen}
+        images={activeBoard.elements.filter((element) => element.type === 'image')}
+        onClose={() => setImageLibraryOpen(false)}
+        onPick={handlePickImageFromLibrary}
+        onRename={handleRenameImage}
+        onReplace={(imageId, file) => void handleReplaceImage(imageId, file)}
+        onDelete={handleDeleteImageFromLibrary}
       />
 
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />

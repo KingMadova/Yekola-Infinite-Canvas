@@ -1,16 +1,20 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { ChartRenderer } from './canvas/ChartRenderer';
+import { TableRenderer } from './canvas/TableRenderer';
 import { ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
 import {
   computeFitViewport,
   getConnectorMidpoint,
   getElementBounds,
+  resolveFillColor,
   resolveStrokeColor,
 } from '@/lib/geometry';
 import { CanvasIconSvg } from '@/lib/iconRegistry';
 import { generateElementPaths } from '@/lib/roughRenderer';
 import { CanvasElement, THEME_TOKENS, ThemeMode } from '@/lib/types';
+import { getSafeEmbedUrl, parseInlineMarkdown } from '@/lib/richText';
 
 interface PresentationModeProps {
   open: boolean;
@@ -118,7 +122,7 @@ export default function PresentationMode({
               const boxH = connLines.length * el.fontSize * 1.25 + 8;
 
               return (
-                <g key={el.id}>
+                <g key={el.id} opacity={el.opacity ?? 1}>
                   {paths.map((p, idx) => (
                     <path
                       key={idx}
@@ -147,6 +151,13 @@ export default function PresentationMode({
                         fill={stroke}
                         fontFamily={el.fontFamily}
                         fontSize={el.fontSize}
+                        fontWeight={el.bold ? 'bold' : undefined}
+                        fontStyle={el.italic ? 'italic' : undefined}
+                        letterSpacing={el.letterSpacing ?? 0}
+                        textDecoration={[
+                          el.underline ? 'underline' : null,
+                          el.strikethrough ? 'line-through' : null,
+                        ].filter(Boolean).join(' ') || undefined}
                       >
                         {connLines.map((line, i) => (
                           <tspan
@@ -154,7 +165,20 @@ export default function PresentationMode({
                             x={0}
                             dy={i === 0 ? `${-((connLines.length - 1) * 0.6)}em` : '1.2em'}
                           >
-                            {line}
+                            {parseInlineMarkdown(line).map((run, runIndex) => (
+                              <tspan
+                                key={runIndex}
+                                fontWeight={run.bold || el.bold ? 'bold' : undefined}
+                                fontStyle={run.italic || el.italic ? 'italic' : undefined}
+                                textDecoration={[
+                                  el.underline || run.underline ? 'underline' : null,
+                                  el.strikethrough || run.strikethrough ? 'line-through' : null,
+                                ].filter(Boolean).join(' ') || undefined}
+                                fontFamily={run.code ? 'JetBrains Mono' : undefined}
+                              >
+                                {run.text || ' '}
+                              </tspan>
+                            ))}
                           </tspan>
                         ))}
                       </text>
@@ -187,9 +211,95 @@ export default function PresentationMode({
             const deg = ((el.angle || 0) * 180) / Math.PI;
             const transform = `translate(${el.x}, ${el.y}) rotate(${deg}, ${cx}, ${cy})`;
 
+            if (el.type === 'table') return <TableRenderer key={el.id} element={el} theme={theme} />;
+
+            if (el.type === 'chart') return <ChartRenderer key={el.id} element={el} theme={theme} />;
+
+  if (el.type === 'comment') {
+              const resolved = el.commentResolved === true;
+              const accent = resolved ? '#94A3B8' : '#F59E0B';
+              const lines = (el.text || 'Nouveau commentaire').split('\n').slice(0, 5);
+              return (
+                <g key={el.id} transform={transform} opacity={el.opacity ?? 1}>
+                  <rect
+                    width={el.width}
+                    height={el.height}
+                    rx={12}
+                    fill={resolved ? '#F1F5F9' : el.fillColor === 'none' ? '#FFFBEB' : el.fillColor}
+                    stroke={resolved ? '#CBD5E1' : stroke}
+                    strokeWidth={el.strokeWidth}
+                  />
+                  <rect width={5} height={el.height} rx={2.5} fill={accent} />
+                  <circle cx={22} cy={22} r={9} fill={accent} />
+                  {resolved ? (
+                    <path d="M18 22 L21 25 L26 19" fill="none" stroke="#FFFFFF" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+                  ) : (
+                    <path d="M18 19 H26 M18 23 H24 M18 27 H22" fill="none" stroke="#FFFFFF" strokeWidth={1.5} strokeLinecap="round" />
+                  )}
+                  <text x={38} y={26} fontSize={10} fontWeight="700" letterSpacing={1} fill="#64748B">
+                    {resolved ? 'RÉSOLU' : 'COMMENTAIRE'}
+                  </text>
+                  <text x={16} y={52} fontSize={Math.max(12, el.fontSize)} fill="#1F2937">
+                    {lines.map((line, index) => (
+                      <tspan key={index} x={16} dy={index === 0 ? 0 : Math.max(16, el.fontSize * 1.25)}>
+                        {line}
+                      </tspan>
+                    ))}
+                  </text>
+                </g>
+              );
+            }
+
+            if (el.type === 'embed') {
+              const safeEmbedUrl = getSafeEmbedUrl(el.embedUrl);
+              const embedFill = resolveFillColor(el.fillColor, el.fillStyle, theme) ?? (theme === 'dark' ? '#202124' : '#FFFFFF');
+              return (
+                <g key={el.id} transform={transform} opacity={el.opacity ?? 1}>
+                  <rect
+                    x={0}
+                    y={0}
+                    width={el.width}
+                    height={el.height}
+                    rx={6}
+                    fill={embedFill}
+                    stroke={stroke}
+                    strokeWidth={el.strokeWidth}
+                  />
+                  {safeEmbedUrl ? (
+                    <foreignObject x={2} y={2} width={Math.max(0, el.width - 4)} height={Math.max(0, el.height - 4)}>
+                      <div
+                        style={{ width: '100%', height: '100%', overflow: 'hidden', pointerEvents: 'auto' }}
+                      >
+                        <iframe
+                          src={safeEmbedUrl}
+                          title="Page web intégrée"
+                          sandbox="allow-scripts allow-forms"
+                          referrerPolicy="no-referrer"
+                          loading="lazy"
+                          style={{ width: '100%', height: '100%', border: 0, pointerEvents: 'auto' }}
+                        />
+                      </div>
+                    </foreignObject>
+                  ) : (
+                    <text
+                      x={el.width / 2}
+                      y={el.height / 2}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      fill={stroke}
+                      fontFamily={el.fontFamily}
+                      fontSize={Math.max(11, el.fontSize)}
+                    >
+                      Ajoute une URL dans la barre de propriétés
+                    </text>
+                  )}
+                </g>
+              );
+            }
+
             if (el.type === 'image') {
               return (
-                <g key={el.id} transform={transform}>
+                <g key={el.id} transform={transform} opacity={el.opacity ?? 1}>
                   {el.imageDataUrl && (
                     <image href={el.imageDataUrl} width={el.width} height={el.height} preserveAspectRatio="none" />
                   )}
@@ -200,7 +310,7 @@ export default function PresentationMode({
             if (el.type === 'icon') {
               const iconSize = Math.min(el.width, el.height) * 0.72;
               return (
-                <g key={el.id} transform={transform}>
+                <g key={el.id} transform={transform} opacity={el.opacity ?? 1}>
                   <g transform={`translate(${(el.width - iconSize) / 2}, ${(el.height - iconSize) / 2})`}>
                     <CanvasIconSvg name={el.iconName} size={iconSize} color={stroke} />
                   </g>
@@ -210,17 +320,34 @@ export default function PresentationMode({
 
             const { paths } = el.type === 'text' ? { paths: [] } : generateElementPaths(el, theme, elementsMap);
             const lines = (el.text || '').split('\n');
-            const lineHeight = el.fontSize * 1.25;
-            const startY = el.height / 2 - (lines.length * lineHeight) / 2 + el.fontSize * 0.85;
+            const textAlign = el.textAlign ?? (el.type === 'text' ? 'left' : 'center');
+            const verticalAlign = el.verticalAlign ?? 'middle';
+            const textPadding = el.textPadding ?? 8;
+            const lineHeight = el.fontSize * (el.lineHeight ?? 1.25);
+            const totalTextH = lines.length * lineHeight;
+            const startY =
+              verticalAlign === 'top'
+                ? textPadding + el.fontSize * 0.85
+                : verticalAlign === 'bottom'
+                ? el.height - textPadding - totalTextH + el.fontSize * 0.85
+                : el.height / 2 - totalTextH / 2 + el.fontSize * 0.85;
             const textCenterX =
               el.type === 'queue'
                 ? (el.width - Math.min(18, el.width * 0.14)) / 2
                 : el.width / 2;
+            const textX =
+              textAlign === 'left'
+                ? textPadding
+                : textAlign === 'right'
+                ? el.width - textPadding
+                : textCenterX;
+            const textAnchor = textAlign === 'left' ? 'start' : textAlign === 'right' ? 'end' : 'middle';
 
             return (
               <g
                 key={el.id}
                 transform={transform}
+                opacity={el.opacity ?? 1}
                 filter={el.type !== 'text' ? 'url(#koboyo-present-shadow)' : undefined}
               >
                 {paths.map((p, idx) => (
@@ -237,16 +364,36 @@ export default function PresentationMode({
                 ))}
                 {el.text && (
                   <text
-                    x={textCenterX}
+                    x={textX}
                     y={startY}
-                    textAnchor="middle"
+                    textAnchor={textAnchor}
                     fill={stroke}
                     fontFamily={el.fontFamily}
                     fontSize={el.fontSize}
+                    fontWeight={el.bold ? 'bold' : undefined}
+                    fontStyle={el.italic ? 'italic' : undefined}
+                    letterSpacing={el.letterSpacing ?? 0}
+                    textDecoration={[
+                      el.underline ? 'underline' : null,
+                      el.strikethrough ? 'line-through' : null,
+                    ].filter(Boolean).join(' ') || undefined}
                   >
                     {lines.map((line, idx) => (
-                      <tspan key={idx} x={textCenterX} y={startY + idx * lineHeight}>
-                        {line || ' '}
+                      <tspan key={idx} x={textX} y={startY + idx * lineHeight}>
+                        {parseInlineMarkdown(line).map((run, runIndex) => (
+                          <tspan
+                            key={runIndex}
+                            fontWeight={run.bold || el.bold ? 'bold' : undefined}
+                            fontStyle={run.italic || el.italic ? 'italic' : undefined}
+                            textDecoration={[
+                              el.underline || run.underline ? 'underline' : null,
+                              el.strikethrough || run.strikethrough ? 'line-through' : null,
+                            ].filter(Boolean).join(' ') || undefined}
+                            fontFamily={run.code ? 'JetBrains Mono' : undefined}
+                          >
+                            {run.text || ' '}
+                          </tspan>
+                        ))}
                       </tspan>
                     ))}
                   </text>

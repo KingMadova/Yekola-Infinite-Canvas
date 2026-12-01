@@ -43,11 +43,18 @@ export interface DiagramEdgeAST {
   label: string;
 }
 
+export interface DiagramDiagnostic {
+  line: number;
+  severity: 'warning' | 'error';
+  message: string;
+}
+
 export interface DiagramAST {
   kind: DiagramKind;
   nodes: DiagramNodeAST[];
   edges: DiagramEdgeAST[];
   chartTitle?: string;
+  diagnostics?: DiagramDiagnostic[];
 }
 
 const COLOR_ALIAS_MAP: Record<string, string> = Object.fromEntries(
@@ -58,10 +65,10 @@ const SHAPE_ALIAS_MAP: Record<string, ShapeType | 'text'> = {
   rect: 'rectangle',
   rectangle: 'rectangle',
   box: 'rectangle',
-  browser: 'rectangle',
-  card: 'rectangle',
-  button: 'rectangle',
-  input: 'rectangle',
+  browser: 'browserFrame',
+  card: 'card',
+  button: 'wireButton',
+  input: 'wireInput',
   entity: 'rectangle',
   class: 'rectangle',
   state: 'rectangle',
@@ -83,6 +90,84 @@ const SHAPE_ALIAS_MAP: Record<string, ShapeType | 'text'> = {
   cloud: 'cloud',
   star: 'star',
   bubble: 'speechBubble',
+  parallelogram: 'parallelogram',
+  trapezoid: 'trapezoid',
+  hexagon: 'hexagon',
+  pentagon: 'pentagon',
+  octagon: 'octagon',
+  heart: 'heart',
+  cross: 'cross',
+  plus: 'plus',
+  bolt: 'bolt',
+  document: 'document',
+  predefinedprocess: 'predefinedProcess',
+  manualinput: 'manualInput',
+  startevent: 'ellipse',
+  endevent: 'doubleCircle',
+  intermediateevent: 'ellipse',
+  timerevent: 'ellipse',
+  messageevent: 'ellipse',
+  task: 'rectangle',
+  usertask: 'rectangle',
+  servicetask: 'rectangle',
+  manualtask: 'rectangle',
+  subprocess: 'predefinedProcess',
+  dataobject: 'document',
+  exclusivegateway: 'diamond',
+  parallelgateway: 'diamond',
+  eventbasedgateway: 'diamond',
+  initialstate: 'ellipse',
+  finalstate: 'doubleCircle',
+  compositestate: 'predefinedProcess',
+  choice: 'diamond',
+  checkbox: 'checkbox',
+  crossbox: 'crossbox',
+  arrowup: 'arrowUp',
+  arrowdown: 'arrowDown',
+  arrowleft: 'arrowLeft',
+  arrowright: 'arrowRight',
+  chevron: 'chevron',
+  cube: 'cube',
+  actor: 'actor',
+  doublecircle: 'doubleCircle',
+  delay: 'delay',
+  forkjoin: 'forkJoin',
+  multidocument: 'multiDocument',
+  multiprocess: 'multiProcess',
+  package: 'package',
+  component: 'component',
+  brace: 'brace',
+  phone: 'phoneFrame',
+  phoneframe: 'phoneFrame',
+  tablet: 'tabletFrame',
+  tabletframe: 'tabletFrame',
+  browserframe: 'browserFrame',
+  desktop: 'desktopFrame',
+  desktopframe: 'desktopFrame',
+  swimlane: 'swimlane',
+  verticalswimlane: 'verticalSwimlane',
+  boundary: 'boundary',
+  wirebutton: 'wireButton',
+  wireinput: 'wireInput',
+  wirecheckbox: 'wireCheckbox',
+  radiobutton: 'wireRadio',
+  radio: 'wireRadio',
+  toggle: 'wireToggle',
+  dropdown: 'wireDropdown',
+  cardui: 'wireCard',
+  badgeui: 'wireBadge',
+  progress: 'wireProgress',
+  alert: 'wireAlert',
+  navbar: 'wireNavbar',
+  tabs: 'wireTabs',
+  avatar: 'wireAvatar',
+  imageplaceholder: 'wireImage',
+  textarea: 'wireTextArea',
+  modal: 'wireModal',
+  step: 'stepBadge',
+  stepbadge: 'stepBadge',
+  numberedstep: 'stepBadge',
+  callout: 'speechBubble',
   text: 'text',
 };
 
@@ -199,7 +284,9 @@ export function parseDiagramSource(source: string): DiagramAST {
   const nodes: DiagramNodeAST[] = [];
   const edges: DiagramEdgeAST[] = [];
   const nodeMap = new Map<string, DiagramNodeAST>();
+  const diagnostics: DiagramDiagnostic[] = [];
   let currentBlockNode: DiagramNodeAST | null = null;
+  let currentBlockStartLine = 0;
 
   const ensureNode = (id: string): DiagramNodeAST => {
     const existing = nodeMap.get(id);
@@ -219,7 +306,7 @@ export function parseDiagramSource(source: string): DiagramAST {
     return created;
   };
 
-  for (const rawLine of lines) {
+  for (const [lineIndex, rawLine] of lines.entries()) {
     const trimmed = rawLine.trim();
     if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('#')) continue;
 
@@ -234,13 +321,30 @@ export function parseDiagramSource(source: string): DiagramAST {
 
     // End of block `{ ... }` for ERD/Class
     if (trimmed === '}') {
-      currentBlockNode = null;
+      if (!currentBlockNode) {
+        diagnostics.push({
+          line: lineIndex + 1,
+          severity: 'error',
+          message: 'Accolade fermante sans bloc ouvert.',
+        });
+      } else {
+        currentBlockNode = null;
+        currentBlockStartLine = 0;
+      }
       continue;
     }
 
     if (currentBlockNode) {
-      currentBlockNode.fields = currentBlockNode.fields ?? [];
-      currentBlockNode.fields.push(trimmed);
+      if (!/^(?:[-+#~]\s*)?[A-Za-z_][\w-]*(?:\([^)]*\))?\s*:\s*.+$/.test(trimmed)) {
+        diagnostics.push({
+          line: lineIndex + 1,
+          severity: 'warning',
+          message: 'Champ de bloc invalide. Utilise le format « nom: type » ou une signature de méthode.',
+        });
+      } else {
+        currentBlockNode.fields = currentBlockNode.fields ?? [];
+        currentBlockNode.fields.push(trimmed);
+      }
       continue;
     }
 
@@ -262,6 +366,7 @@ export function parseDiagramSource(source: string): DiagramAST {
       if (attrs.iconName) node.iconName = attrs.iconName;
       node.fields = node.fields ?? [];
       currentBlockNode = node;
+      currentBlockStartLine = lineIndex + 1;
       continue;
     }
 
@@ -270,6 +375,7 @@ export function parseDiagramSource(source: string): DiagramAST {
       const node = ensureNode(blockMatch[1]);
       node.fields = node.fields ?? [];
       currentBlockNode = node;
+      currentBlockStartLine = lineIndex + 1;
       continue;
     }
 
@@ -353,7 +459,14 @@ export function parseDiagramSource(source: string): DiagramAST {
     if (legacyMatch) {
       const [, rawKind, id, label, rawAttrs] = legacyMatch;
       const shape = SHAPE_ALIAS_MAP[rawKind.toLowerCase()];
-      if (!shape) continue;
+      if (!shape) {
+        diagnostics.push({
+          line: lineIndex + 1,
+          severity: 'warning',
+          message: `Forme inconnue « ${rawKind} » dans la syntaxe historique.`,
+        });
+        continue;
+      }
       const attrs = parseAttributes(rawAttrs);
       const node: DiagramNodeAST = {
         id,
@@ -372,8 +485,23 @@ export function parseDiagramSource(source: string): DiagramAST {
       } else {
         Object.assign(nodeMap.get(id)!, node);
       }
+      continue;
     }
+
+    diagnostics.push({
+      line: lineIndex + 1,
+      severity: 'warning',
+      message: 'Syntaxe non reconnue. Vérifie la forme du nœud, du lien ou de la ligne de données.',
+    });
   }
 
-  return { kind, nodes, edges };
+  if (currentBlockNode) {
+    diagnostics.push({
+      line: currentBlockStartLine,
+      severity: 'error',
+      message: `Bloc « ${currentBlockNode.id} » non terminé. Ajoute une accolade fermante « } ».`,
+    });
+  }
+
+  return { kind, nodes, edges, diagnostics };
 }

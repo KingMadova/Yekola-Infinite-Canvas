@@ -6,9 +6,9 @@ import {
   type Bounds,
 } from './geometry';
 import { generateElementPaths, type RoughRenderResult } from './roughRenderer';
-import type { CanvasElement, ElementType, Point, ThemeMode } from './types';
+import { SHAPE_TYPES, type CanvasElement, type ElementType, type Point, type ThemeMode } from './types';
 
-export type ElementCategory = 'shape' | 'connector' | 'freehand' | 'text' | 'media';
+export type ElementCategory = 'shape' | 'connector' | 'freehand' | 'text' | 'media' | 'data';
 
 export interface ElementDefinition {
   type: ElementType;
@@ -31,19 +31,6 @@ export interface ElementDefinition {
   serialize: (el: CanvasElement) => CanvasElement;
   deserialize: (raw: CanvasElement) => CanvasElement;
 }
-
-const SHAPE_TYPES: ElementType[] = [
-  'rectangle',
-  'ellipse',
-  'diamond',
-  'triangle',
-  'cylinder',
-  'queue',
-  'sticky',
-  'cloud',
-  'star',
-  'speechBubble',
-];
 
 function createStandardDefinition(
   type: ElementType,
@@ -93,6 +80,26 @@ registryEntries.set('image', {
 
 registryEntries.set('icon', {
   ...createStandardDefinition('icon', 'media', true, true),
+  generatePaths: () => ({ paths: [] }),
+});
+
+registryEntries.set('embed', {
+  ...createStandardDefinition('embed', 'media', false, true),
+  generatePaths: () => ({ paths: [] }),
+});
+
+registryEntries.set('comment', {
+  ...createStandardDefinition('comment', 'media', true, true),
+  generatePaths: () => ({ paths: [] }),
+});
+
+registryEntries.set('table', {
+  ...createStandardDefinition('table', 'data', true, true),
+  generatePaths: () => ({ paths: [] }),
+});
+
+registryEntries.set('chart', {
+  ...createStandardDefinition('chart', 'data', true, true),
   generatePaths: () => ({ paths: [] }),
 });
 

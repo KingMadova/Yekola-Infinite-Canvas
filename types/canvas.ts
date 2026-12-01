@@ -1,16 +1,76 @@
 export type ThemeMode = 'light' | 'dark';
 
-export type ShapeType =
-  | 'rectangle'
-  | 'ellipse'
-  | 'diamond'
-  | 'triangle'
-  | 'cylinder'
-  | 'queue'
-  | 'sticky'
-  | 'cloud'
-  | 'star'
-  | 'speechBubble';
+/** Stable source identifier for canvas icons. Missing values in older documents mean Lucide. */
+export type IconProviderId = 'lucide' | 'koboyo';
+
+export const SHAPE_TYPES = [
+  'rectangle',
+  'ellipse',
+  'diamond',
+  'triangle',
+  'cylinder',
+  'queue',
+  'sticky',
+  'cloud',
+  'star',
+  'speechBubble',
+  'parallelogram',
+  'trapezoid',
+  'hexagon',
+  'pentagon',
+  'octagon',
+  'heart',
+  'cross',
+  'plus',
+  'bolt',
+  'document',
+  'predefinedProcess',
+  'manualInput',
+  'checkbox',
+  'crossbox',
+  'arrowUp',
+  'arrowDown',
+  'arrowLeft',
+  'arrowRight',
+  'chevron',
+  'cube',
+  'actor',
+  'doubleCircle',
+  'card',
+  'delay',
+  'forkJoin',
+  'multiDocument',
+  'multiProcess',
+  'package',
+  'component',
+  'brace',
+  'phoneFrame',
+  'tabletFrame',
+  'browserFrame',
+  'desktopFrame',
+  'swimlane',
+  'verticalSwimlane',
+  'boundary',
+  'wireButton',
+  'wireInput',
+  'wireCheckbox',
+  'wireRadio',
+  'wireToggle',
+  'wireDropdown',
+  'wireCard',
+  'wireBadge',
+  'wireProgress',
+  'wireAlert',
+  'wireNavbar',
+  'wireTabs',
+  'wireAvatar',
+  'wireImage',
+  'wireTextArea',
+  'wireModal',
+  'stepBadge',
+] as const;
+
+export type ShapeType = (typeof SHAPE_TYPES)[number];
 
 export type ElementType =
   | ShapeType
@@ -18,11 +78,18 @@ export type ElementType =
   | 'text'
   | 'freehand'
   | 'image'
-  | 'icon';
+  | 'icon'
+  | 'table'
+  | 'chart'
+  | 'embed'
+  | 'comment';
 
 export type ToolType =
   | 'select'
   | 'hand'
+  | 'lasso'
+  | 'eraser'
+  | 'comment'
   | 'rectangle'
   | 'ellipse'
   | ShapeType
@@ -31,12 +98,16 @@ export type ToolType =
   | 'draw'
   | 'image'
   | 'icons'
-  | 'laser';
+  | 'laser'
+  | 'table'
+  | 'chart';
 
 export type FillStyle = 'pastel' | 'solid' | 'outline' | 'hachure';
 export type StrokeStyle = 'solid' | 'dotted' | 'dashed';
-export type ConnectorStyle = 'straight' | 'elbow';
+export type ConnectorStyle = 'straight' | 'elbow' | 'curved' | 'multi';
+export type ConnectorAnchorId = 'north' | 'east' | 'south' | 'west';
 export type DrawSubTool = 'pencil' | 'highlighter';
+export type ChartKind = 'bar' | 'line' | 'area' | 'scatter' | 'pie' | 'donut' | 'radar' | 'quadrant';
 
 export type FontFamilyName =
   | 'Balsamiq Sans'
@@ -122,13 +193,51 @@ export interface CanvasElement {
   fontFamily: FontFamilyName;
   fontSize: number;
   text: string;
+  textAlign?: 'left' | 'center' | 'right';
+  verticalAlign?: 'top' | 'middle' | 'bottom';
+  textPadding?: number;
+  lineHeight?: number;
+  letterSpacing?: number;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strikethrough?: boolean;
+  linkUrl?: string;
+  /** HTTP(S) source URL for a sandboxed external web embed. */
+  embedUrl?: string;
+  /** Local annotation status; comments are stored with the board. */
+  commentResolved?: boolean;
+  chartKind?: ChartKind;
+  /** Visual treatment for native table elements; omitted legacy values use the grid style. */
+  tableStyle?: 'grid' | 'striped' | 'minimal' | 'bold';
+  /** Native table cell alignment. */
+  tableCellAlign?: 'left' | 'center' | 'right';
+  /** Native table row density. */
+  tableDensity?: 'compact' | 'comfortable';
+  /** Native table grid visibility. */
+  tableBorder?: 'all' | 'horizontal' | 'vertical' | 'none';
+  /** Optional six-digit hex color for the header row. */
+  tableHeaderColor?: string;
+  /** Color palette for chart series; omitted legacy values use the vivid palette. */
+  chartPalette?: 'vivid' | 'ocean' | 'earth' | 'mono';
+  /** Optional labels and colors for multi-series bar, line and area charts. */
+  chartSeriesNames?: string[];
+  chartSeriesColors?: string[];
+  chartXAxisLabel?: string;
+  chartYAxisLabel?: string;
+  chartShowLegend?: boolean;
   opacity?: number;
   // Connector-specific fields
   startPoint?: Point;
   endPoint?: Point;
   startBindingId?: string | null;
   endBindingId?: string | null;
+  /** Stable cardinal ports; omitted on legacy files and resolved from endpoint direction. */
+  startAnchorId?: ConnectorAnchorId | null;
+  endAnchorId?: ConnectorAnchorId | null;
   connectorStyle?: ConnectorStyle;
+  /** Optional intermediate world-space waypoints for multi-segment connectors. */
+  connectorPoints?: Point[];
   connectorArrowStart?: boolean;
   connectorArrowEnd?: boolean;
   // Freehand-specific fields
@@ -137,8 +246,15 @@ export interface CanvasElement {
   // Image-specific fields (assetId references IndexedDB Blob; imageDataUrl for runtime/export)
   assetId?: string;
   imageDataUrl?: string;
+  imageName?: string;
   // Icon-specific fields
   iconName?: string;
+  /** Icon source; omitted on legacy documents and interpreted as 'lucide'. */
+  iconProvider?: IconProviderId;
+  // Identifies elements generated together by one Diagram-as-Code panel.
+  diagramGroupId?: string;
+  /** Optional user-created group; selecting one member selects the whole group. */
+  groupId?: string;
 }
 
 export interface ViewportState {

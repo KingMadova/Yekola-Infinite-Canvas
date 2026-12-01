@@ -206,6 +206,37 @@ function buildStarPoints(w: number, h: number): [number, number][] {
   return pts;
 }
 
+function buildRegularPolygonPoints(w: number, h: number, sides: number): [number, number][] {
+  const points: [number, number][] = [];
+  const radiusX = w * 0.47;
+  const radiusY = h * 0.47;
+  for (let i = 0; i < sides; i++) {
+    const angle = -Math.PI / 2 + (i * Math.PI * 2) / sides;
+    points.push([w / 2 + Math.cos(angle) * radiusX, h / 2 + Math.sin(angle) * radiusY]);
+  }
+  return points;
+}
+
+function buildHeartPath(w: number, h: number): string {
+  return [
+    `M ${w / 2} ${h * 0.9}`,
+    `C ${w * 0.38} ${h * 0.79}, ${w * 0.04} ${h * 0.54}, ${w * 0.08} ${h * 0.29}`,
+    `C ${w * 0.12} ${h * 0.02}, ${w * 0.42} ${h * 0.02}, ${w / 2} ${h * 0.27}`,
+    `C ${w * 0.58} ${h * 0.02}, ${w * 0.88} ${h * 0.02}, ${w * 0.92} ${h * 0.29}`,
+    `C ${w * 0.96} ${h * 0.54}, ${w * 0.62} ${h * 0.79}, ${w / 2} ${h * 0.9} Z`,
+  ].join(' ');
+}
+
+function buildCrossPoints(w: number, h: number, thickness = 0.34): [number, number][] {
+  const x = w * thickness;
+  const y = h * thickness;
+  return [
+    [x, 0], [w - x, 0], [w - x, y], [w, y], [w, h - y],
+    [w - x, h - y], [w - x, h], [x, h], [x, h - y], [0, h - y],
+    [0, y], [x, y],
+  ];
+}
+
 function buildSpeechBubblePath(w: number, h: number): string {
   const r = Math.min(18, w * 0.14, h * 0.18);
   const bodyH = h * 0.78;
@@ -240,7 +271,8 @@ export function generateElementPaths(
     const showEndArrow = el.connectorArrowEnd !== false;
     const showStartArrow = el.connectorArrowStart === true;
     const seed = el.seed || 1;
-    const key = `conn|${theme}|${start.x},${start.y}|${end.x},${end.y}|${connStyle}|${showStartArrow ? 1 : 0}|${showEndArrow ? 1 : 0}|${stroke}|${el.strokeWidth}|${el.strokeStyle}|${seed}`;
+    const waypointKey = (el.connectorPoints ?? []).map((point) => `${point.x},${point.y}`).join(';');
+    const key = `conn|${theme}|${start.x},${start.y}|${end.x},${end.y}|${connStyle}|${waypointKey}|${showStartArrow ? 1 : 0}|${showEndArrow ? 1 : 0}|${stroke}|${el.strokeWidth}|${el.strokeStyle}|${seed}`;
 
     const cached = getFromLru(key);
     if (cached) return cached;
@@ -254,7 +286,7 @@ export function generateElementPaths(
       fill: undefined,
     };
 
-    const polyline = getConnectorPolyline(start, end, connStyle);
+    const polyline = getConnectorPolyline(start, end, connStyle, el.connectorPoints);
     const pairs: [number, number][] = polyline.map((p) => [p.x, p.y]);
     const drawable = generator.linearPath(pairs, baseOpts);
     const linePaths = drawableToSpecs(drawable, stroke, el.strokeWidth, null, dashArray);
@@ -377,6 +409,466 @@ export function generateElementPaths(
         baseOpts
       );
       result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'parallelogram': {
+      const d = generator.polygon(
+        [[w * 0.22, 0], [w, 0], [w * 0.78, h], [0, h]],
+        baseOpts
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'trapezoid': {
+      const d = generator.polygon(
+        [[w * 0.18, 0], [w * 0.82, 0], [w, h], [0, h]],
+        baseOpts
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'hexagon':
+    case 'pentagon':
+    case 'octagon': {
+      const sides = el.type === 'hexagon' ? 6 : el.type === 'pentagon' ? 5 : 8;
+      const d = generator.polygon(buildRegularPolygonPoints(w, h, sides), baseOpts);
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'heart': {
+      const d = generator.path(buildHeartPath(w, h), baseOpts);
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'cross': {
+      const d = generator.polygon(buildCrossPoints(w, h), baseOpts);
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'plus': {
+      const d = generator.polygon(buildCrossPoints(w, h, 0.36), baseOpts);
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'bolt': {
+      const d = generator.polygon(
+        [[w * 0.58, 0], [w * 0.18, h * 0.55], [w * 0.46, h * 0.55],
+          [w * 0.36, h], [w * 0.84, h * 0.38], [w * 0.56, h * 0.38]],
+        baseOpts
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'document': {
+      const fold = Math.min(w * 0.22, h * 0.2);
+      const d = generator.path(
+        `M 0 0 L ${w - fold} 0 L ${w} ${fold} L ${w} ${h * 0.82} Q ${w * 0.75} ${h * 0.72} ${w * 0.5} ${h * 0.82} Q ${w * 0.25} ${h * 0.92} 0 ${h * 0.82} Z M ${w - fold} 0 L ${w - fold} ${fold} L ${w} ${fold}`,
+        baseOpts
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'predefinedProcess': {
+      const outer = generator.rectangle(0, 0, w, h, baseOpts);
+      const left = generator.line(w * 0.16, 0, w * 0.16, h, { ...baseOpts, seed: seed + 31, fill: undefined });
+      const right = generator.line(w * 0.84, 0, w * 0.84, h, { ...baseOpts, seed: seed + 32, fill: undefined });
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(left, stroke, el.strokeWidth, null, dashArray),
+          ...drawableToSpecs(right, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'manualInput': {
+      const d = generator.polygon(
+        [[0, h * 0.22], [w, 0], [w, h], [0, h]],
+        baseOpts
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'checkbox':
+    case 'crossbox': {
+      const box = generator.rectangle(0, 0, w, h, baseOpts);
+      const mark = el.type === 'checkbox'
+        ? generator.linearPath([[w * 0.2, h * 0.52], [w * 0.42, h * 0.76], [w * 0.82, h * 0.2]], {
+            ...baseOpts, seed: seed + 41, fill: undefined, strokeWidth: Math.max(2, el.strokeWidth),
+          })
+        : generator.linearPath([[w * 0.22, h * 0.22], [w * 0.78, h * 0.78], [w * 0.5, h * 0.5], [w * 0.78, h * 0.22], [w * 0.22, h * 0.78]], {
+            ...baseOpts, seed: seed + 42, fill: undefined, strokeWidth: Math.max(2, el.strokeWidth),
+          });
+      result = {
+        paths: [
+          ...drawableToSpecs(box, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(mark, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'arrowUp':
+    case 'arrowDown':
+    case 'arrowLeft':
+    case 'arrowRight': {
+      let points: [number, number][];
+      if (el.type === 'arrowUp') {
+        points = [[w / 2, 0], [w, h * 0.42], [w * 0.68, h * 0.42], [w * 0.68, h], [w * 0.32, h], [w * 0.32, h * 0.42], [0, h * 0.42]];
+      } else if (el.type === 'arrowDown') {
+        points = [[w * 0.32, 0], [w * 0.68, 0], [w * 0.68, h * 0.58], [w, h * 0.58], [w / 2, h], [0, h * 0.58], [w * 0.32, h * 0.58]];
+      } else if (el.type === 'arrowLeft') {
+        points = [[0, h / 2], [w * 0.42, 0], [w * 0.42, h * 0.32], [w, h * 0.32], [w, h * 0.68], [w * 0.42, h * 0.68], [w * 0.42, h]];
+      } else {
+        points = [[w, h / 2], [w * 0.58, 0], [w * 0.58, h * 0.32], [0, h * 0.32], [0, h * 0.68], [w * 0.58, h * 0.68], [w * 0.58, h]];
+      }
+      const d = generator.polygon(points, baseOpts);
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'chevron': {
+      const d = generator.polygon(
+        [[0, 0], [w * 0.56, 0], [w, h / 2], [w * 0.56, h], [0, h], [w * 0.44, h / 2]],
+        baseOpts
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'cube': {
+      const d = generator.path(
+        `M ${w / 2} 0 L ${w} ${h * 0.25} L ${w} ${h * 0.75} L ${w / 2} ${h} L 0 ${h * 0.75} L 0 ${h * 0.25} Z M 0 ${h * 0.25} L ${w / 2} ${h * 0.5} L ${w} ${h * 0.25} M ${w / 2} ${h * 0.5} L ${w / 2} ${h}`,
+        baseOpts
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'actor': {
+      const head = generator.ellipse(w / 2, h * 0.2, Math.min(w * 0.28, h * 0.28), Math.min(w * 0.28, h * 0.28), {
+        ...baseOpts, seed: seed + 51, fill: undefined,
+      });
+      const body = generator.path(
+        `M ${w / 2} ${h * 0.34} L ${w / 2} ${h * 0.7} M ${w * 0.2} ${h * 0.48} L ${w * 0.8} ${h * 0.48} M ${w / 2} ${h * 0.7} L ${w * 0.22} ${h} M ${w / 2} ${h * 0.7} L ${w * 0.78} ${h}`,
+        { ...baseOpts, seed: seed + 52, fill: undefined }
+      );
+      result = {
+        paths: [
+          ...drawableToSpecs(head, stroke, el.strokeWidth, null, dashArray),
+          ...drawableToSpecs(body, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'doubleCircle': {
+      const outer = generator.ellipse(w / 2, h / 2, w, h, baseOpts);
+      const inner = generator.ellipse(w / 2, h / 2, w * 0.78, h * 0.78, {
+        ...baseOpts, seed: seed + 61, fill: undefined,
+      });
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(inner, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'card': {
+      const fold = Math.min(w * 0.24, h * 0.24);
+      const d = generator.path(
+        `M 0 0 L ${w - fold} 0 L ${w} ${fold} L ${w} ${h} L 0 ${h} Z M ${w - fold} 0 L ${w - fold} ${fold} L ${w} ${fold}`,
+        baseOpts
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'delay': {
+      const r = h / 2;
+      const d = generator.path(
+        `M 0 0 L ${w - r} 0 A ${r} ${r} 0 0 1 ${w - r} ${h} L 0 ${h} Z`,
+        baseOpts
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'forkJoin': {
+      const outer = generator.rectangle(0, h * 0.36, w, h * 0.28, baseOpts);
+      result = { paths: drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'multiDocument': {
+      const back = generator.rectangle(w * 0.16, 0, w * 0.76, h * 0.78, {
+        ...baseOpts, seed: seed + 71, fill: undefined,
+      });
+      const middle = generator.rectangle(w * 0.08, h * 0.1, w * 0.76, h * 0.78, {
+        ...baseOpts, seed: seed + 72, fill: undefined,
+      });
+      const front = generator.rectangle(0, h * 0.2, w * 0.76, h * 0.78, baseOpts);
+      result = {
+        paths: [
+          ...drawableToSpecs(back, stroke, el.strokeWidth, null, dashArray),
+          ...drawableToSpecs(middle, stroke, el.strokeWidth, null, dashArray),
+          ...drawableToSpecs(front, stroke, el.strokeWidth, fill, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'multiProcess': {
+      const outer = generator.rectangle(0, 0, w, h, baseOpts);
+      const left = generator.line(w * 0.14, 0, w * 0.14, h, { ...baseOpts, seed: seed + 81, fill: undefined });
+      const right = generator.line(w * 0.86, 0, w * 0.86, h, { ...baseOpts, seed: seed + 82, fill: undefined });
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(left, stroke, el.strokeWidth, null, dashArray),
+          ...drawableToSpecs(right, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'package': {
+      const d = generator.path(
+        `M 0 ${h * 0.22} L ${w * 0.28} ${h * 0.22} L ${w * 0.4} 0 L ${w} 0 L ${w} ${h} L 0 ${h} Z M ${w * 0.28} ${h * 0.22} L ${w * 0.4} ${h * 0.44} L ${w} ${h * 0.44}`,
+        baseOpts
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'component': {
+      const outer = generator.rectangle(w * 0.12, 0, w * 0.76, h, baseOpts);
+      const tabs = generator.path(
+        `M 0 ${h * 0.25} L ${w * 0.12} ${h * 0.25} L ${w * 0.12} ${h * 0.75} L 0 ${h * 0.75} Z M ${w * 0.88} ${h * 0.25} L ${w} ${h * 0.25} L ${w} ${h * 0.75} L ${w * 0.88} ${h * 0.75} Z`,
+        { ...baseOpts, seed: seed + 91, fill: undefined }
+      );
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(tabs, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'brace': {
+      const d = generator.path(
+        `M ${w * 0.72} 0 C ${w * 0.32} 0 ${w * 0.62} ${h * 0.4} ${w * 0.28} ${h / 2} C ${w * 0.62} ${h * 0.6} ${w * 0.32} ${h} ${w * 0.72} ${h}`,
+        { ...baseOpts, fill: undefined }
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, null, dashArray) };
+      break;
+    }
+    case 'phoneFrame':
+    case 'tabletFrame': {
+      const radius = Math.min(w * 0.1, h * 0.08);
+      const outer = generator.path(
+        `M ${radius} 0 H ${w - radius} Q ${w} 0 ${w} ${radius} V ${h - radius} Q ${w} ${h} ${w - radius} ${h} H ${radius} Q 0 ${h} 0 ${h - radius} V ${radius} Q 0 0 ${radius} 0 Z`,
+        baseOpts
+      );
+      const details = el.type === 'phoneFrame'
+        ? generator.path(
+            `M ${w * 0.38} ${h * 0.055} H ${w * 0.62} M ${w * 0.48} ${h * 0.93} H ${w * 0.52}`,
+            { ...baseOpts, seed: seed + 101, fill: undefined }
+          )
+        : generator.path(
+            `M ${w * 0.46} ${h * 0.045} H ${w * 0.54} M ${w * 0.48} ${h * 0.95} H ${w * 0.52}`,
+            { ...baseOpts, seed: seed + 102, fill: undefined }
+          );
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(details, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'browserFrame': {
+      const outer = generator.rectangle(0, 0, w, h, baseOpts);
+      const header = generator.path(
+        `M 0 ${h * 0.17} H ${w} M ${w * 0.2} ${h * 0.085} H ${w * 0.92}`,
+        { ...baseOpts, seed: seed + 111, fill: undefined }
+      );
+      const dots = [0.07, 0.12, 0.17].map((ratio, index) =>
+        generator.ellipse(w * ratio, h * 0.085, 5, 5, {
+          ...baseOpts, seed: seed + 112 + index, fill: undefined,
+        })
+      );
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(header, stroke, el.strokeWidth, null, dashArray),
+          ...dots.flatMap((dot) => drawableToSpecs(dot, stroke, el.strokeWidth, null, dashArray)),
+        ],
+      };
+      break;
+    }
+    case 'desktopFrame': {
+      const screen = generator.rectangle(0, 0, w, h * 0.72, baseOpts);
+      const stand = generator.path(
+        `M ${w / 2} ${h * 0.72} V ${h * 0.9} M ${w * 0.34} ${h * 0.9} H ${w * 0.66}`,
+        { ...baseOpts, seed: seed + 121, fill: undefined }
+      );
+      result = {
+        paths: [
+          ...drawableToSpecs(screen, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(stand, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'swimlane':
+    case 'verticalSwimlane': {
+      const outer = generator.rectangle(0, 0, w, h, baseOpts);
+      const divider = el.type === 'swimlane'
+        ? generator.line(w * 0.22, 0, w * 0.22, h, { ...baseOpts, seed: seed + 131, fill: undefined })
+        : generator.line(0, h * 0.22, w, h * 0.22, { ...baseOpts, seed: seed + 132, fill: undefined });
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(divider, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'boundary': {
+      const d = generator.rectangle(0, 0, w, h, { ...baseOpts, fill: undefined });
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, null, '8 6') };
+      break;
+    }
+    case 'wireButton':
+    case 'wireInput':
+    case 'wireDropdown':
+    case 'wireAlert':
+    case 'wireTextArea':
+    case 'wireModal':
+    case 'wireNavbar':
+    case 'wireTabs':
+    case 'wireCard': {
+      const outer = generator.rectangle(0, 0, w, h, baseOpts);
+      const detailsPath =
+        el.type === 'wireInput'
+          ? `M ${w * 0.08} ${h * 0.78} H ${w * 0.92}`
+          : el.type === 'wireDropdown'
+          ? `M ${w * 0.82} ${h * 0.42} L ${w * 0.9} ${h * 0.58} L ${w * 0.98} ${h * 0.42}`
+          : el.type === 'wireAlert'
+          ? `M ${w * 0.12} ${h * 0.28} V ${h * 0.58} M ${w * 0.12} ${h * 0.72} V ${h * 0.73}`
+          : el.type === 'wireTextArea'
+          ? `M ${w * 0.08} ${h * 0.24} H ${w * 0.92} M ${w * 0.08} ${h * 0.42} H ${w * 0.82} M ${w * 0.08} ${h * 0.6} H ${w * 0.9} M ${w * 0.08} ${h * 0.78} H ${w * 0.62}`
+          : el.type === 'wireModal'
+          ? `M 0 ${h * 0.2} H ${w} M ${w * 0.08} ${h * 0.4} H ${w * 0.92} M ${w * 0.08} ${h * 0.58} H ${w * 0.82} M ${w * 0.08} ${h * 0.76} H ${w * 0.88}`
+          : el.type === 'wireNavbar'
+          ? `M 0 ${h * 0.82} H ${w} M ${w * 0.2} 0 V ${h * 0.82} M ${w * 0.8} 0 V ${h * 0.82}`
+          : el.type === 'wireTabs'
+          ? `M 0 ${h * 0.28} H ${w} M ${w * 0.25} 0 V ${h * 0.28} M ${w * 0.5} 0 V ${h * 0.28} M ${w * 0.75} 0 V ${h * 0.28}`
+          : el.type === 'wireCard'
+          ? `M 0 ${h * 0.24} H ${w} M ${w * 0.08} ${h * 0.38} H ${w * 0.92} M ${w * 0.08} ${h * 0.52} H ${w * 0.78} M ${w * 0.08} ${h * 0.68} H ${w * 0.86}`
+          : '';
+      const details = detailsPath
+        ? generator.path(detailsPath, { ...baseOpts, seed: seed + 151, fill: undefined })
+        : null;
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray),
+          ...(details ? drawableToSpecs(details, stroke, el.strokeWidth, null, dashArray) : []),
+        ],
+      };
+      break;
+    }
+    case 'wireCheckbox': {
+      const box = generator.rectangle(0, 0, Math.min(w, h), Math.min(w, h), baseOpts);
+      const tick = generator.path(
+        `M ${w * 0.12} ${h * 0.52} L ${w * 0.28} ${h * 0.72} L ${w * 0.58} ${h * 0.24}`,
+        { ...baseOpts, seed: seed + 161, fill: undefined }
+      );
+      result = {
+        paths: [
+          ...drawableToSpecs(box, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(tick, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'wireRadio': {
+      const outer = generator.ellipse(Math.min(w, h) / 2, h / 2, Math.min(w, h) * 0.78, Math.min(w, h) * 0.78, baseOpts);
+      const inner = generator.ellipse(Math.min(w, h) / 2, h / 2, Math.min(w, h) * 0.34, Math.min(w, h) * 0.34, {
+        ...baseOpts, seed: seed + 162,
+      });
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(inner, stroke, el.strokeWidth, stroke, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'wireToggle': {
+      const r = h / 2;
+      const outer = generator.path(
+        `M ${r} 0 H ${w - r} A ${r} ${r} 0 0 1 ${w - r} ${h} H ${r} A ${r} ${r} 0 0 1 ${r} 0 Z`,
+        baseOpts
+      );
+      const knob = generator.ellipse(w - r, r, h * 0.72, h * 0.72, {
+        ...baseOpts, seed: seed + 163, fill: undefined,
+      });
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(knob, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'wireBadge': {
+      const r = h / 2;
+      const d = generator.path(
+        `M ${r} 0 H ${w - r} A ${r} ${r} 0 0 1 ${w - r} ${h} H ${r} A ${r} ${r} 0 0 1 ${r} 0 Z`,
+        baseOpts
+      );
+      result = { paths: drawableToSpecs(d, stroke, el.strokeWidth, fill, dashArray) };
+      break;
+    }
+    case 'wireProgress': {
+      const outer = generator.rectangle(0, 0, w, h, baseOpts);
+      const progress = generator.rectangle(w * 0.02, h * 0.12, w * 0.62, h * 0.76, {
+        ...baseOpts, seed: seed + 171,
+      });
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, null, dashArray),
+          ...drawableToSpecs(progress, stroke, 0, fill ?? stroke, undefined),
+        ],
+      };
+      break;
+    }
+    case 'wireAvatar': {
+      const head = generator.ellipse(w / 2, h * 0.3, w * 0.34, h * 0.34, {
+        ...baseOpts, seed: seed + 181, fill: undefined,
+      });
+      const shoulders = generator.path(
+        `M ${w * 0.16} ${h} C ${w * 0.16} ${h * 0.52} ${w * 0.84} ${h * 0.52} ${w * 0.84} ${h}`,
+        { ...baseOpts, seed: seed + 182, fill: undefined }
+      );
+      result = {
+        paths: [
+          ...drawableToSpecs(head, stroke, el.strokeWidth, null, dashArray),
+          ...drawableToSpecs(shoulders, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'wireImage': {
+      const outer = generator.rectangle(0, 0, w, h, baseOpts);
+      const imageMark = generator.path(
+        `M 0 ${h} L ${w * 0.42} ${h * 0.46} L ${w * 0.62} ${h * 0.68} L ${w * 0.78} ${h * 0.5} L ${w} ${h} M ${w * 0.18} ${h * 0.18} A ${Math.min(w, h) * 0.06} ${Math.min(w, h) * 0.06} 0 1 0 ${w * 0.3} ${h * 0.18}`,
+        { ...baseOpts, seed: seed + 183, fill: undefined }
+      );
+      result = {
+        paths: [
+          ...drawableToSpecs(outer, stroke, el.strokeWidth, fill, dashArray),
+          ...drawableToSpecs(imageMark, stroke, el.strokeWidth, null, dashArray),
+        ],
+      };
+      break;
+    }
+    case 'stepBadge': {
+      const diameter = Math.min(w, h);
+      const badge = generator.ellipse(w / 2, h / 2, diameter, diameter, baseOpts);
+      result = { paths: drawableToSpecs(badge, stroke, el.strokeWidth, fill, dashArray) };
       break;
     }
     case 'cylinder': {

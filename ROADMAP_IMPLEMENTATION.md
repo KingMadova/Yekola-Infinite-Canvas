@@ -1,0 +1,125 @@
+# Yekola — plan d'implémentation des évolutions
+
+Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés pendant l'audit de Koboyo et les priorités d'architecture déjà retenues pour Yekola. Les évolutions sont livrées par phases indépendantes sur la branche `fix/p0-canvas-safety`.
+
+## Principes non négociables
+
+- Une fonctionnalité n'est considérée comme terminée que si elle est utilisable dans le canvas, sérialisée dans IndexedDB/JSON, restaurée à l'import et rendue correctement dans les exports concernés.
+- Les documents existants restent compatibles : les nouveaux champs sont optionnels ou migrés avec une valeur par défaut.
+- Pas de dépendance à un backend pour les fonctions annoncées comme locales/offline.
+- Les bibliothèques d'icônes et ressources SVG doivent être utilisées dans les limites de leurs licences et autorisations. L'accord Koboyo a été annoncé par le propriétaire du projet ; avant l'intégration des assets, archiver et vérifier les conditions exactes (redistribution, modification, attribution, usage commercial, distribution de l'application et éventuelles restrictions).
+- Les modifications sont regroupées en commits lisibles. Les contrôles finaux (lint, build, tests et essais manuels) sont effectués après les phases, puis corrigés en une passe de stabilisation.
+
+## Phases
+
+### P0 — Performance et stabilité du canvas
+- [x] Culling des éléments hors écran avec marge de préchargement, en conservant les éléments sélectionnés/édités et la carte complète nécessaire aux liaisons.
+- [x] Préfiltrer le hit-testing par limites géométriques avant le test précis.
+- [x] Réduire les candidats de snapping avec l'index spatial uniforme.
+- [x] Tester la réutilisation du cache RoughJS et sa limite LRU ; vérifier visuellement l'invalidation pendant déplacement/redimensionnement reste à faire.
+- [x] Ajouter des tests de non-régression sur les ancres, les trajets de connecteurs, les limites et l'index spatial.
+- [ ] Mesurer les performances en navigateur sur 1 000 à 10 000 éléments réels (le test unitaire 1 000 éléments est ajouté).
+- [x] Préserver les waypoints lors du déplacement souris/clavier et du Alt+drag ; préserver les bindings internes lors de la duplication Alt+drag ; ajouter le pas clavier de 100 px avec Ctrl/Cmd+Shift+flèches.
+
+**Critère de sortie :** les tableaux denses restent manipulables, sans perte d'éléments, de connecteurs liés ou de sélection lors du pan/zoom.
+
+### P1 — Formes et barre d'outils contextuelle
+- [x] Étendre le catalogue de formes (parallélogramme, trapèze, hexagone, pentagone, octogone, cœur, croix, document, processus, entrée manuelle, composant, package, cube, acteur, délai, flèches, symboles UML, etc.).
+- [x] Enregistrer les nouvelles formes dans le registre et les rendre dans le canvas, la présentation et les exports.
+- [x] Ajouter des points d'ancrage polygonaux et des contours échantillonnés pour les formes étoile, cœur, nuage, cylindre, queue et bulle ; les autres contours courbes nécessitent encore une validation géométrique.
+- [x] Adapter la barre de propriétés au type : masquer les contrôles sans effet sur images, textes, icônes, connecteurs et embeds ; conserver les commandes dédiées aux connecteurs, tableaux et graphiques. La sélection multiple applique les propriétés au groupe sélectionné.
+- [x] Ajouter le menu contextuel sur le canvas et les éléments (édition, duplication, ordre des calques, suppression, création).
+
+**Critère de sortie :** chaque forme est dessinable, sélectionnable, redimensionnable, éditable, exportable et restaurable.
+
+### P2 — Connecteurs avancés
+- [x] Styles droit, coudé, courbe et multi-segments.
+- [x] Ajouter des waypoints, les poignées de déplacement et le positionnement des libellés le long du trajet.
+- [x] Flèches de début/fin, ligne simple, pointillée et libellés.
+- [ ] Ancrages fiables sur les formes, recalculés après déplacement, redimensionnement et rotation.
+- [x] Création rapide d'un nœud lié avec Tab et points d'ancrage cardinaux visibles au survol avec l'outil connecteur.
+
+**Critère de sortie :** le chemin affiché, le hit-testing, les poignées, l'édition, l'export SVG/PNG et les bindings utilisent la même géométrie.
+
+### P3 — Texte et propriétés précises
+- [x] Texte enrichi (gras, italique, souligné, barré, code) via un sous-ensemble Markdown sûr, sans HTML arbitraire ; rendu SVG et présentation.
+- [x] Alignement horizontal/vertical, padding, hauteur de ligne et espacement des lettres.
+- [x] Opacité, position X/Y, dimensions W/H, rotation et ordre des calques.
+- [x] Liens URL éditables et filtrés en HTTP(S) avant ouverture.
+- [x] Édition des textes de formes, blocs de texte et libellés de connecteurs ; tables/graphiques édités via TSV.
+
+**Critère de sortie :** les propriétés restent cohérentes après édition, duplication, undo/redo, sauvegarde, import et export.
+
+### P4 — Outils visuels et objets avancés
+- [x] Architecture de bibliothèque d'icônes extensible par adaptateurs ; activation du fournisseur Koboyo planifiée en P7 après vérification documentaire de l'accord.
+- [x] Tableaux SVG natifs, redimensionnables et éditables via un contenu TSV.
+- [x] Graphiques barres, lignes et secteurs avec données TSV modifiables et type sélectionnable.
+- [x] Frames téléphone/tablette/navigateur/desktop, swimlanes et frontière.
+- [x] Composants wireframe natifs (bouton, input, checkbox, radio, toggle, dropdown, carte, badge, progression, alerte, navbar, tabs, avatar, image placeholder, textarea, modal) et badge d'étape numéroté.
+- [x] Intégration web via iframe sandboxée, URL HTTP(S) validée, normalisation YouTube/Maps ; sites qui bloquent l'iframe et accès hors ligne restent dépendants du site.
+- [x] Sélection libre au lasso avec intersections de formes et de trajets de connecteurs ; raccourci Q.
+- [x] Gomme par glisser-déposer avec suppression groupée en une seule étape undo ; raccourci E et restauration par Échap.
+- [x] Import local d'images avec persistance Blob et export autonome (fonction existante, conservée).
+- [x] Commentaires locaux éditables, persistants, visibles en présentation et résolubles/rouvrables depuis le menu contextuel (raccourci C).
+- [x] Bibliothèque d'images du tableau courant avec recherche par nom, aperçu et réinsertion sans dupliquer le Blob (raccourci Shift+S).
+
+**Critère de sortie :** les objets avancés sont manipulables comme des éléments natifs et ne disparaissent pas lors d'un cycle sauvegarde/export/import.
+
+### P5 — Diagram-as-Code complet
+- [x] Syntaxe détaillée documentée dans `docs/DIAGRAM_AS_CODE.md` ; diagnostics avec numéros de ligne, erreurs de blocs non terminés et avertissements sur les champs invalides.
+- [x] Flowchart, séquence, ERD, classes/UML, BPMN, mindmap, wireframe, organigramme et machine à états (compilation existante, alias sémantiques ajoutés).
+- [x] Graphiques barres/lignes/secteurs alimentés par des lignes label/valeur et compilés en objets éditables.
+- [x] Attributs de formes, couleurs, remplissage, typographie et icônes autorisées.
+- [x] Mise à jour ciblée d'un groupe de diagramme sans remplacer les autres éléments.
+- [x] Sérialisation flowchart existante et aller-retour chart DSL ; sérialisation complète des autres types encore à faire.
+
+**Critère de sortie :** compiler, modifier dans le canvas, resynchroniser le code et recompiler ne détruit pas les éléments hors du groupe.
+
+### P6 — Édition structurée des tableaux/graphiques, présentation, PWA et finition
+- [x] Navigation clavier, raccourcis de groupe et de texte, clic droit/drag pan et aide actualisée.
+- [x] Bibliothèque « Mes tableaux de travail » : créer, rouvrir, renommer, dupliquer et supprimer des tableaux sauvegardés localement dans IndexedDB ; autosauvegarde du tableau actif et restauration du dernier tableau ouvert au prochain lancement.
+- [x] Renforcer la bibliothèque de travail : recherche par nom, tri par modification/nom/nombre d'éléments, aperçu miniature du contenu et confirmation avant suppression. Les erreurs de sauvegarde sont désormais expliquées (quota, accès bloqué, base indisponible) et un avertissement signale une utilisation estimée du stockage navigateur à partir de 80 %. La bibliothèque reste distincte des imports et exports PDF/PNG/SVG/JSON.
+- [x] Mode présentation existant, avec rendu des tables, graphiques et embeds ajouté.
+- [x] Fiabiliser l'ouverture/fermeture des panneaux contextuels : le panneau de typographie se ferme après une sélection sur le canvas et ne s'ouvre que par clic sur son bouton.
+- [x] Remplacer l'édition TSV brute des tableaux par un éditeur structuré en grille : cellules directement éditables, ajout/suppression de lignes et colonnes, navigation clavier, collage multi-cellules et aperçu fidèle au canvas.
+- [x] Différencier visuellement les tableaux : style d'en-tête, bordures, alignement, palette d'en-tête et densité sont configurables ; les styles fins par cellule et la largeur individuelle des colonnes restent à compléter.
+- [x] Améliorer l'éditeur de graphiques : grille de données, ajout/suppression de séries et catégories, validation explicite et aperçu en direct.
+- [x] Donner aux graphiques des présentations distinctes selon le type, avec séries multiples (barres/lignes/aires), axes, légende et couleurs configurables ; les graduations et axes avancés restent à affiner.
+- [x] Éviter les pertes silencieuses de données : signaler les valeurs non numériques, les cellules incomplètes et les valeurs incompatibles avec un graphique en secteurs.
+- [x] Reproduire le flux de l'outil Koboyo G : un sélecteur flottant en grille 3×3, accessible au raccourci `G`, avec un tableau et huit modèles de graphiques (barres, lignes, aires, dispersion, secteurs, anneau, radar et quadrants).
+- [x] Permettre le placement par clic-glisser avec dimensions libres, et conserver le placement centré à dimensions par défaut au simple clic.
+- [x] Ajouter les rendus natifs aire, dispersion XY, anneau, radar et quadrants ; partager le même composant SVG entre le canvas et le mode présentation.
+- [x] Adapter l'éditeur de données aux graphiques XY (colonnes numériques X/Y), aux radars (minimum trois dimensions) et aux graphiques circulaires (somme strictement positive).
+- [x] Préserver les nouveaux types de graphiques lors de l'import JSON et inclure des tests de validation et de restauration.
+- [ ] Garantir l'édition et le rendu cohérents des tableaux/graphiques après sauvegarde, duplication, undo/redo, import/export JSON, SVG/PNG et mode présentation.
+- [ ] Thèmes, grilles, responsive et accessibilité des contrôles.
+- [ ] Vérification manuelle offline après installation, mise à jour du cache Service Worker et restauration après fermeture.
+- [x] Le Service Worker exige la mise en cache du shell `/`, prépare les ressources statiques locales rencontrées au chargement et expose l'état de préparation du cache hors ligne.
+- [ ] Exports PNG/SVG/JSON et import testés sur les nouveaux types d'objets.
+- [ ] Passe finale lint, TypeScript, build, tests automatisés et scénario manuel de bout en bout.
+
+**Critère de sortie :** les panneaux contextuels ne masquent plus le canvas ; tableaux et graphiques disposent d'une édition structurée et d'une identité visuelle propre à leur type ; l'utilisateur peut retrouver et rouvrir un ancien tableau depuis « Mes tableaux de travail » sans passer par un import ou un export ; parcours complet création → édition → autosauvegarde locale → fermeture → restauration → export validé, en ligne et hors ligne pour les fonctions locales.
+
+### P7 — Bibliothèque Koboyo, icônes et SVG
+- [ ] Vérifier et archiver l'accord Koboyo ainsi que ses limites : usage dans Yekola, redistribution des assets, modification, attribution, usage commercial et distribution publique/privée.
+- [ ] Activer l'adaptateur Koboyo sans casser les documents existants ni le fournisseur Lucide.
+- [ ] Intégrer l'index local des icônes, catégories, recherche, filtres et favoris ; prévoir une navigation performante du catalogue.
+- [ ] Choisir une stratégie de packaging adaptée au volume du catalogue : index léger, modules/SVG locaux chargés à la demande, découpage et cache PWA ; aucune dépendance CDN au rendu.
+- [ ] Gérer les SVG comme des ressources vectorielles sûres : validation/sanitisation, dimensions/viewBox, couleurs, styles, aperçu et erreurs de parsing.
+- [ ] Permettre l'insertion, le déplacement, le redimensionnement, la rotation et la recoloration lorsque le SVG le permet.
+- [ ] Garantir le cycle complet : sauvegarde IndexedDB, duplication, import/export JSON, rendu SVG/PNG, présentation et restauration hors ligne.
+- [ ] Ajouter des tests sur la compatibilité des anciens éléments Lucide, les identifiants Koboyo, les SVG invalides et les exports.
+
+**Critère de sortie :** les icônes Koboyo et SVG importés restent nets, éditables et disponibles hors ligne, sans régression sur les tableaux existants ni dépassement des droits accordés.
+
+## État des livraisons
+
+- Base : branche `fix/p0-canvas-safety`.
+- Icônes : architecture multi-fournisseur préparée ; accord Koboyo annoncé par le propriétaire du projet, intégration complète planifiée en P7 après vérification de son périmètre.
+- P0 : culling viewport + marge, index spatial uniforme pour culling/hit-testing/snapping, tests LRU RoughJS et requête spatiale 1k éléments ; waypoints préservés au drag et au nudge, bindings internes conservés à la duplication ; benchmark navigateur 1k–10k et vérification visuelle des gestes encore nécessaires.
+- P1 : catalogue de formes étendu, registre, menu contextuel et barre de propriétés filtrée selon le type livrés ; ancres échantillonnées ajoutées pour plusieurs contours courbes, d'autres formes organiques restent à valider.
+- P2 : connecteurs courbes et multi-points, insertion/déplacement de waypoints, midpoint de libellé, flèches début/fin et prévisualisation des ancres cardinales au survol ; validation complète des contours après resize/rotation encore à faire.
+- P3 : Markdown inline sûr, styles de texte, alignements, marges, espacement, opacité, géométrie et URL HTTP(S) ; champs conservés à l'import JSON.
+- P4 : tableaux, graphiques, frames appareils/navigateur, swimlanes, composants wireframe, sélection au lasso, gomme, commentaires locaux, bibliothèque d'images réutilisables et aperçu web sandboxé ajoutés ; le contenu iframe n'est pas garanti hors ligne.
+- P5 : référence DSL détaillée, diagnostics ligne par ligne, validation des blocs, alias BPMN/state-machine/wireframe, compilation chart vers objet éditable et sérialisation chart/flowchart ; synchronisation ciblée des groupes conservée. Aller-retour multi-types reste incomplet.
+- P6 : éditeur structuré en grille, collage TSV multi-cellules, validation des données, styles de tableaux et graphiques multi-séries livrés. Le sélecteur G reprend les neuf modèles de Koboyo ; huit types de graphiques sont rendus dans le canvas et la présentation, avec données XY pour dispersion/quadrants et import JSON compatible. La bibliothèque de travail propose recherche, tri, miniatures et confirmation de suppression. Les erreurs de sauvegarde sont maintenant qualifiées et l'utilisation du quota navigateur est surveillée à titre indicatif. Restent les finitions visuelles des tableaux/graphiques, les essais réels de déconnexion/restauration et les validations manuelles finales.

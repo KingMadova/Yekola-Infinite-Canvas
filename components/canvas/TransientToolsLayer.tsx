@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { THEME_TOKENS, ThemeMode, ViewportState } from '@/lib/types';
+import { Point, THEME_TOKENS, ThemeMode, ViewportState } from '@/lib/types';
 
 export interface LaserPoint {
   x: number;
@@ -11,6 +11,7 @@ export interface LaserPoint {
 
 interface TransientToolsLayerProps {
   marqueeBox: { x: number; y: number; width: number; height: number } | null;
+  lassoPoints: Point[];
   laserState: { trail: LaserPoint[]; now: number };
   theme: ThemeMode;
   zoom: ViewportState['zoom'];
@@ -18,6 +19,7 @@ interface TransientToolsLayerProps {
 
 export const TransientToolsLayer = React.memo(function TransientToolsLayer({
   marqueeBox,
+  lassoPoints,
   laserState,
   theme,
   zoom,
@@ -35,6 +37,18 @@ export const TransientToolsLayer = React.memo(function TransientToolsLayer({
           fill={`${tokens.selection}1A`}
           stroke={tokens.selection}
           strokeWidth={1.25 / zoom}
+        />
+      )}
+
+      {lassoPoints.length > 1 && (
+        <polygon
+          data-lasso-preview="true"
+          points={lassoPoints.map((point) => `${point.x},${point.y}`).join(' ')}
+          fill={`${tokens.selection}18`}
+          stroke={tokens.selection}
+          strokeWidth={1.5 / zoom}
+          strokeDasharray={`${5 / zoom} ${4 / zoom}`}
+          strokeLinejoin="round"
         />
       )}
 
