@@ -75,15 +75,22 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 
 **Critère de sortie :** compiler, modifier dans le canvas, resynchroniser le code et recompiler ne détruit pas les éléments hors du groupe.
 
-### P6 — Présentation, raccourcis, PWA et finition
+### P6 — Édition structurée des tableaux/graphiques, présentation, PWA et finition
 - [x] Navigation clavier, raccourcis de groupe et de texte, clic droit/drag pan et aide actualisée.
 - [x] Mode présentation existant, avec rendu des tables, graphiques et embeds ajouté.
+- [ ] Fiabiliser l'ouverture/fermeture des panneaux contextuels : un panneau de typographie ne doit jamais rester affiché après une sélection sur le canvas ; ouverture uniquement par clic sur son bouton.
+- [ ] Remplacer l'édition TSV brute des tableaux par un éditeur structuré en grille : cellules directement éditables, ajout/suppression de lignes et colonnes, navigation clavier, collage multi-cellules et aperçu fidèle au canvas.
+- [ ] Différencier visuellement les tableaux : style d'en-tête, lignes alternées, bordures, alignement et largeur des colonnes, styles de cellules et options de densité.
+- [ ] Améliorer l'éditeur de graphiques : grille de données dédiée (libellés/valeurs), ajout/suppression de séries ou catégories, validation explicite des valeurs et aperçu en direct.
+- [ ] Donner aux graphiques des présentations réellement distinctes selon le type : barres, lignes et secteurs, avec axes, graduations, légende, étiquettes et couleurs configurables lorsque pertinentes.
+- [ ] Éviter les pertes silencieuses de données : signaler les valeurs non numériques, les cellules incomplètes et les valeurs incompatibles avec un graphique en secteurs.
+- [ ] Garantir l'édition et le rendu cohérents des tableaux/graphiques après sauvegarde, duplication, undo/redo, import/export JSON, SVG/PNG et mode présentation.
 - [ ] Thèmes, grilles, responsive et accessibilité des contrôles.
 - [ ] Vérification offline, mise à jour du cache Service Worker et restauration après fermeture.
 - [ ] Exports PNG/SVG/JSON et import testés sur les nouveaux types d'objets.
 - [ ] Passe finale lint, TypeScript, build, tests automatisés et scénario manuel de bout en bout.
 
-**Critère de sortie :** parcours complet création → édition → sauvegarde → fermeture → restauration → export, en ligne et hors ligne pour les fonctions locales.
+**Critère de sortie :** les panneaux contextuels ne masquent plus le canvas ; tableaux et graphiques disposent d'une édition structurée et d'une identité visuelle propre à leur type ; parcours complet création → édition → sauvegarde → fermeture → restauration → export validé, en ligne et hors ligne pour les fonctions locales.
 
 ### P7 — Bibliothèque Koboyo, icônes et SVG
 - [ ] Vérifier et archiver l'accord Koboyo ainsi que ses limites : usage dans Yekola, redistribution des assets, modification, attribution, usage commercial et distribution publique/privée.
