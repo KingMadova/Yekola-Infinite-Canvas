@@ -106,7 +106,10 @@ export function TableChartsMenu({
               title={`${template.label} — ${template.description}`}
               aria-label={`Créer : ${template.label}`}
               aria-pressed={selected}
-              onClick={template.id === 'table' ? onChooseTable : () => onChooseChart(template.id)}
+              onClick={() => {
+                if (template.id === 'table') onChooseTable();
+                else onChooseChart(template.id);
+              }}
               className={`flex min-h-[76px] flex-col items-center justify-center gap-1 rounded-lg border p-2 text-center transition-colors ${selected ? 'border-[#4DABF7] bg-[#4DABF7]/10 text-[#2563EB] dark:text-[#74C0FC]' : dark ? 'border-white/10 hover:bg-white/[0.07]' : 'border-black/10 hover:bg-slate-50'}`}
             >
               <TemplatePreview id={template.id} />
