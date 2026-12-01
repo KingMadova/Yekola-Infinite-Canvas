@@ -1682,9 +1682,27 @@ export default function FloatingToolbars({
                 )}
 
 remove duplicate embed field                {primarySelected.type === 'table' && (
-                  <p className="text-[10px] opacity-55">
-                    Double-clique sur le tableau pour modifier son contenu : une ligne par rangée, les cellules séparées par une tabulation.
-                  </p>
+                  <div>
+                    <p className="text-xs font-medium mb-1.5 opacity-70">Style du tableau</p>
+                    <div className="grid grid-cols-2 gap-1">
+                      {([
+                        ['grid', 'Grille'],
+                        ['striped', 'Zébré'],
+                        ['minimal', 'Minimal'],
+                        ['bold', 'En-tête fort'],
+                      ] as const).map(([style, label]) => (
+                        <button
+                          key={style}
+                          type="button"
+                          onClick={() => onUpdateSelectedStyle({ tableStyle: style })}
+                          className={`koboyo-btn py-1.5 text-xs ${(primarySelected.tableStyle ?? 'grid') === style ? toolBtnActive : toolBtnIdle}`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[10px] opacity-55 mt-1">Double-clique sur le tableau pour modifier les cellules.</p>
+                  </div>
                 )}
 
                 {primarySelected.type === 'chart' && (
@@ -1702,7 +1720,25 @@ remove duplicate embed field                {primarySelected.type === 'table' &&
                         </button>
                       ))}
                     </div>
-                    <p className="text-[10px] opacity-55 mt-1">Double-clique sur le graphique pour modifier les données (libellé puis valeur, séparés par une tabulation).</p>
+                    <p className="text-xs font-medium mb-1.5 mt-3 opacity-70">Palette de couleurs</p>
+                    <div className="grid grid-cols-4 gap-1">
+                      {([
+                        ['vivid', 'Vive'],
+                        ['ocean', 'Océan'],
+                        ['earth', 'Terre'],
+                        ['mono', 'Mono'],
+                      ] as const).map(([palette, label]) => (
+                        <button
+                          key={palette}
+                          type="button"
+                          onClick={() => onUpdateSelectedStyle({ chartPalette: palette })}
+                          className={`koboyo-btn py-1.5 text-xs ${(primarySelected.chartPalette ?? 'vivid') === palette ? toolBtnActive : toolBtnIdle}`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[10px] opacity-55 mt-1">Double-clique sur le graphique pour ouvrir la grille de données.</p>
                   </div>
                 )}
 
