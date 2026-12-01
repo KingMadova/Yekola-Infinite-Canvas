@@ -45,6 +45,12 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
     [chartKind, isChart, normalizedRows]
   );
 
+  const chartOptions = useMemo<Partial<CanvasElement>>(() => isChart ? {
+    chartSeriesNames: normalizedRows[0]?.slice(1).map((_, index) => seriesNames[index]?.trim() || `Série ${index + 1}`),
+    chartSeriesColors: normalizedRows[0]?.slice(1).map((_, index) => seriesColors[index] || ''),
+    chartXAxisLabel, chartYAxisLabel, chartShowLegend,
+  } : {}, [isChart, normalizedRows, seriesNames, seriesColors, chartXAxisLabel, chartYAxisLabel, chartShowLegend]);
+
   useEffect(() => {
     firstInputRef.current?.focus();
   }, []);
@@ -119,11 +125,7 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
     ? 'border-white/15 bg-[#22252d] text-white placeholder:text-white/35'
     : 'border-black/15 bg-white text-[#1f2937] placeholder:text-black/35';
 
-  const chartOptions = useMemo<Partial<CanvasElement>>(() => isChart ? {
-    chartSeriesNames: normalizedRows[0]?.slice(1).map((_, index) => seriesNames[index]?.trim() || `Série ${index + 1}`),
-    chartSeriesColors: normalizedRows[0]?.slice(1).map((_, index) => seriesColors[index] || ''),
-    chartXAxisLabel, chartYAxisLabel, chartShowLegend,
-  } : {}, [isChart, normalizedRows, seriesNames, seriesColors, chartXAxisLabel, chartYAxisLabel, chartShowLegend]);
+
 
   const commit = () => {
     if (chartErrors.length > 0 || normalizedRows.length === 0) return;
