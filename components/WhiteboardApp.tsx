@@ -35,6 +35,7 @@ import {
   deleteBoard,
   duplicateBoard,
   getBoard,
+  getStorageErrorMessage,
   hydrateBoardAssets,
   listBoards,
   loadUIPreferences,
@@ -99,6 +100,8 @@ function WhiteboardWorkspace() {
   const [boards, setBoards] = useState<BoardRecord[]>([]);
   const [activeBoard, setActiveBoard] = useState<BoardRecord | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
+  const [saveErrorMessage, setSaveErrorMessage] = useState<string | null>(null);
+  const [storageUsagePercent, setStorageUsagePercent] = useState<number | null>(null);
 
   const [history, setHistory] = useState<{ past: CanvasElement[][]; future: CanvasElement[][] }>({
     past: [],
@@ -122,6 +125,22 @@ function WhiteboardWorkspace() {
   const isOnline = useOnlineStatus();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const { updateAvailable, applyUpdate } = useServiceWorker();
+
+  const refreshStorageEstimate = useCallback(async () => {
+    if (typeof navigator === 'undefined' || !navigator.storage?.estimate) return;
+    try {
+      const estimate = await navigator.storage.estimate();
+      if (typeof estimate.usage === 'number' && typeof estimate.quota === 'number' && estimate.quota > 0) {
+        setStorageUsagePercent(Math.min(100, Math.round((estimate.usage / estimate.quota) * 100)));
+      }
+    } catch {
+      // Storage estimates are advisory and may be unavailable in restricted contexts.
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshStorageEstimate();
+  }, [refreshStorageEstimate]);
 
   const activeBoardRef = useRef<BoardRecord | null>(activeBoard);
   useEffect(() => {
@@ -232,10 +251,11 @@ function WhiteboardWorkspace() {
       const updatedList = await listBoards();
       setBoards(updatedList);
       setSaveStatus('saved');
-    } catch {
+    } catch (error) {
+      setSaveErrorMessage(getStorageErrorMessage(error));
       setSaveStatus('error');
     }
-  }, []);
+  }, [refreshStorageEstimate]);
 
   const scheduleBoardSave = useCallback((nextBoard: BoardRecord) => {
     isDirtyRef.current = true;
@@ -253,13 +273,16 @@ function WhiteboardWorkspace() {
         .then(async () => {
           const updatedList = await listBoards();
           setBoards(updatedList);
+          setSaveErrorMessage(null);
           setSaveStatus('saved');
+          void refreshStorageEstimate();
         })
-        .catch(() => {
+        .catch((error: unknown) => {
+          setSaveErrorMessage(getStorageErrorMessage(error));
           setSaveStatus('error');
         });
     }, 450);
-  }, []);
+  }, [refreshStorageEstimate]);
 
   // Flush pending IndexedDB write if user backgrounds or closes tab
   useEffect(() => {
@@ -1199,6 +1222,8 @@ function WhiteboardWorkspace() {
         selectedElements={selectedElements}
         codeOpen={codeOpen}
         saveStatus={saveStatus}
+        saveErrorMessage={saveErrorMessage}
+        storageUsagePercent={storageUsagePercent}
         isOnline={isOnline}
         presentationOpen={presentOpen}
         boardsCount={boards.length}
