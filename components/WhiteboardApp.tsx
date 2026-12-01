@@ -126,21 +126,33 @@ function WhiteboardWorkspace() {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const { updateAvailable, applyUpdate } = useServiceWorker();
 
-  const refreshStorageEstimate = useCallback(async () => {
-    if (typeof navigator === 'undefined' || !navigator.storage?.estimate) return;
+  const readStorageUsagePercent = useCallback(async (): Promise<number | null> => {
+    if (typeof navigator === 'undefined' || !navigator.storage?.estimate) return null;
     try {
       const estimate = await navigator.storage.estimate();
       if (typeof estimate.usage === 'number' && typeof estimate.quota === 'number' && estimate.quota > 0) {
-        setStorageUsagePercent(Math.min(100, Math.round((estimate.usage / estimate.quota) * 100)));
+        return Math.min(100, Math.round((estimate.usage / estimate.quota) * 100));
       }
     } catch {
       // Storage estimates are advisory and may be unavailable in restricted contexts.
     }
+    return null;
   }, []);
 
+  const refreshStorageEstimate = useCallback(async () => {
+    const usagePercent = await readStorageUsagePercent();
+    if (usagePercent !== null) setStorageUsagePercent(usagePercent);
+  }, [readStorageUsagePercent]);
+
   useEffect(() => {
-    void refreshStorageEstimate();
-  }, [refreshStorageEstimate]);
+    let cancelled = false;
+    void readStorageUsagePercent().then((usagePercent) => {
+      if (!cancelled && usagePercent !== null) setStorageUsagePercent(usagePercent);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [readStorageUsagePercent]);
 
   const activeBoardRef = useRef<BoardRecord | null>(activeBoard);
   useEffect(() => {
