@@ -403,25 +403,6 @@ export async function saveImageBlobAsset(
   return { assetId, objectUrl };
 }
 
-export async function replaceImageBlobAsset(
-  boardId: string,
-  assetId: string,
-  blob: Blob
-): Promise<{ objectUrl: string }> {
-  const asset = await db.assets.get(assetId);
-  if (!asset || asset.boardId !== boardId) {
-    throw new Error('Image asset not found in the active board');
-  }
-
-  await db.assets.put({
-    ...asset,
-    mimeType: blob.type || asset.mimeType || 'image/png',
-    blob,
-  });
-
-  return { objectUrl: URL.createObjectURL(blob) };
-}
-
 export async function hydrateBoardAssets(
   board: BoardRecord
 ): Promise<{ elements: CanvasElement[]; createdUrls: string[] }> {
