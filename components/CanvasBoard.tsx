@@ -1297,8 +1297,10 @@ export default function CanvasBoard({
       if (state.mode === 'createShape') {
         const x = Math.min(state.startWorld.x, worldPt.x);
         const y = Math.min(state.startWorld.y, worldPt.y);
-        const width = Math.max(8, Math.abs(worldPt.x - state.startWorld.x));
-        const height = Math.max(8, Math.abs(worldPt.y - state.startWorld.y));
+        const creatingElement = elementsRef.current.find((element) => element.id === state.elementId);
+        const isStructuredElement = creatingElement?.type === 'table' || creatingElement?.type === 'chart';
+        const width = Math.max(isStructuredElement ? 160 : 8, Math.abs(worldPt.x - state.startWorld.x));
+        const height = Math.max(isStructuredElement ? 120 : 8, Math.abs(worldPt.y - state.startWorld.y));
         const next = elementsRef.current.map((el) =>
           el.id === state.elementId ? { ...el, x, y, width, height } : el
         );
