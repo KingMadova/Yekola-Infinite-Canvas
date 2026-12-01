@@ -7,7 +7,7 @@ Yekola uses a provider-based icon architecture. Canvas elements store a stable p
 | Provider | Status | Notes |
 | --- | --- | --- |
 | `lucide` | Enabled | Existing bundled Lucide catalog; works offline with the app bundle |
-| `koboyo` | Pending authorization | Provider slot only. No Koboyo icon assets or package are bundled |
+| `koboyo` | Planned for P7 | Provider slot only. The project owner reports that permission has been obtained; exact terms must be archived and checked before assets are bundled |
 
 ## Provider contract
 
@@ -42,6 +42,6 @@ A production provider must resolve every icon from local app assets. Do not load
 
 ## Koboyo activation gate
 
-The Koboyo adapter is intentionally not registered and its picker entry is disabled. Before enabling it, obtain written permission that explicitly covers integration in Yekola as a private/offline canvas, whiteboard, diagramming and presentation application. Repository visibility or a personal, offline deployment does not itself change the source license terms.
+The project owner reports that an agreement has been obtained. Before copying or bundling assets, archive the agreement and verify that it explicitly covers the intended Yekola use and distribution model, including redistribution of SVG files, modification, attribution, commercial use, and public/private application distribution. Do not assume that permission for one deployment mode automatically covers another.
 
-Once permission is granted, implement the adapter using the same provider contract. Do not copy or bundle the Koboyo catalog before that authorization is in place.
+P7 will implement the adapter using the same provider contract only within the verified scope. The picker remains disabled until that check is complete.
