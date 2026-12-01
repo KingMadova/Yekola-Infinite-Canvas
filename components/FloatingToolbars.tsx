@@ -404,7 +404,10 @@ export default function FloatingToolbars({
       setActiveStylePopover(null);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setActiveStylePopover(null);
+      if (event.key === 'Escape') {
+        setActiveStylePopover(null);
+        setTableChartsOpen(false);
+      }
     };
     window.addEventListener('pointerdown', closeStylePopover);
     window.addEventListener('keydown', closeOnEscape);
