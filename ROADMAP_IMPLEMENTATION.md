@@ -93,7 +93,8 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - [x] Préserver les nouveaux types de graphiques lors de l'import JSON et inclure des tests de validation et de restauration.
 - [ ] Garantir l'édition et le rendu cohérents des tableaux/graphiques après sauvegarde, duplication, undo/redo, import/export JSON, SVG/PNG et mode présentation.
 - [ ] Thèmes, grilles, responsive et accessibilité des contrôles.
-- [ ] Vérification offline, mise à jour du cache Service Worker et restauration après fermeture.
+- [ ] Vérification manuelle offline après installation, mise à jour du cache Service Worker et restauration après fermeture.
+- [x] Le Service Worker exige la mise en cache du shell `/`, prépare les ressources statiques locales rencontrées au chargement et expose l'état de préparation du cache hors ligne.
 - [ ] Exports PNG/SVG/JSON et import testés sur les nouveaux types d'objets.
 - [ ] Passe finale lint, TypeScript, build, tests automatisés et scénario manuel de bout en bout.
 
@@ -121,4 +122,4 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - P3 : Markdown inline sûr, styles de texte, alignements, marges, espacement, opacité, géométrie et URL HTTP(S) ; champs conservés à l'import JSON.
 - P4 : tableaux, graphiques, frames appareils/navigateur, swimlanes, composants wireframe, sélection au lasso, gomme, commentaires locaux, bibliothèque d'images réutilisables et aperçu web sandboxé ajoutés ; le contenu iframe n'est pas garanti hors ligne.
 - P5 : référence DSL détaillée, diagnostics ligne par ligne, validation des blocs, alias BPMN/state-machine/wireframe, compilation chart vers objet éditable et sérialisation chart/flowchart ; synchronisation ciblée des groupes conservée. Aller-retour multi-types reste incomplet.
-- P6 : éditeur structuré en grille, collage TSV multi-cellules, validation des données, styles de tableaux et graphiques multi-séries livrés. Le sélecteur G reprend les neuf modèles de Koboyo ; huit types de graphiques sont rendus dans le canvas et la présentation, avec données XY pour dispersion/quadrants et import JSON compatible. La bibliothèque de travail propose recherche, tri, miniatures et confirmation de suppression. Les erreurs de sauvegarde sont maintenant qualifiées et l'utilisation du quota navigateur est surveillée à titre indicatif. Restent les finitions visuelles des tableaux/graphiques, la PWA/offline et les essais manuels finaux.
+- P6 : éditeur structuré en grille, collage TSV multi-cellules, validation des données, styles de tableaux et graphiques multi-séries livrés. Le sélecteur G reprend les neuf modèles de Koboyo ; huit types de graphiques sont rendus dans le canvas et la présentation, avec données XY pour dispersion/quadrants et import JSON compatible. La bibliothèque de travail propose recherche, tri, miniatures et confirmation de suppression. Les erreurs de sauvegarde sont maintenant qualifiées et l'utilisation du quota navigateur est surveillée à titre indicatif. Restent les finitions visuelles des tableaux/graphiques, les essais réels de déconnexion/restauration et les validations manuelles finales.
