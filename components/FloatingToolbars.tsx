@@ -1681,7 +1681,7 @@ export default function FloatingToolbars({
                   </div>
                 )}
 
-remove duplicate embed field                {primarySelected.type === 'table' && (
+{primarySelected.type === 'table' && (
                   <div>
                     <p className="text-xs font-medium mb-1.5 opacity-70">Style du tableau</p>
                     <div className="grid grid-cols-2 gap-1">
