@@ -101,21 +101,12 @@ export function ChartRenderer({ element, theme }: ChartRendererProps) {
             <text x={plot.x - 6} y={y} textAnchor="end" dominantBaseline="middle" fontSize={8} fill={stroke} opacity={0.7}>{Math.round(maxSeriesValue * (1 - step / 4))}</text>
           </g>;
         })}
-        {kind === 'bar' ? data.map((item, categoryIndex) => item.seriesValues.map((value, seriesIndex) => {
+        {kind === 'bar' && data.map((item, categoryIndex) => item.seriesValues.map((value, seriesIndex) => {
           const groupWidth = categorySlot * 0.78;
           const barWidth = groupWidth / seriesCount;
           const height = (value / maxSeriesValue) * plot.height;
           return <rect key={`${categoryIndex}-${seriesIndex}`} x={plot.x + categoryIndex * categorySlot + (categorySlot - groupWidth) / 2 + seriesIndex * barWidth} y={plot.y + plot.height - height} width={Math.max(2, barWidth - 2)} height={height} rx={2} fill={seriesColor(seriesIndex)} />;
-        })) : data.map((item, categoryIndex) => {
-          const points = item.seriesValues.map((value, seriesIndex) => ({
-            x: plot.x + (data.length <= 1 ? plot.width / 2 : (plot.width * categoryIndex) / (data.length - 1)),
-            y: plot.y + plot.height - (value / maxSeriesValue) * plot.height,
-            color: seriesColor(seriesIndex),
-          }));
-          return <g key={categoryIndex}>
-            {kind === 'area' && points.length > 1 && <path d={`M ${points[0].x} ${plot.y + plot.height} L ${points.map((point) => `${point.x} ${point.y}`).join(' L ')} L ${points[points.length - 1].x} ${plot.y + plot.height} Z`} fill={seriesColor(categoryIndex)} fillOpacity={0.12} />}
-          </g>;
-        })}
+        }))}
         {Array.from({ length: seriesCount }, (_, seriesIndex) => {
           const points = data.map((item, categoryIndex) => ({
             x: plot.x + (data.length <= 1 ? plot.width / 2 : (plot.width * categoryIndex) / (data.length - 1)),
