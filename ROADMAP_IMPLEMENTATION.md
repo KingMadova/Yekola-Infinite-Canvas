@@ -86,6 +86,11 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - [ ] Améliorer l'éditeur de graphiques : grille de données dédiée (libellés/valeurs), ajout/suppression de séries ou catégories, validation explicite des valeurs et aperçu en direct.
 - [ ] Donner aux graphiques des présentations réellement distinctes selon le type : barres, lignes et secteurs, avec axes, graduations, légende, étiquettes et couleurs configurables lorsque pertinentes.
 - [x] Éviter les pertes silencieuses de données : signaler les valeurs non numériques, les cellules incomplètes et les valeurs incompatibles avec un graphique en secteurs.
+- [x] Reproduire le flux de l'outil Koboyo G : un sélecteur flottant en grille 3×3, accessible au raccourci `G`, avec un tableau et huit modèles de graphiques (barres, lignes, aires, dispersion, secteurs, anneau, radar et quadrants).
+- [x] Permettre le placement par clic-glisser avec dimensions libres, et conserver le placement centré à dimensions par défaut au simple clic.
+- [x] Ajouter les rendus natifs aire, dispersion XY, anneau, radar et quadrants ; partager le même composant SVG entre le canvas et le mode présentation.
+- [x] Adapter l'éditeur de données aux graphiques XY (colonnes numériques X/Y), aux radars (minimum trois dimensions) et aux graphiques circulaires (somme strictement positive).
+- [x] Préserver les nouveaux types de graphiques lors de l'import JSON et inclure des tests de validation et de restauration.
 - [ ] Garantir l'édition et le rendu cohérents des tableaux/graphiques après sauvegarde, duplication, undo/redo, import/export JSON, SVG/PNG et mode présentation.
 - [ ] Thèmes, grilles, responsive et accessibilité des contrôles.
 - [ ] Vérification offline, mise à jour du cache Service Worker et restauration après fermeture.
@@ -116,4 +121,4 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - P3 : Markdown inline sûr, styles de texte, alignements, marges, espacement, opacité, géométrie et URL HTTP(S) ; champs conservés à l'import JSON.
 - P4 : tableaux, graphiques, frames appareils/navigateur, swimlanes, composants wireframe, sélection au lasso, gomme, commentaires locaux, bibliothèque d'images réutilisables et aperçu web sandboxé ajoutés ; le contenu iframe n'est pas garanti hors ligne.
 - P5 : référence DSL détaillée, diagnostics ligne par ligne, validation des blocs, alias BPMN/state-machine/wireframe, compilation chart vers objet éditable et sérialisation chart/flowchart ; synchronisation ciblée des groupes conservée. Aller-retour multi-types reste incomplet.
-- P6 : éditeur structuré en grille pour les tableaux et graphiques livré (édition directe, ajout/suppression de lignes, colonnes pour les tableaux, collage TSV multi-cellules, validation des valeurs), styles de tableaux et palettes de graphiques configurables, rendu des styles conservé en présentation ; contrôles CI et essais manuels du parcours complet encore à confirmer. Les axes/légendes avancés, les styles fins de cellules, PWA/offline et les tests finaux restent à faire.
+- P6 : éditeur structuré en grille, collage TSV multi-cellules, validation des données et styles/palettes de base livrés. Le sélecteur G reprend les neuf modèles de Koboyo ; huit types de graphiques sont rendus dans le canvas et la présentation, avec données XY pour dispersion/quadrants et import JSON compatible. Les séries multiples, légendes configurables, axes avancés, styles fins de cellules, bibliothèque de travail enrichie, PWA/offline et essais manuels finaux restent à faire.
