@@ -108,7 +108,7 @@ function isHashedOrStaticAsset(url) {
   const path = url.pathname;
   if (url.searchParams.has('v')) return false;
   if (path.startsWith('/_next/static/')) {
-    return /[.-][0-9a-f]{8,}\\./i.test(path) || path.startsWith('/_next/static/media/');
+    return /[.-][0-9a-f]{8,}\./i.test(path) || path.startsWith('/_next/static/media/');
   }
   return (
     path.endsWith('.woff2') ||
