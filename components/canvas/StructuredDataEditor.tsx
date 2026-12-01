@@ -238,9 +238,9 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
                         <input
                           ref={rowIndex === 0 && columnIndex === 0 ? firstInputRef : undefined}
                           aria-label={`Ligne ${rowIndex + 1}, ${isChart ? (isXYChart ? (columnIndex === 0 ? 'coordonnée X' : 'coordonnée Y') : (columnIndex === 0 ? 'catégorie' : `valeur série ${columnIndex}`)) : `colonne ${columnIndex + 1}`}`}
-                          type={isChart && (isXYChart || columnIndex === 1) ? 'number' : 'text'}
-                          min={isChart && !isXYChart && columnIndex === 1 ? 0 : undefined}
-                          step={isChart && (isXYChart || columnIndex === 1) ? 'any' : undefined}
+                          type={isChart && (isXYChart || columnIndex > 0) ? 'number' : 'text'}
+                          min={isChart && !isXYChart && columnIndex > 0 ? 0 : undefined}
+                          step={isChart && (isXYChart || columnIndex > 0) ? 'any' : undefined}
                           value={value}
                           onChange={(event) => updateCell(rowIndex, columnIndex, event.target.value)}
                           onPaste={(event) => handlePaste(event, rowIndex, columnIndex)}
