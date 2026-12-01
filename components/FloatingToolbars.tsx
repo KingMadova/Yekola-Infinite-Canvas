@@ -105,6 +105,7 @@ interface FloatingToolbarsProps {
   saveErrorMessage: string | null;
   storageUsagePercent: number | null;
   isOnline: boolean;
+  offlineCacheReady: boolean;
   presentationOpen: boolean;
   boardsCount: number;
   isInstallable: boolean;
@@ -228,6 +229,7 @@ export default function FloatingToolbars({
   saveErrorMessage,
   storageUsagePercent,
   isOnline,
+  offlineCacheReady,
   presentationOpen,
   boardsCount,
   isInstallable,
@@ -872,7 +874,11 @@ export default function FloatingToolbars({
             <span
               data-testid="network-status"
               aria-label={isOnline ? 'En ligne' : 'Hors ligne'}
-              title={isOnline ? 'Connecté (synchronisation locale active)' : 'Mode hors ligne actif'}
+              title={
+                offlineCacheReady
+                  ? (isOnline ? 'Yekola est prête à fonctionner hors ligne.' : 'Mode hors ligne actif ; les ressources essentielles sont en cache.')
+                  : (isOnline ? 'Préparation du cache hors ligne en cours.' : 'Attention : le cache hors ligne n’a pas encore été confirmé.')
+              }
               className={`flex items-center gap-1 text-[11px] font-medium ${
                 isOnline
                   ? 'text-[#1F2937]/65 dark:text-[#D4D4D8]/65'
@@ -885,7 +891,9 @@ export default function FloatingToolbars({
                 <WifiOff className="w-3.5 h-3.5" />
               )}
               <span className="hidden lg:inline">
-                {isOnline ? 'En ligne' : 'Hors ligne'}
+                {isOnline
+                  ? (offlineCacheReady ? 'En ligne · Offline prêt' : 'Préparation offline')
+                  : (offlineCacheReady ? 'Hors ligne' : 'Hors ligne · Cache incomplet')}
               </span>
             </span>
           </div>
