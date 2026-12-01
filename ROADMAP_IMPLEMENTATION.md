@@ -77,6 +77,8 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 
 ### P6 — Édition structurée des tableaux/graphiques, présentation, PWA et finition
 - [x] Navigation clavier, raccourcis de groupe et de texte, clic droit/drag pan et aide actualisée.
+- [x] Bibliothèque « Mes tableaux de travail » : créer, rouvrir, renommer, dupliquer et supprimer des tableaux sauvegardés localement dans IndexedDB ; autosauvegarde du tableau actif et restauration du dernier tableau ouvert au prochain lancement.
+- [ ] Renforcer la bibliothèque de travail : recherche/tri des anciens tableaux, aperçu miniature, confirmation avant suppression et indication claire des erreurs/quota de sauvegarde. La bibliothèque doit rester distincte des imports et exports PDF/PNG/SVG/JSON.
 - [x] Mode présentation existant, avec rendu des tables, graphiques et embeds ajouté.
 - [ ] Fiabiliser l'ouverture/fermeture des panneaux contextuels : un panneau de typographie ne doit jamais rester affiché après une sélection sur le canvas ; ouverture uniquement par clic sur son bouton.
 - [x] Remplacer l'édition TSV brute des tableaux par un éditeur structuré en grille : cellules directement éditables, ajout/suppression de lignes et colonnes, navigation clavier, collage multi-cellules et aperçu fidèle au canvas.
@@ -90,7 +92,7 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - [ ] Exports PNG/SVG/JSON et import testés sur les nouveaux types d'objets.
 - [ ] Passe finale lint, TypeScript, build, tests automatisés et scénario manuel de bout en bout.
 
-**Critère de sortie :** les panneaux contextuels ne masquent plus le canvas ; tableaux et graphiques disposent d'une édition structurée et d'une identité visuelle propre à leur type ; parcours complet création → édition → sauvegarde → fermeture → restauration → export validé, en ligne et hors ligne pour les fonctions locales.
+**Critère de sortie :** les panneaux contextuels ne masquent plus le canvas ; tableaux et graphiques disposent d'une édition structurée et d'une identité visuelle propre à leur type ; l'utilisateur peut retrouver et rouvrir un ancien tableau depuis « Mes tableaux de travail » sans passer par un import ou un export ; parcours complet création → édition → autosauvegarde locale → fermeture → restauration → export validé, en ligne et hors ligne pour les fonctions locales.
 
 ### P7 — Bibliothèque Koboyo, icônes et SVG
 - [ ] Vérifier et archiver l'accord Koboyo ainsi que ses limites : usage dans Yekola, redistribution des assets, modification, attribution, usage commercial et distribution publique/privée.
