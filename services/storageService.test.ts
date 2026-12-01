@@ -244,6 +244,11 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
           text: 'A\t10\nB\t20',
           chartKind: 'radar',
           chartPalette: 'ocean',
+          chartSeriesNames: ['Revenus', 'Dépenses'],
+          chartSeriesColors: ['#2563EB', '#DC2626'],
+          chartXAxisLabel: 'Mois',
+          chartYAxisLabel: 'Montant',
+          chartShowLegend: false,
         },
         {
           id: 'youtube-embed',
@@ -291,6 +296,11 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
   assert.equal(withRichText?.elements[4].type, 'chart');
   assert.equal(withRichText?.elements[4].chartKind, 'radar');
   assert.equal(withRichText?.elements[4].chartPalette, 'ocean');
+  assert.deepEqual(withRichText?.elements[4].chartSeriesNames, ['Revenus', 'Dépenses']);
+  assert.deepEqual(withRichText?.elements[4].chartSeriesColors, ['#2563EB', '#DC2626']);
+  assert.equal(withRichText?.elements[4].chartXAxisLabel, 'Mois');
+  assert.equal(withRichText?.elements[4].chartYAxisLabel, 'Montant');
+  assert.equal(withRichText?.elements[4].chartShowLegend, false);
   assert.equal(withRichText?.elements[4].text, 'A\t10\nB\t20');
   assert.equal(withRichText?.elements[5].type, 'embed');
   assert.equal(withRichText?.elements[5].embedUrl, 'https://www.youtube-nocookie.com/embed/AbCdEf12345');
