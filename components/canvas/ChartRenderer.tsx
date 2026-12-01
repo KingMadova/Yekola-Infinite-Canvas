@@ -42,7 +42,9 @@ function slicePath(cx: number, cy: number, outer: number, inner: number, start: 
 export function ChartRenderer({ element, theme }: ChartRendererProps) {
   const kind = element.chartKind ?? 'bar';
   const isXY = kind === 'scatter' || kind === 'quadrant';
-  const rows = (element.text || '').split(/\r?\n/).filter((line) => line.length > 0).map((line) => line.split('\t'));
+  const dataLines = (element.text || '').replace(/\r/g, '').split('\n');
+  if (dataLines.length > 1 && dataLines[dataLines.length - 1] === '') dataLines.pop();
+  const rows = dataLines.map((line) => line.split('\t'));
   const errors = validateChartRows(rows, kind);
   const data = rows.map((row) => ({
     label: row[0] ?? '',
