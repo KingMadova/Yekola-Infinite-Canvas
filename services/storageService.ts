@@ -811,6 +811,10 @@ export function validateCanvasDocumentPayload(rawJson: string): ValidatedImportP
       if (item.tableStyle === 'grid' || item.tableStyle === 'striped' || item.tableStyle === 'minimal' || item.tableStyle === 'bold') {
         base.tableStyle = item.tableStyle;
       }
+      if (item.tableCellAlign === 'left' || item.tableCellAlign === 'center' || item.tableCellAlign === 'right') base.tableCellAlign = item.tableCellAlign;
+      if (item.tableDensity === 'compact' || item.tableDensity === 'comfortable') base.tableDensity = item.tableDensity;
+      if (item.tableBorder === 'all' || item.tableBorder === 'horizontal' || item.tableBorder === 'vertical' || item.tableBorder === 'none') base.tableBorder = item.tableBorder;
+      if (typeof item.tableHeaderColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(item.tableHeaderColor)) base.tableHeaderColor = item.tableHeaderColor;
       if (item.chartPalette === 'vivid' || item.chartPalette === 'ocean' || item.chartPalette === 'earth' || item.chartPalette === 'mono') {
         base.chartPalette = item.chartPalette;
       }
