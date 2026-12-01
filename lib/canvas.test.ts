@@ -690,3 +690,23 @@ test('chart data validation reports missing labels, invalid numbers and negative
     'Ligne 1 : supprime les colonnes supplémentaires ; un graphique utilise deux colonnes.',
   ]);
 });
+
+test('scatter and quadrant charts validate numeric X/Y coordinates', () => {
+  assert.deepEqual(validateChartRows([['2', '8'], ['-3', '4'], ['5.5', '-1']], 'scatter'), []);
+  assert.deepEqual(validateChartRows([['A', '8']], 'scatter'), [
+    'Ligne 1 : X et Y doivent être des nombres valides.',
+  ]);
+  assert.deepEqual(validateChartRows([['', '8']], 'quadrant'), [
+    'Ligne 1 : les coordonnées X et Y sont obligatoires.',
+  ]);
+});
+
+test('radar and circular charts enforce meaningful data', () => {
+  assert.deepEqual(validateChartRows([['A', '4'], ['B', '7']], 'radar'), [
+    'Un graphique radar nécessite au moins trois dimensions.',
+  ]);
+  assert.deepEqual(validateChartRows([['A', '0'], ['B', '0']], 'donut'), [
+    'La somme des valeurs doit être supérieure à zéro.',
+  ]);
+  assert.deepEqual(validateChartRows([['A', '4'], ['B', '7'], ['C', '2']], 'radar'), []);
+});
