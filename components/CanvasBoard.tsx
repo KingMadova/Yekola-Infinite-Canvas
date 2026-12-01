@@ -1530,7 +1530,7 @@ export default function CanvasBoard({
               : el
           );
         }
-        onElementsCommit(finalElements, [state.elementId]);
+        onElementsCommit(finalElements, [state.elementId], state.baseElements);
         onToolResetToSelect();
       } else if (state.mode === 'createConnector') {
         const created = elementsRef.current.find((el) => el.id === state.elementId);
