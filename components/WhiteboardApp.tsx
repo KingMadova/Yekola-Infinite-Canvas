@@ -1163,6 +1163,13 @@ function WhiteboardWorkspace() {
         onPickIcon={handlePickIcon}
       />
 
+      <ImageLibraryModal
+        open={imageLibraryOpen}
+        images={activeBoard.elements.filter((element) => element.type === 'image')}
+        onClose={() => setImageLibraryOpen(false)}
+        onPick={handlePickImageFromLibrary}
+      />
+
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
 
       {presentOpen && (
