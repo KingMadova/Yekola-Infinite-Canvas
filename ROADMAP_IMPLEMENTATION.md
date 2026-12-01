@@ -79,11 +79,11 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - [x] Navigation clavier, raccourcis de groupe et de texte, clic droit/drag pan et aide actualisée.
 - [x] Mode présentation existant, avec rendu des tables, graphiques et embeds ajouté.
 - [ ] Fiabiliser l'ouverture/fermeture des panneaux contextuels : un panneau de typographie ne doit jamais rester affiché après une sélection sur le canvas ; ouverture uniquement par clic sur son bouton.
-- [ ] Remplacer l'édition TSV brute des tableaux par un éditeur structuré en grille : cellules directement éditables, ajout/suppression de lignes et colonnes, navigation clavier, collage multi-cellules et aperçu fidèle au canvas.
+- [x] Remplacer l'édition TSV brute des tableaux par un éditeur structuré en grille : cellules directement éditables, ajout/suppression de lignes et colonnes, navigation clavier, collage multi-cellules et aperçu fidèle au canvas.
 - [ ] Différencier visuellement les tableaux : style d'en-tête, lignes alternées, bordures, alignement et largeur des colonnes, styles de cellules et options de densité.
 - [ ] Améliorer l'éditeur de graphiques : grille de données dédiée (libellés/valeurs), ajout/suppression de séries ou catégories, validation explicite des valeurs et aperçu en direct.
 - [ ] Donner aux graphiques des présentations réellement distinctes selon le type : barres, lignes et secteurs, avec axes, graduations, légende, étiquettes et couleurs configurables lorsque pertinentes.
-- [ ] Éviter les pertes silencieuses de données : signaler les valeurs non numériques, les cellules incomplètes et les valeurs incompatibles avec un graphique en secteurs.
+- [x] Éviter les pertes silencieuses de données : signaler les valeurs non numériques, les cellules incomplètes et les valeurs incompatibles avec un graphique en secteurs.
 - [ ] Garantir l'édition et le rendu cohérents des tableaux/graphiques après sauvegarde, duplication, undo/redo, import/export JSON, SVG/PNG et mode présentation.
 - [ ] Thèmes, grilles, responsive et accessibilité des contrôles.
 - [ ] Vérification offline, mise à jour du cache Service Worker et restauration après fermeture.
@@ -114,4 +114,4 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - P3 : Markdown inline sûr, styles de texte, alignements, marges, espacement, opacité, géométrie et URL HTTP(S) ; champs conservés à l'import JSON.
 - P4 : tableaux, graphiques, frames appareils/navigateur, swimlanes, composants wireframe, sélection au lasso, gomme, commentaires locaux, bibliothèque d'images réutilisables et aperçu web sandboxé ajoutés ; le contenu iframe n'est pas garanti hors ligne.
 - P5 : référence DSL détaillée, diagnostics ligne par ligne, validation des blocs, alias BPMN/state-machine/wireframe, compilation chart vers objet éditable et sérialisation chart/flowchart ; synchronisation ciblée des groupes conservée. Aller-retour multi-types reste incomplet.
-- P6 : raccourcis de groupement et de formatage documentés ; vérification PWA/offline et tests finaux encore à faire.
+- P6 : éditeur structuré en grille pour les tableaux et graphiques livré (édition directe, ajout/suppression de lignes, colonnes pour les tableaux, collage TSV multi-cellules, validation des valeurs), styles de tableaux et palettes de graphiques configurables, rendu des styles conservé en présentation ; contrôles CI et essais manuels du parcours complet encore à confirmer. Les axes/légendes avancés, les styles fins de cellules, PWA/offline et les tests finaux restent à faire.
