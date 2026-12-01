@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { ChartRenderer } from './canvas/ChartRenderer';
 import { ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
 import {
   computeFitViewport,
@@ -279,137 +280,9 @@ export default function PresentationMode({
               );
             }
 
-            if (el.type === 'chart') {
-              const rawData = (el.text || '')
-                .split('\n')
-                .map((line) => {
-                  const columns = line.split('\t');
-                  const [label = '', rawValue = ''] = columns;
-                  return { label, rawValue, value: Number(rawValue), columnCount: columns.length };
-                });
-              const hasInvalidData = rawData.some((item) =>
-                item.columnCount !== 2 || !item.label.trim() || !item.rawValue.trim() || !Number.isFinite(item.value) || item.value < 0
-              );
-              const data = rawData.map(({ label, value }) => ({ label, value }));
-              const plot = { x: 34, y: 20, width: Math.max(40, el.width - 48), height: Math.max(40, el.height - 58) };
-              const maxValue = Math.max(1, ...data.map((item) => item.value));
-              const total = data.reduce((sum, item) => sum + item.value, 0);
-              const palettes = {
-                vivid: ['#4DABF7', '#CC5DE8', '#51CF66', '#FF922B', '#FCC419', '#F06595'],
-                ocean: ['#0B7285', '#15AABF', '#74C0FC', '#364FC7', '#5C7CFA', '#99E9F2'],
-                earth: ['#2B8A3E', '#82C91E', '#D9480F', '#E67700', '#A61E4D', '#8D6E63'],
-                mono: ['#343A40', '#495057', '#868E96', '#ADB5BD', '#CED4DA', '#212529'],
-              };
-              const palette = palettes[el.chartPalette ?? 'vivid'];
-              const cx = el.width / 2;
-              const cy = el.height / 2 - 8;
-              const radius = Math.max(20, Math.min(el.width, el.height) * 0.34);
+                      if (el.type === 'chart') return <ChartRenderer element={el} theme={theme} presentation />;
 
-              return (
-                <g key={el.id} transform={transform} opacity={el.opacity ?? 1}>
-                  {hasInvalidData ? (
-                    <text x={el.width / 2} y={el.height / 2} textAnchor="middle" dominantBaseline="middle" fontFamily={el.fontFamily} fontSize={Math.max(10, el.fontSize - 1)} fill={stroke}>
-                      Données invalides — corriger dans l’éditeur
-                    </text>
-                  ) : el.chartKind === 'pie' ? (
-                    <>
-                      {data.map((item, index) => {
-                        const previous = data.slice(0, index).reduce((sum, entry) => sum + entry.value, 0);
-                        const startAngle = (previous / Math.max(1, total)) * Math.PI * 2 - Math.PI / 2;
-                        const endAngle = ((previous + item.value) / Math.max(1, total)) * Math.PI * 2 - Math.PI / 2;
-                        const startX = cx + Math.cos(startAngle) * radius;
-                        const startY = cy + Math.sin(startAngle) * radius;
-                        const endX = cx + Math.cos(endAngle) * radius;
-                        const endY = cy + Math.sin(endAngle) * radius;
-                        const largeArc = endAngle - startAngle > Math.PI ? 1 : 0;
-                        const path = total > 0
-                          ? `M ${cx} ${cy} L ${startX} ${startY} A ${radius} ${radius} 0 ${largeArc} 1 ${endX} ${endY} Z`
-                          : '';
-                        return (
-                          <g key={item.label + index}>
-                            {item.value >= total && total > 0 ? (
-                    <circle cx={cx} cy={cy} r={radius} fill={palette[index % palette.length]} stroke={stroke} strokeWidth={1} />
-                  ) : (
-                    <path d={path} fill={palette[index % palette.length]} stroke={stroke} strokeWidth={1} />
-                  )}
-                            <text
-                              x={cx + Math.cos((startAngle + endAngle) / 2) * radius * 0.68}
-                              y={cy + Math.sin((startAngle + endAngle) / 2) * radius * 0.68}
-                              textAnchor="middle"
-                              dominantBaseline="middle"
-                              fontSize={Math.max(9, el.fontSize - 2)}
-                              fill="#FFFFFF"
-                            >
-                              {item.label}
-                            </text>
-                          </g>
-                        );
-                      })}
-                    </>
-                  ) : (
-                    <>
-                      {[0, 1, 2, 3].map((line) => {
-                        const y = plot.y + (plot.height * line) / 3;
-                        return <line key={line} x1={plot.x} y1={y} x2={plot.x + plot.width} y2={y} stroke={stroke} opacity={0.18} strokeDasharray="3 4" />;
-                      })}
-                      {[0, 1, 2, 3].map((tick) => (
-                        <text key={`tick-${tick}`} x={plot.x - 6} y={plot.y + (plot.height * tick) / 3} textAnchor="end" dominantBaseline="middle" fontSize={8} fill={stroke} opacity={0.7}>
-                          {Math.round(maxValue * (1 - tick / 3))}
-                        </text>
-                      ))}
-                      {el.chartKind === 'line' ? (
-                        <>
-                          <polyline
-                            points={data.map((item, index) => {
-                              const x = plot.x + (data.length <= 1 ? plot.width / 2 : (plot.width * index) / (data.length - 1));
-                              const y = plot.y + plot.height - (item.value / maxValue) * plot.height;
-                              return `${x},${y}`;
-                            }).join(' ')}
-                            fill="none"
-                            stroke={palette[0]}
-                            strokeWidth={Math.max(2, el.strokeWidth)}
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                          {data.map((item, index) => {
-                            const x = plot.x + (data.length <= 1 ? plot.width / 2 : (plot.width * index) / (data.length - 1));
-                            const y = plot.y + plot.height - (item.value / maxValue) * plot.height;
-                            return <circle key={item.label + index} cx={x} cy={y} r={4} fill={palette[index % palette.length]} stroke={stroke} />;
-                          })}
-                        </>
-                      ) : (
-                        data.map((item, index) => {
-                          const slotWidth = plot.width / Math.max(1, data.length);
-                          const barWidth = Math.max(4, slotWidth * 0.62);
-                          const barHeight = (item.value / maxValue) * plot.height;
-                          const x = plot.x + index * slotWidth + (slotWidth - barWidth) / 2;
-                          const y = plot.y + plot.height - barHeight;
-                          return <rect key={item.label + index} x={x} y={y} width={barWidth} height={barHeight} rx={3} fill={palette[index % palette.length]} />;
-                        })
-                      )}
-                      {data.map((item, index) => {
-                        const slotWidth = plot.width / Math.max(1, data.length);
-                        return (
-                          <text
-                            key={item.label + index}
-                            x={plot.x + index * slotWidth + slotWidth / 2}
-                            y={plot.y + plot.height + 18}
-                            textAnchor="middle"
-                            fontFamily={el.fontFamily}
-                            fontSize={Math.max(8, Math.min(11, el.fontSize - 2))}
-                            fill={stroke}
-                          >
-                            {item.label.slice(0, 10)}
-                          </text>
-                        );
-                      })}
-                    </>
-                  )}
-                </g>
-              );
-            }
-
-            if (el.type === 'comment') {
+  if (el.type === 'comment') {
               const resolved = el.commentResolved === true;
               const accent = resolved ? '#94A3B8' : '#F59E0B';
               const lines = (el.text || 'Nouveau commentaire').split('\n').slice(0, 5);
