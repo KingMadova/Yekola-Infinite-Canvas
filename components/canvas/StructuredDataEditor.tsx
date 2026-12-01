@@ -7,7 +7,7 @@ import { parseTsvRows, serializeTsvRows, validateChartRows } from '@/lib/structu
 type StructuredDataEditorProps = {
   element: CanvasElement;
   theme: ThemeMode;
-  onCommit: (text: string) => void;
+  onCommit: (text: string, options?: Partial<CanvasElement>) => void;
   onCancel: () => void;
 };
 
@@ -20,6 +20,11 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
     isChart ? (isXYChart ? [['2', '8'], ['5', '4'], ['8', '9'], ['10', '3']] : chartKind === 'radar' ? [['Vitesse', '8'], ['Qualité', '7'], ['Coût', '5']] : [['Produit A', '12'], ['Produit B', '18']]) : [['En-tête 1', 'En-tête 2'], ['', '']]
   ));
   const [pasteNotice, setPasteNotice] = useState('');
+  const [tableStyle, setTableStyle] = useState<NonNullable<CanvasElement['tableStyle']>>(element.tableStyle ?? 'grid');
+  const [tableCellAlign, setTableCellAlign] = useState<NonNullable<CanvasElement['tableCellAlign']>>(element.tableCellAlign ?? 'left');
+  const [tableDensity, setTableDensity] = useState<NonNullable<CanvasElement['tableDensity']>>(element.tableDensity ?? 'comfortable');
+  const [tableBorder, setTableBorder] = useState<NonNullable<CanvasElement['tableBorder']>>(element.tableBorder ?? 'all');
+  const [tableHeaderColor, setTableHeaderColor] = useState(element.tableHeaderColor ?? '#4DABF7');
   const firstInputRef = useRef<HTMLInputElement>(null);
   const isDark = theme === 'dark';
 
@@ -46,13 +51,13 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
       if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
         event.preventDefault();
         if (chartErrors.length === 0 && normalizedRows.length > 0) {
-          onCommit(serializeTsvRows(normalizedRows));
+          onCommit(serializeTsvRows(normalizedRows), isChart ? undefined : { tableStyle, tableCellAlign, tableDensity, tableBorder, tableHeaderColor });
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [chartErrors.length, normalizedRows, onCancel, onCommit]);
+  }, [chartErrors.length, normalizedRows, onCancel, onCommit, isChart, tableStyle, tableCellAlign, tableDensity, tableBorder, tableHeaderColor]);
 
   const updateCell = (rowIndex: number, columnIndex: number, value: string) => {
     setRows((current) => current.map((row, index) => {
@@ -109,7 +114,7 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
 
   const commit = () => {
     if (chartErrors.length > 0 || normalizedRows.length === 0) return;
-    onCommit(serializeTsvRows(normalizedRows));
+    onCommit(serializeTsvRows(normalizedRows), isChart ? undefined : { tableStyle, tableCellAlign, tableDensity, tableBorder, tableHeaderColor });
   };
 
   return (
@@ -141,6 +146,38 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
         </header>
 
         <div className="min-h-0 flex-1 overflow-auto p-4 sm:p-5">
+          {!isChart && (
+            <div className="mb-4 grid grid-cols-2 gap-3 rounded-lg border border-current/10 p-3 sm:grid-cols-5">
+              <label className="flex flex-col gap-1 text-xs">
+                <span className="opacity-65">Style d’en-tête</span>
+                <select value={tableStyle} onChange={(event) => setTableStyle(event.target.value as NonNullable<CanvasElement['tableStyle']>)} className={`rounded-md border px-2 py-2 ${input}`}>
+                  <option value="grid">Classique</option><option value="striped">Alterné</option><option value="minimal">Minimal</option><option value="bold">Contrasté</option>
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-xs">
+                <span className="opacity-65">Alignement</span>
+                <select value={tableCellAlign} onChange={(event) => setTableCellAlign(event.target.value as NonNullable<CanvasElement['tableCellAlign']>)} className={`rounded-md border px-2 py-2 ${input}`}>
+                  <option value="left">Gauche</option><option value="center">Centré</option><option value="right">Droite</option>
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-xs">
+                <span className="opacity-65">Densité</span>
+                <select value={tableDensity} onChange={(event) => setTableDensity(event.target.value as NonNullable<CanvasElement['tableDensity']>)} className={`rounded-md border px-2 py-2 ${input}`}>
+                  <option value="comfortable">Confortable</option><option value="compact">Compacte</option>
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-xs">
+                <span className="opacity-65">Bordures</span>
+                <select value={tableBorder} onChange={(event) => setTableBorder(event.target.value as NonNullable<CanvasElement['tableBorder']>)} className={`rounded-md border px-2 py-2 ${input}`}>
+                  <option value="all">Toutes</option><option value="horizontal">Horizontales</option><option value="vertical">Verticales</option><option value="none">Aucune</option>
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-xs">
+                <span className="opacity-65">Couleur d’en-tête</span>
+                <input type="color" value={tableHeaderColor} onChange={(event) => setTableHeaderColor(event.target.value)} className="h-9 w-full cursor-pointer rounded-md border border-current/15 bg-transparent p-1" />
+              </label>
+            </div>
+          )}
           <div className="overflow-x-auto rounded-lg border border-current/10">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
