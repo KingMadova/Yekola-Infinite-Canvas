@@ -551,6 +551,11 @@ function WhiteboardWorkspace() {
     async (file: File) => {
       const currentBoard = activeBoardRef.current;
       if (!currentBoard) return;
+      const supportedTypes = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+      if (!supportedTypes.has(file.type) || file.size > 25 * 1024 * 1024) {
+        setSaveStatus('error');
+        return;
+      }
       try {
         const { assetId, objectUrl } = await saveImageBlobAsset(currentBoard.id, file);
         const img = new Image();
@@ -589,6 +594,10 @@ function WhiteboardWorkspace() {
           };
           commitElements([...latest.elements, el], [id]);
           setActiveTool('select');
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          setSaveStatus('error');
         };
         img.src = objectUrl;
       } catch {
