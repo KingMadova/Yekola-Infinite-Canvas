@@ -805,7 +805,7 @@ export function validateCanvasDocumentPayload(rawJson: string): ValidatedImportP
       if (typeof item.embedUrl === 'string' && isSafeExternalUrl(item.embedUrl)) {
         base.embedUrl = item.embedUrl.slice(0, 2048);
       }
-      if (item.chartKind === 'bar' || item.chartKind === 'line' || item.chartKind === 'pie') {
+      if (item.chartKind === 'bar' || item.chartKind === 'line' || item.chartKind === 'area' || item.chartKind === 'scatter' || item.chartKind === 'pie' || item.chartKind === 'donut' || item.chartKind === 'radar' || item.chartKind === 'quadrant') {
         base.chartKind = item.chartKind;
       }
       if (item.tableStyle === 'grid' || item.tableStyle === 'striped' || item.tableStyle === 'minimal' || item.tableStyle === 'bold') {
