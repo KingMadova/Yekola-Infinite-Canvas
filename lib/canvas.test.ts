@@ -682,7 +682,7 @@ test('chart data validation reports missing labels, invalid numbers and negative
     ['Produit D', '-2'],
   ]), [
     'Ligne 2 : le libellé est obligatoire.',
-    'Ligne 3 : entre une valeur numérique valide.',
+    'Ligne 3 : toutes les valeurs des séries doivent être numériques.',
     'Ligne 4 : les valeurs négatives ne sont pas prises en charge.',
   ]);
   assert.deepEqual(validateChartRows([['Produit A', '0']]), []);
