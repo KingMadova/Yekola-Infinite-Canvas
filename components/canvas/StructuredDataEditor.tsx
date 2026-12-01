@@ -13,9 +13,11 @@ type StructuredDataEditorProps = {
 
 export function StructuredDataEditor({ element, theme, onCommit, onCancel }: StructuredDataEditorProps) {
   const isChart = element.type === 'chart';
+  const chartKind = element.chartKind ?? 'bar';
+  const isXYChart = chartKind === 'scatter' || chartKind === 'quadrant';
   const [rows, setRows] = useState<string[][]>(() => parseTsvRows(
     element.text ?? '',
-    isChart ? [['Produit A', '12'], ['Produit B', '18']] : [['En-tête 1', 'En-tête 2'], ['', '']]
+    isChart ? (isXYChart ? [['2', '8'], ['5', '4'], ['8', '9'], ['10', '3']] : [['Produit A', '12'], ['Produit B', '18']]) : [['En-tête 1', 'En-tête 2'], ['', '']]
   ));
   const [pasteNotice, setPasteNotice] = useState('');
   const firstInputRef = useRef<HTMLInputElement>(null);
@@ -27,8 +29,8 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
     [columnCount, rows]
   );
   const chartErrors = useMemo(
-    () => (isChart ? validateChartRows(normalizedRows) : []),
-    [isChart, normalizedRows]
+    () => (isChart ? validateChartRows(normalizedRows, chartKind) : []),
+    [chartKind, isChart, normalizedRows]
   );
 
   useEffect(() => {
@@ -132,7 +134,7 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
               {isChart ? 'Modifier les données du graphique' : 'Modifier le tableau'}
             </h2>
             <p className="mt-1 text-xs opacity-65">
-              {isChart ? 'Chaque ligne représente une catégorie et sa valeur.' : 'Modifie les cellules directement. Tu peux aussi coller une plage depuis un tableur.'}
+              {isChart ? (isXYChart ? 'Chaque ligne contient une coordonnée X et une coordonnée Y.' : 'Chaque ligne représente une catégorie et sa valeur.') : 'Modifie les cellules directement. Tu peux aussi coller une plage depuis un tableur.'}
             </p>
           </div>
           <button type="button" onClick={onCancel} className="rounded-md px-2 py-1 text-sm opacity-70 hover:bg-current/10" aria-label="Fermer">✕</button>
@@ -146,7 +148,7 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
                   {Array.from({ length: columnCount }, (_, columnIndex) => (
                     <th key={columnIndex} className="min-w-36 border-b border-r border-current/10 px-2 py-2 font-medium last:border-r-0">
                       <div className="flex items-center justify-between gap-2">
-                        <span>{isChart ? (columnIndex === 0 ? 'Libellé' : columnIndex === 1 ? 'Valeur' : `Colonne supplémentaire ${columnIndex - 1}`) : `Colonne ${columnIndex + 1}`}</span>
+                        <span>{isChart ? (columnIndex === 0 ? (isXYChart ? 'X' : 'Libellé') : columnIndex === 1 ? (isXYChart ? 'Y' : 'Valeur') : `Colonne supplémentaire ${columnIndex - 1}`) : `Colonne ${columnIndex + 1}`}</span>
                         {columnCount > 1 && (!isChart || columnIndex >= 2) && (
                           <button type="button" onClick={() => removeColumn(columnIndex)} className="rounded px-1 opacity-55 hover:bg-red-500/10 hover:text-red-500" aria-label={`Supprimer la colonne ${columnIndex + 1}`}>×</button>
                         )}
@@ -163,10 +165,10 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
                       <td key={columnIndex} className="border-b border-r border-current/10 p-1 last:border-r-0">
                         <input
                           ref={rowIndex === 0 && columnIndex === 0 ? firstInputRef : undefined}
-                          aria-label={`Ligne ${rowIndex + 1}, ${isChart ? (columnIndex === 0 ? 'libellé' : 'valeur') : `colonne ${columnIndex + 1}`}`}
-                          type={isChart && columnIndex === 1 ? 'number' : 'text'}
-                          min={isChart && columnIndex === 1 ? 0 : undefined}
-                          step={isChart && columnIndex === 1 ? 'any' : undefined}
+                          aria-label={`Ligne ${rowIndex + 1}, ${isChart ? (isXYChart ? (columnIndex === 0 ? 'coordonnée X' : 'coordonnée Y') : (columnIndex === 0 ? 'libellé' : 'valeur')) : `colonne ${columnIndex + 1}`}`}
+                          type={isChart && (isXYChart || columnIndex === 1) ? 'number' : 'text'}
+                          min={isChart && !isXYChart && columnIndex === 1 ? 0 : undefined}
+                          step={isChart && (isXYChart || columnIndex === 1) ? 'any' : undefined}
                           value={value}
                           onChange={(event) => updateCell(rowIndex, columnIndex, event.target.value)}
                           onPaste={(event) => handlePaste(event, rowIndex, columnIndex)}
