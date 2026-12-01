@@ -352,6 +352,11 @@ export default function PresentationMode({
                         const y = plot.y + (plot.height * line) / 3;
                         return <line key={line} x1={plot.x} y1={y} x2={plot.x + plot.width} y2={y} stroke={stroke} opacity={0.18} strokeDasharray="3 4" />;
                       })}
+                      {[0, 1, 2, 3].map((tick) => (
+                        <text key={`tick-${tick}`} x={plot.x - 6} y={plot.y + (plot.height * tick) / 3} textAnchor="end" dominantBaseline="middle" fontSize={8} fill={stroke} opacity={0.7}>
+                          {Math.round(maxValue * (1 - tick / 3))}
+                        </text>
+                      ))}
                       {el.chartKind === 'line' ? (
                         <>
                           <polyline
@@ -361,7 +366,7 @@ export default function PresentationMode({
                               return `${x},${y}`;
                             }).join(' ')}
                             fill="none"
-                            stroke={stroke}
+                            stroke={palette[0]}
                             strokeWidth={Math.max(2, el.strokeWidth)}
                             strokeLinecap="round"
                             strokeLinejoin="round"
