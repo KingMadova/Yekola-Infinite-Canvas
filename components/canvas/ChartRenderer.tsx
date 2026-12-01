@@ -113,6 +113,7 @@ export function ChartRenderer({ element, theme }: ChartRendererProps) {
             y: plot.y + plot.height - ((item.seriesValues[seriesIndex] ?? 0) / maxSeriesValue) * plot.height,
           }));
           return <g key={seriesIndex}>
+            {kind === 'area' && points.length > 1 && <path d={`M ${points[0].x} ${plot.y + plot.height} L ${points.map((point) => `${point.x} ${point.y}`).join(' L ')} L ${points[points.length - 1].x} ${plot.y + plot.height} Z`} fill={seriesColor(seriesIndex)} fillOpacity={0.12} />}
             {kind !== 'bar' && <polyline points={points.map((point) => `${point.x},${point.y}`).join(' ')} fill="none" stroke={seriesColor(seriesIndex)} strokeWidth={Math.max(2, element.strokeWidth)} strokeLinecap="round" strokeLinejoin="round" />}
             {kind !== 'bar' && points.map((point, index) => <circle key={index} cx={point.x} cy={point.y} r={3} fill={seriesColor(seriesIndex)} />)}
           </g>;
