@@ -283,11 +283,12 @@ export default function PresentationMode({
               const rawData = (el.text || '')
                 .split('\n')
                 .map((line) => {
-                  const [label = '', rawValue = ''] = line.split('\t');
-                  return { label, rawValue, value: Number(rawValue) };
+                  const columns = line.split('\t');
+                  const [label = '', rawValue = ''] = columns;
+                  return { label, rawValue, value: Number(rawValue), columnCount: columns.length };
                 });
               const hasInvalidData = rawData.some((item) =>
-                !item.label.trim() || !item.rawValue.trim() || !Number.isFinite(item.value) || item.value < 0
+                item.columnCount !== 2 || !item.label.trim() || !item.rawValue.trim() || !Number.isFinite(item.value) || item.value < 0
               );
               const data = rawData.map(({ label, value }) => ({ label, value }));
               const plot = { x: 34, y: 20, width: Math.max(40, el.width - 48), height: Math.max(40, el.height - 58) };
