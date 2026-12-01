@@ -1912,7 +1912,7 @@ export default function CanvasBoard({
                 }}
                 className="koboyo-btn px-3 py-2 text-xs text-left hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
               >
-                Modifier le texte
+                {elementsMap.get(contextMenu.elementId!)?.type === 'table' || elementsMap.get(contextMenu.elementId!)?.type === 'chart' ? 'Modifier les données' : 'Modifier le texte'}
               </button>
               {getSafeExternalUrl(
                 elementsMap.get(contextMenu.elementId!)?.linkUrl ?? elementsMap.get(contextMenu.elementId!)?.embedUrl ?? elementsMap.get(contextMenu.elementId!)?.embedUrl
