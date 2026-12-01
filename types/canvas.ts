@@ -107,6 +107,7 @@ export type StrokeStyle = 'solid' | 'dotted' | 'dashed';
 export type ConnectorStyle = 'straight' | 'elbow' | 'curved' | 'multi';
 export type ConnectorAnchorId = 'north' | 'east' | 'south' | 'west';
 export type DrawSubTool = 'pencil' | 'highlighter';
+export type ChartKind = 'bar' | 'line' | 'area' | 'scatter' | 'pie' | 'donut' | 'radar' | 'quadrant';
 
 export type FontFamilyName =
   | 'Balsamiq Sans'
@@ -206,7 +207,7 @@ export interface CanvasElement {
   embedUrl?: string;
   /** Local annotation status; comments are stored with the board. */
   commentResolved?: boolean;
-  chartKind?: 'bar' | 'line' | 'area' | 'scatter' | 'pie' | 'donut' | 'radar' | 'quadrant';
+  chartKind?: ChartKind;
   /** Visual treatment for native table elements; omitted legacy values use the grid style. */
   tableStyle?: 'grid' | 'striped' | 'minimal' | 'bold';
   /** Color palette for chart series; omitted legacy values use the vivid palette. */
