@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import type { CanvasElement, ThemeMode } from '@/types/canvas';
 import { resolveStrokeColor } from '@/lib/geometry';
 import { validateChartRows } from '@/lib/structuredData';
@@ -9,7 +8,6 @@ import { THEME_TOKENS } from '@/types/canvas';
 type ChartRendererProps = {
   element: CanvasElement;
   theme: ThemeMode;
-  presentation?: boolean;
 };
 
 const CHART_PALETTES = {
@@ -41,7 +39,7 @@ function slicePath(cx: number, cy: number, outer: number, inner: number, start: 
   ].join(' ');
 }
 
-export function ChartRenderer({ element, theme, presentation = false }: ChartRendererProps) {
+export function ChartRenderer({ element, theme }: ChartRendererProps) {
   const kind = element.chartKind ?? 'bar';
   const isXY = kind === 'scatter' || kind === 'quadrant';
   const rows = (element.text || '').split(/\\r?\\n/).filter((line) => line.length > 0).map((line) => line.split('\\t'));
@@ -67,7 +65,6 @@ export function ChartRenderer({ element, theme, presentation = false }: ChartRen
   const cx = element.width / 2;
   const cy = element.height / 2 - (kind === 'pie' || kind === 'donut' ? 0 : 5);
   const radius = Math.max(18, Math.min(element.width, element.height) * (kind === 'radar' ? 0.31 : 0.34));
-  const axisLabel = (value: number) => Number(value.toFixed(1)).toString();
 
   if (errors.length > 0) {
     return (
