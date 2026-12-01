@@ -124,7 +124,7 @@ function WhiteboardWorkspace() {
 
   const isOnline = useOnlineStatus();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
-  const { updateAvailable, applyUpdate } = useServiceWorker();
+  const { updateAvailable, applyUpdate, offlineCacheReady } = useServiceWorker();
 
   const readStorageUsagePercent = useCallback(async (): Promise<number | null> => {
     if (typeof navigator === 'undefined' || !navigator.storage?.estimate) return null;
@@ -1201,6 +1201,7 @@ function WhiteboardWorkspace() {
       data-board-id={activeBoard.id}
       data-element-count={activeBoard.elements.length}
       data-online={isOnline ? 'true' : 'false'}
+      data-offline-cache-ready={offlineCacheReady ? 'true' : 'false'}
     >
       <CanvasBoard
         svgRef={svgRef}
@@ -1239,6 +1240,7 @@ function WhiteboardWorkspace() {
         saveErrorMessage={saveErrorMessage}
         storageUsagePercent={storageUsagePercent}
         isOnline={isOnline}
+        offlineCacheReady={offlineCacheReady}
         presentationOpen={presentOpen}
         boardsCount={boards.length}
         isInstallable={isInstallable}
