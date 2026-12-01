@@ -8,6 +8,7 @@ import {
   deleteBoard,
   duplicateBoard,
   getBoard,
+  getStorageErrorMessage,
   saveBoard,
   saveImageBlobAsset,
   validateAndMaterializeImportedJson,
@@ -421,4 +422,20 @@ test('validateAndMaterializeImportedJson imports valid board and materializes im
   const importedComment = imported.board.elements[2];
   assert.equal(importedComment.type, 'comment');
   assert.equal(importedComment.commentResolved, true);
+});
+
+
+test('getStorageErrorMessage explains quota and browser storage failures', () => {
+  assert.match(
+    getStorageErrorMessage(new DOMException('Storage full', 'QuotaExceededError')),
+    /plein/
+  );
+  assert.match(
+    getStorageErrorMessage(new DOMException('Blocked', 'SecurityError')),
+    /bloqué/
+  );
+  assert.match(
+    getStorageErrorMessage(new Error('Unexpected write failure')),
+    /sauvegarde locale a échoué/
+  );
 });
