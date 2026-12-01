@@ -209,6 +209,7 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
           width: 300,
           height: 180,
           text: 'Nom\tValeur\nA\t10',
+          tableStyle: 'striped',
         },
         {
           id: 'multi-connector',
@@ -238,6 +239,7 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
           height: 200,
           text: 'A\t10\nB\t20',
           chartKind: 'pie',
+          chartPalette: 'ocean',
         },
         {
           id: 'youtube-embed',
@@ -273,11 +275,13 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
   assert.equal(withRichText?.elements[0].groupId, 'group-1');
   assert.equal(withRichText?.elements[1].type, 'table');
   assert.equal(withRichText?.elements[1].text, 'Nom\tValeur\nA\t10');
+  assert.equal(withRichText?.elements[1].tableStyle, 'striped');
   assert.equal(withRichText?.elements[2].connectorStyle, 'multi');
   assert.equal(withRichText?.elements[3].type, 'embed');
   assert.equal(withRichText?.elements[3].embedUrl, 'https://example.com/embed');
   assert.equal(withRichText?.elements[4].type, 'chart');
   assert.equal(withRichText?.elements[4].chartKind, 'pie');
+  assert.equal(withRichText?.elements[4].chartPalette, 'ocean');
   assert.equal(withRichText?.elements[4].text, 'A\t10\nB\t20');
   assert.equal(withRichText?.elements[5].type, 'embed');
   assert.equal(withRichText?.elements[5].embedUrl, 'https://www.youtube-nocookie.com/embed/AbCdEf12345');
