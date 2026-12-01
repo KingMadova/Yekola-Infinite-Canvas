@@ -1,3 +1,5 @@
+import type { ChartKind } from '@/types/canvas';
+
 export function parseTsvRows(text: string, fallbackRows: string[][]): string[][] {
   if (!text.trim()) return fallbackRows.map((row) => [...row]);
   const lines = text.replace(/\r/g, '').split('\n');
@@ -8,8 +10,6 @@ export function parseTsvRows(text: string, fallbackRows: string[][]): string[][]
 export function serializeTsvRows(rows: readonly (readonly string[])[]): string {
   return rows.map((row) => row.join('\t')).join('\n');
 }
-
-import type { ChartKind } from '@/types/canvas';
 
 export function validateChartRows(rows: readonly (readonly string[])[], chartKind: ChartKind = 'bar'): string[] {
   if (rows.length === 0) return ['Ajoute au moins une ligne de données.'];
