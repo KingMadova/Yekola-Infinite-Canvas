@@ -12,6 +12,7 @@ export function serializeTsvRows(rows: readonly (readonly string[])[]): string {
 export function validateChartRows(rows: readonly (readonly string[])[]): string[] {
   if (rows.length === 0) return ['Ajoute au moins une ligne de données.'];
   return rows.flatMap((row, index) => {
+    if (row.length > 2) return [`Ligne ${index + 1} : supprime les colonnes supplémentaires ; un graphique utilise deux colonnes.`];
     const label = (row[0] ?? '').trim();
     const rawValue = (row[1] ?? '').trim();
     if (!label) return [`Ligne ${index + 1} : le libellé est obligatoire.`];
