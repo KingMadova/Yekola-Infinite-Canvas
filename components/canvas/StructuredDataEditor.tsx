@@ -21,7 +21,7 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
   const firstInputRef = useRef<HTMLInputElement>(null);
   const isDark = theme === 'dark';
 
-  const columnCount = isChart ? 2 : Math.max(1, ...rows.map((row) => row.length));
+  const columnCount = isChart ? Math.max(2, ...rows.map((row) => row.length)) : Math.max(1, ...rows.map((row) => row.length));
   const normalizedRows = useMemo(
     () => rows.map((row) => Array.from({ length: columnCount }, (_, index) => row[index] ?? '')),
     [columnCount, rows]
@@ -69,7 +69,7 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
     setRows((current) => current.map((row) => [...row, '']));
   };
   const removeColumn = (index: number) => {
-    if (isChart || columnCount <= 1) return;
+    if (columnCount <= 1 || (isChart && index < 2)) return;
     setRows((current) => current.map((row) => row.filter((_, columnIndex) => columnIndex !== index)));
   };
 
@@ -146,8 +146,8 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
                   {Array.from({ length: columnCount }, (_, columnIndex) => (
                     <th key={columnIndex} className="min-w-36 border-b border-r border-current/10 px-2 py-2 font-medium last:border-r-0">
                       <div className="flex items-center justify-between gap-2">
-                        <span>{isChart ? (columnIndex === 0 ? 'Libellé' : 'Valeur') : `Colonne ${columnIndex + 1}`}</span>
-                        {!isChart && columnCount > 1 && (
+                        <span>{isChart ? (columnIndex === 0 ? 'Libellé' : columnIndex === 1 ? 'Valeur' : `Colonne supplémentaire ${columnIndex - 1}`) : `Colonne ${columnIndex + 1}`}</span>
+                        {columnCount > 1 && (!isChart || columnIndex >= 2) && (
                           <button type="button" onClick={() => removeColumn(columnIndex)} className="rounded px-1 opacity-55 hover:bg-red-500/10 hover:text-red-500" aria-label={`Supprimer la colonne ${columnIndex + 1}`}>×</button>
                         )}
                       </div>
