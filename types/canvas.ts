@@ -210,6 +210,14 @@ export interface CanvasElement {
   chartKind?: ChartKind;
   /** Visual treatment for native table elements; omitted legacy values use the grid style. */
   tableStyle?: 'grid' | 'striped' | 'minimal' | 'bold';
+  /** Native table cell alignment. */
+  tableCellAlign?: 'left' | 'center' | 'right';
+  /** Native table row density. */
+  tableDensity?: 'compact' | 'comfortable';
+  /** Native table grid visibility. */
+  tableBorder?: 'all' | 'horizontal' | 'vertical' | 'none';
+  /** Optional six-digit hex color for the header row. */
+  tableHeaderColor?: string;
   /** Color palette for chart series; omitted legacy values use the vivid palette. */
   chartPalette?: 'vivid' | 'ocean' | 'earth' | 'mono';
   opacity?: number;
