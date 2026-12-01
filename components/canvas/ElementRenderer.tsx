@@ -2,6 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { ChartRenderer } from './ChartRenderer';
+import { TableRenderer } from './TableRenderer';
 import { getElementDefinition } from '@/lib/elementRegistry';
 import { getConnectorMidpoint, resolveFillColor, resolveStrokeColor } from '@/lib/geometry';
 import { CanvasIconSvg } from '@/lib/iconRegistry';
@@ -65,96 +66,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
   const rotateDeg = ((el.angle || 0) * 180) / Math.PI;
   const transform = `translate(${el.x}, ${el.y}) rotate(${rotateDeg}, ${cx}, ${cy})`;
 
-  if (el.type === 'table') {
-    const rows = (el.text || '').split('\n').map((line) => line.split('\t'));
-    const columnCount = Math.max(1, ...rows.map((row) => row.length));
-    const rowCount = Math.max(1, rows.length);
-    const cellWidth = el.width / columnCount;
-    const cellHeight = el.height / rowCount;
-    const headerFill = resolveFillColor(el.fillColor, el.fillStyle, theme) ?? 'none';
-    const tableStyle = el.tableStyle ?? 'grid';
-    const dashArray =
-      el.strokeStyle === 'dashed'
-        ? `${el.strokeWidth * 4} ${el.strokeWidth * 2}`
-        : el.strokeStyle === 'dotted'
-        ? `${el.strokeWidth} ${el.strokeWidth * 2}`
-        : undefined;
-
-    return (
-      <g
-        data-element-id={el.id}
-        data-element-type={el.type}
-        transform={transform}
-        opacity={el.opacity ?? 1}
-      >
-        {rows.map((row, rowIndex) =>
-          Array.from({ length: columnCount }, (_, columnIndex) => {
-            const cellText = row[columnIndex] ?? '';
-            const x = columnIndex * cellWidth;
-            const y = rowIndex * cellHeight;
-            return (
-              <g key={`${rowIndex}-${columnIndex}`}>
-                <rect
-                  x={x}
-                  y={y}
-                  width={cellWidth}
-                  height={cellHeight}
-                  fill={rowIndex === 0 ? (tableStyle === 'bold' ? stroke : headerFill) : tableStyle === 'striped' && rowIndex % 2 === 0 ? '#4DABF7' : 'none'}
-                  fillOpacity={tableStyle === 'striped' && rowIndex > 0 ? 0.12 : 1}
-                  stroke={tableStyle === 'minimal' ? 'none' : stroke}
-                  strokeWidth={el.strokeWidth}
-                  strokeDasharray={tableStyle === 'minimal' ? undefined : dashArray}
-                />
-                {tableStyle === 'minimal' && (
-                  <line x1={x} y1={y + cellHeight} x2={x + cellWidth} y2={y + cellHeight} stroke={stroke} strokeWidth={Math.max(0.75, el.strokeWidth * 0.7)} opacity={0.45} />
-                )}
-                <text
-                  x={x + 8}
-                  y={y + cellHeight / 2}
-                  dominantBaseline="middle"
-                  textAnchor="start"
-                  fill={tableStyle === 'bold' && rowIndex === 0 ? '#FFFFFF' : stroke}
-                  fontFamily={el.fontFamily}
-                  fontSize={Math.max(8, Math.min(el.fontSize, cellHeight * 0.58))}
-                  fontWeight={rowIndex === 0 || el.bold ? 'bold' : undefined}
-                  fontStyle={el.italic ? 'italic' : undefined}
-                >
-                  {parseInlineMarkdown(cellText).map((run, runIndex) => {
-                    const span = (
-                      <tspan
-                        key={runIndex}
-                        fontWeight={run.bold || rowIndex === 0 || el.bold ? 'bold' : undefined}
-                        fontStyle={run.italic || el.italic ? 'italic' : undefined}
-                        textDecoration={[
-                          el.underline || run.underline || run.href ? 'underline' : null,
-                          el.strikethrough || run.strikethrough ? 'line-through' : null,
-                        ].filter(Boolean).join(' ') || undefined}
-                        fontFamily={run.code ? 'JetBrains Mono' : undefined}
-                      >
-                        {run.text || ' '}
-                      </tspan>
-                    );
-                    return run.href ? (
-                      <a
-                        key={runIndex}
-                        href={run.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{ cursor: 'pointer' }}
-                        onPointerDown={(event) => event.stopPropagation()}
-                      >
-                        {span}
-                      </a>
-                    ) : span;
-                  })}
-                </text>
-              </g>
-            );
-          })
-        )}
-      </g>
-    );
-  }
+  if (el.type === 'table') return <TableRenderer element={el} theme={theme} />;
 
   if (el.type === 'chart') return <ChartRenderer element={el} theme={theme} />;
 
