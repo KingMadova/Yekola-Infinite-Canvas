@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { CanvasElement, ThemeMode } from '@/lib/types';
+import { parseTsvRows, serializeTsvRows, validateChartRows } from '@/lib/structuredData';
 
 type StructuredDataEditorProps = {
   element: CanvasElement;
@@ -10,16 +11,12 @@ type StructuredDataEditorProps = {
   onCancel: () => void;
 };
 
-function parseRows(text: string, isChart: boolean): string[][] {
-  if (!text.trim()) {
-    return isChart ? [['Produit A', '12'], ['Produit B', '18']] : [['En-tête 1', 'En-tête 2'], ['', '']];
-  }
-  return text.split(/\r?\n/).map((line) => line.split('\t'));
-}
-
 export function StructuredDataEditor({ element, theme, onCommit, onCancel }: StructuredDataEditorProps) {
   const isChart = element.type === 'chart';
-  const [rows, setRows] = useState<string[][]>(() => parseRows(element.text ?? '', isChart));
+  const [rows, setRows] = useState<string[][]>(() => parseTsvRows(
+    element.text ?? '',
+    isChart ? [['Produit A', '12'], ['Produit B', '18']] : [['En-tête 1', 'En-tête 2'], ['', '']]
+  ));
   const [pasteNotice, setPasteNotice] = useState('');
   const firstInputRef = useRef<HTMLInputElement>(null);
   const isDark = theme === 'dark';
@@ -29,16 +26,10 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
     () => rows.map((row) => Array.from({ length: columnCount }, (_, index) => row[index] ?? '')),
     [columnCount, rows]
   );
-  const chartErrors = useMemo(() => {
-    if (!isChart) return [];
-    return normalizedRows.flatMap((row, index) => {
-      const value = row[1].trim();
-      if (!row[0].trim()) return [`Ligne ${index + 1} : le libellé est obligatoire.`];
-      if (!value || !Number.isFinite(Number(value))) return [`Ligne ${index + 1} : entre une valeur numérique valide.`];
-      if (Number(value) < 0) return [`Ligne ${index + 1} : les valeurs négatives ne sont pas prises en charge.`];
-      return [];
-    });
-  }, [isChart, normalizedRows]);
+  const chartErrors = useMemo(
+    () => (isChart ? validateChartRows(normalizedRows) : []),
+    [isChart, normalizedRows]
+  );
 
   useEffect(() => {
     firstInputRef.current?.focus();
@@ -53,7 +44,7 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
       if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
         event.preventDefault();
         if (chartErrors.length === 0 && normalizedRows.length > 0) {
-          onCommit(normalizedRows.map((row) => row.join('\t')).join('\n'));
+          onCommit(serializeTsvRows(normalizedRows));
         }
       }
     };
@@ -116,7 +107,7 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
 
   const commit = () => {
     if (chartErrors.length > 0 || normalizedRows.length === 0) return;
-    onCommit(normalizedRows.map((row) => row.join('\t')).join('\n'));
+    onCommit(serializeTsvRows(normalizedRows));
   };
 
   return (
