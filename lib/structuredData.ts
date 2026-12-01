@@ -22,8 +22,11 @@ export function validateChartRows(rows: readonly (readonly string[])[], chartKin
     if (isXY && (!first || !second)) return [`Ligne ${index + 1} : les coordonnées X et Y sont obligatoires.`];
     if (!isXY && !first) return [`Ligne ${index + 1} : le libellé est obligatoire.`];
     if (!second) return [`Ligne ${index + 1} : entre une valeur numérique valide.`];
-    if (!Number.isFinite(Number(first)) || !Number.isFinite(Number(second))) {
-      return [isXY ? `Ligne ${index + 1} : X et Y doivent être des nombres valides.` : `Ligne ${index + 1} : entre une valeur numérique valide.`];
+    if (isXY && (!Number.isFinite(Number(first)) || !Number.isFinite(Number(second)))) {
+      return [`Ligne ${index + 1} : X et Y doivent être des nombres valides.`];
+    }
+    if (!Number.isFinite(Number(second))) {
+      return [`Ligne ${index + 1} : entre une valeur numérique valide.`];
     }
     if (!isXY && Number(second) < 0) return [`Ligne ${index + 1} : les valeurs négatives ne sont pas prises en charge.`];
     return [];
