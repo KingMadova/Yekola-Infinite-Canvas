@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { CanvasElement, ThemeMode } from '@/lib/types';
+import { ChartRenderer } from '@/components/canvas/ChartRenderer';
 import { parseTsvRows, serializeTsvRows, validateChartRows } from '@/lib/structuredData';
 
 type StructuredDataEditorProps = {
@@ -15,6 +16,7 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
   const isChart = element.type === 'chart';
   const chartKind = element.chartKind ?? 'bar';
   const isXYChart = chartKind === 'scatter' || chartKind === 'quadrant';
+  const supportsMultipleSeries = chartKind === 'bar' || chartKind === 'line' || chartKind === 'area';
   const [rows, setRows] = useState<string[][]>(() => parseTsvRows(
     element.text ?? '',
     isChart ? (isXYChart ? [['2', '8'], ['5', '4'], ['8', '9'], ['10', '3']] : chartKind === 'radar' ? [['Vitesse', '8'], ['Qualité', '7'], ['Coût', '5']] : [['Produit A', '12'], ['Produit B', '18']]) : [['En-tête 1', 'En-tête 2'], ['', '']]
@@ -25,6 +27,11 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
   const [tableDensity, setTableDensity] = useState<NonNullable<CanvasElement['tableDensity']>>(element.tableDensity ?? 'comfortable');
   const [tableBorder, setTableBorder] = useState<NonNullable<CanvasElement['tableBorder']>>(element.tableBorder ?? 'all');
   const [tableHeaderColor, setTableHeaderColor] = useState(element.tableHeaderColor ?? '#4DABF7');
+  const [seriesNames, setSeriesNames] = useState<string[]>(element.chartSeriesNames ?? []);
+  const [seriesColors, setSeriesColors] = useState<string[]>(element.chartSeriesColors ?? []);
+  const [chartXAxisLabel, setChartXAxisLabel] = useState(element.chartXAxisLabel ?? '');
+  const [chartYAxisLabel, setChartYAxisLabel] = useState(element.chartYAxisLabel ?? '');
+  const [chartShowLegend, setChartShowLegend] = useState(element.chartShowLegend !== false);
   const firstInputRef = useRef<HTMLInputElement>(null);
   const isDark = theme === 'dark';
 
@@ -51,7 +58,7 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
       if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
         event.preventDefault();
         if (chartErrors.length === 0 && normalizedRows.length > 0) {
-          onCommit(serializeTsvRows(normalizedRows), isChart ? undefined : { tableStyle, tableCellAlign, tableDensity, tableBorder, tableHeaderColor });
+          onCommit(serializeTsvRows(normalizedRows), isChart ? chartOptions : { tableStyle, tableCellAlign, tableDensity, tableBorder, tableHeaderColor });
         }
       }
     };
@@ -72,11 +79,11 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
   const addRow = () => setRows((current) => [...current, Array.from({ length: columnCount }, () => '')]);
   const removeRow = (index: number) => setRows((current) => current.length <= 1 ? current : current.filter((_, rowIndex) => rowIndex !== index));
   const addColumn = () => {
-    if (isChart) return;
+    if (isChart && !supportsMultipleSeries) return;
     setRows((current) => current.map((row) => [...row, '']));
   };
   const removeColumn = (index: number) => {
-    if (columnCount <= 1 || (isChart && index < 2)) return;
+    if (columnCount <= 1 || (isChart && (!supportsMultipleSeries || index < 2))) return;
     setRows((current) => current.map((row) => row.filter((_, columnIndex) => columnIndex !== index)));
   };
 
@@ -85,8 +92,8 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
     if (!pasted.includes('\t') && !pasted.includes('\n')) return;
     event.preventDefault();
     const matrix = pasted.replace(/\r/g, '').split('\n').filter((line, index, all) => line !== '' || index < all.length - 1).map((line) => line.split('\t'));
-    if (isChart && matrix.some((pasteRow) => pasteRow.length > 2)) {
-      setPasteNotice('Un graphique accepte actuellement deux colonnes : libellé et valeur. Le collage n’a pas été appliqué.');
+    if (isChart && (!supportsMultipleSeries && matrix.some((pasteRow) => pasteRow.length > 2) || (isXYChart && matrix.some((pasteRow) => pasteRow.length > 2)))) {
+      setPasteNotice('Ce type de graphique accepte deux colonnes au maximum. Le collage n’a pas été appliqué.');
       return;
     }
     setPasteNotice('');
@@ -112,9 +119,15 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
     ? 'border-white/15 bg-[#22252d] text-white placeholder:text-white/35'
     : 'border-black/15 bg-white text-[#1f2937] placeholder:text-black/35';
 
+  const chartOptions: Partial<CanvasElement> = isChart ? {
+    chartSeriesNames: normalizedRows[0]?.slice(1).map((_, index) => seriesNames[index]?.trim() || `Série ${index + 1}`),
+    chartSeriesColors: normalizedRows[0]?.slice(1).map((_, index) => seriesColors[index] || ''),
+    chartXAxisLabel, chartYAxisLabel, chartShowLegend,
+  } : {};
+
   const commit = () => {
     if (chartErrors.length > 0 || normalizedRows.length === 0) return;
-    onCommit(serializeTsvRows(normalizedRows), isChart ? undefined : { tableStyle, tableCellAlign, tableDensity, tableBorder, tableHeaderColor });
+    onCommit(serializeTsvRows(normalizedRows), isChart ? chartOptions : { tableStyle, tableCellAlign, tableDensity, tableBorder, tableHeaderColor });
   };
 
   return (
@@ -139,7 +152,7 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
               {isChart ? 'Modifier les données du graphique' : 'Modifier le tableau'}
             </h2>
             <p className="mt-1 text-xs opacity-65">
-              {isChart ? (isXYChart ? 'Chaque ligne contient une coordonnée X et une coordonnée Y.' : 'Chaque ligne représente une catégorie et sa valeur.') : 'Modifie les cellules directement. Tu peux aussi coller une plage depuis un tableur.'}
+              {isChart ? (isXYChart ? 'Chaque ligne contient une coordonnée X et une coordonnée Y.' : supportsMultipleSeries ? 'Première colonne : catégorie. Chaque colonne suivante représente une série numérique.' : 'Chaque ligne représente une catégorie et sa valeur.') : 'Modifie les cellules directement. Tu peux aussi coller une plage depuis un tableur.'}
             </p>
           </div>
           <button type="button" onClick={onCancel} className="rounded-md px-2 py-1 text-sm opacity-70 hover:bg-current/10" aria-label="Fermer">✕</button>
@@ -178,6 +191,28 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
               </label>
             </div>
           )}
+          {isChart && supportsMultipleSeries && (
+            <div className="mb-4 grid gap-3 rounded-lg border border-current/10 p-3 sm:grid-cols-2">
+              <div className="sm:col-span-2 text-xs font-semibold">Paramètres du graphique</div>
+              {normalizedRows[0]?.slice(1).map((_, index) => (
+                <div key={index} className="flex items-center gap-2">
+                  <input aria-label={`Nom de la série ${index + 1}`} value={seriesNames[index] ?? ''} onChange={(event) => setSeriesNames((current) => { const next = [...current]; next[index] = event.target.value; return next; })} placeholder={`Série ${index + 1}`} className={`min-w-0 flex-1 rounded-md border px-2 py-2 text-xs ${input}`} />
+                  <input aria-label={`Couleur de la série ${index + 1}`} type="color" value={seriesColors[index] || ['#4DABF7','#CC5DE8','#51CF66','#FF922B','#F06595'][index % 5]} onChange={(event) => setSeriesColors((current) => { const next = [...current]; next[index] = event.target.value; return next; })} className="h-9 w-10 cursor-pointer rounded border border-current/15 bg-transparent p-1" />
+                </div>
+              ))}
+              <label className="flex flex-col gap-1 text-xs">Titre de l’axe X<input value={chartXAxisLabel} onChange={(event) => setChartXAxisLabel(event.target.value)} maxLength={60} className={`rounded-md border px-2 py-2 ${input}`} /></label>
+              <label className="flex flex-col gap-1 text-xs">Titre de l’axe Y<input value={chartYAxisLabel} onChange={(event) => setChartYAxisLabel(event.target.value)} maxLength={60} className={`rounded-md border px-2 py-2 ${input}`} /></label>
+              <label className="flex items-center gap-2 text-xs sm:col-span-2"><input type="checkbox" checked={chartShowLegend} onChange={(event) => setChartShowLegend(event.target.checked)} /> Afficher la légende</label>
+            </div>
+          )}
+          {isChart && chartErrors.length === 0 && (
+            <div className="mb-4 rounded-lg border border-current/10 p-3">
+              <p className="mb-2 text-xs font-semibold">Aperçu en direct</p>
+              <svg viewBox="0 0 420 240" className="h-48 w-full" role="img" aria-label="Aperçu du graphique">
+                <ChartRenderer element={{ ...element, x: 0, y: 0, width: 420, height: 240, text: serializeTsvRows(normalizedRows), chartSeriesNames: chartOptions.chartSeriesNames, chartSeriesColors: chartOptions.chartSeriesColors, chartXAxisLabel, chartYAxisLabel, chartShowLegend }} theme={theme} />
+              </svg>
+            </div>
+          )}
           <div className="overflow-x-auto rounded-lg border border-current/10">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
@@ -185,8 +220,8 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
                   {Array.from({ length: columnCount }, (_, columnIndex) => (
                     <th key={columnIndex} className="min-w-36 border-b border-r border-current/10 px-2 py-2 font-medium last:border-r-0">
                       <div className="flex items-center justify-between gap-2">
-                        <span>{isChart ? (columnIndex === 0 ? (isXYChart ? 'X' : 'Libellé') : columnIndex === 1 ? (isXYChart ? 'Y' : 'Valeur') : `Colonne supplémentaire ${columnIndex - 1}`) : `Colonne ${columnIndex + 1}`}</span>
-                        {columnCount > 1 && (!isChart || columnIndex >= 2) && (
+                        <span>{isChart ? (columnIndex === 0 ? (isXYChart ? 'X' : 'Catégorie') : columnIndex === 1 ? (isXYChart ? 'Y' : 'Série 1') : `Série ${columnIndex}`) : `Colonne ${columnIndex + 1}`}</span>
+                        {columnCount > 1 && (!isChart || (supportsMultipleSeries && columnIndex >= 2)) && (
                           <button type="button" onClick={() => removeColumn(columnIndex)} className="rounded px-1 opacity-55 hover:bg-red-500/10 hover:text-red-500" aria-label={`Supprimer la colonne ${columnIndex + 1}`}>×</button>
                         )}
                       </div>
@@ -202,7 +237,7 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
                       <td key={columnIndex} className="border-b border-r border-current/10 p-1 last:border-r-0">
                         <input
                           ref={rowIndex === 0 && columnIndex === 0 ? firstInputRef : undefined}
-                          aria-label={`Ligne ${rowIndex + 1}, ${isChart ? (isXYChart ? (columnIndex === 0 ? 'coordonnée X' : 'coordonnée Y') : (columnIndex === 0 ? 'libellé' : 'valeur')) : `colonne ${columnIndex + 1}`}`}
+                          aria-label={`Ligne ${rowIndex + 1}, ${isChart ? (isXYChart ? (columnIndex === 0 ? 'coordonnée X' : 'coordonnée Y') : (columnIndex === 0 ? 'catégorie' : `valeur série ${columnIndex}`)) : `colonne ${columnIndex + 1}`}`}
                           type={isChart && (isXYChart || columnIndex === 1) ? 'number' : 'text'}
                           min={isChart && !isXYChart && columnIndex === 1 ? 0 : undefined}
                           step={isChart && (isXYChart || columnIndex === 1) ? 'any' : undefined}
@@ -226,7 +261,7 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
 
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" onClick={addRow} className="rounded-md border border-current/15 px-3 py-2 text-xs font-medium hover:bg-current/5">+ Ajouter une ligne</button>
-            {!isChart && <button type="button" onClick={addColumn} className="rounded-md border border-current/15 px-3 py-2 text-xs font-medium hover:bg-current/5">+ Ajouter une colonne</button>}
+            {(!isChart || supportsMultipleSeries) && <button type="button" onClick={addColumn} className="rounded-md border border-current/15 px-3 py-2 text-xs font-medium hover:bg-current/5">{isChart ? '+ Ajouter une série' : '+ Ajouter une colonne'}</button>}
           </div>
 
           {isChart && chartErrors.length > 0 && (
