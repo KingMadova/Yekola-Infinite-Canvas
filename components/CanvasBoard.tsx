@@ -275,7 +275,7 @@ function InlineTextEditor({
           handleCommit();
         }
       }}
-      className="absolute z-30 bg-transparent outline-none resize-none text-center flex items-center justify-center p-2 rounded-md border border-[#4DA1FF]"
+      className="absolute z-30 bg-transparent outline-none resize-none flex items-center justify-center p-2 rounded-md border border-[#4DA1FF]"
       style={{
         left: `${editingRect.left}px`,
         top: `${editingRect.top}px`,
@@ -1994,7 +1994,7 @@ export default function CanvasBoard({
           fontSize={editingEl.fontSize * viewport.zoom}
           color={resolveStrokeColor(editingEl.strokeColor, theme)}
           backgroundColor={editingEl.type === 'connector' ? tokens.canvasBg : 'transparent'}
-          textAlign={editingEl.textAlign ?? (editingEl.type === 'text' ? 'left' : 'center')}
+          textAlign={editingEl.textAlign ?? (editingEl.type === 'text' || editingEl.type === 'table' || editingEl.type === 'chart' || editingEl.type === 'comment' ? 'left' : 'center')}
           textPadding={(editingEl.textPadding ?? 8) * viewport.zoom}
           lineHeight={editingEl.lineHeight ?? 1.25}
           letterSpacing={(editingEl.letterSpacing ?? 0) * viewport.zoom}
