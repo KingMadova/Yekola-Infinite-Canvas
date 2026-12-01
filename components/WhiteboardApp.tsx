@@ -1191,7 +1191,7 @@ function WhiteboardWorkspace() {
         showGrid={prefs.showGrid}
         zoom={activeBoard.viewport.zoom}
         activeTool={activeTool}
-        chartKind={chartKind}
+        chartKind={selectedElements.length === 1 && selectedElements[0].type === 'chart' ? selectedElements[0].chartKind ?? chartKind : chartKind}
         drawSubTool={drawSubTool}
         connectorStyle={styleDefaults.connectorStyle}
         canUndo={history.past.length > 0}
