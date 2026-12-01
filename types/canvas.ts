@@ -206,7 +206,7 @@ export interface CanvasElement {
   embedUrl?: string;
   /** Local annotation status; comments are stored with the board. */
   commentResolved?: boolean;
-  chartKind?: 'bar' | 'line' | 'pie';
+  chartKind?: 'bar' | 'line' | 'area' | 'scatter' | 'pie' | 'donut' | 'radar' | 'quadrant';
   /** Visual treatment for native table elements; omitted legacy values use the grid style. */
   tableStyle?: 'grid' | 'striped' | 'minimal' | 'bold';
   /** Color palette for chart series; omitted legacy values use the vivid palette. */
