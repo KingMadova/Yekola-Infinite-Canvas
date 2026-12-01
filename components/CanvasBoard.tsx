@@ -52,7 +52,7 @@ interface CanvasBoardProps {
   editingId: string | null;
   onSelectIds: (ids: string[]) => void;
   onViewportChange: (vp: ViewportState) => void;
-  onElementsCommit: (nextElements: CanvasElement[], nextSelectedIds?: string[]) => void;
+  onElementsCommit: (nextElements: CanvasElement[], nextSelectedIds?: string[], historySnapshot?: CanvasElement[]) => void;
   onElementsLiveUpdate: (nextElements: CanvasElement[]) => void;
   onStartEditing: (id: string | null) => void;
   onToolResetToSelect: () => void;
