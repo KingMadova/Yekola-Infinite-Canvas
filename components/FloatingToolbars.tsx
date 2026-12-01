@@ -269,6 +269,7 @@ export default function FloatingToolbars({
   const [drawPopoverOpen, setDrawPopoverOpen] = useState(false);
   const [connectorPopoverOpen, setConnectorPopoverOpen] = useState(false);
   const [tableChartsOpen, setTableChartsOpen] = useState(false);
+  const tableChartsRef = useRef<HTMLDivElement>(null);
   const [iosGuideOpen, setIosGuideOpen] = useState(false);
   const [embedDialogOpen, setEmbedDialogOpen] = useState(false);
   const [embedUrl, setEmbedUrl] = useState('');
@@ -382,6 +383,17 @@ export default function FloatingToolbars({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onOpenImageLibrary, presentationOpen]);
+
+  useEffect(() => {
+    if (!tableChartsOpen) return;
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (event.target instanceof Node && !tableChartsRef.current?.contains(event.target)) {
+        setTableChartsOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', closeOnOutsidePointer);
+    return () => window.removeEventListener('pointerdown', closeOnOutsidePointer);
+  }, [tableChartsOpen]);
 
   // A style popover belongs to the current toolbar interaction. Close it when
   // the user returns to the canvas so it cannot cover the workspace after selection.
@@ -640,7 +652,7 @@ export default function FloatingToolbars({
           <MessageCircle className="w-4 h-4" />
         </button>
 
-        <div className="relative">
+        <div className="relative" ref={tableChartsRef}>
           <button
             type="button"
             aria-label="Tableaux et graphiques (G)"
@@ -1724,15 +1736,15 @@ export default function FloatingToolbars({
                 {primarySelected.type === 'chart' && (
                   <div>
                     <p className="text-xs font-medium mb-1.5 opacity-70">Type de graphique</p>
-                    <div className="grid grid-cols-3 gap-1">
-                      {(['bar', 'line', 'pie'] as const).map((kind) => (
+                    <div className="grid grid-cols-4 gap-1">
+                      {(['bar', 'line', 'area', 'scatter', 'pie', 'donut', 'radar', 'quadrant'] as const).map((kind) => (
                         <button
                           key={kind}
                           type="button"
                           onClick={() => onUpdateSelectedStyle({ chartKind: kind })}
                           className={`koboyo-btn py-1.5 text-xs ${(primarySelected.chartKind ?? 'bar') === kind ? toolBtnActive : toolBtnIdle}`}
                         >
-                          {kind === 'bar' ? 'Barres' : kind === 'line' ? 'Ligne' : 'Secteurs'}
+                          {{ bar: 'Barres', line: 'Lignes', area: 'Aires', scatter: 'Dispersion', pie: 'Secteurs', donut: 'Anneau', radar: 'Radar', quadrant: 'Quadrants' }[kind]}
                         </button>
                       ))}
                     </div>
