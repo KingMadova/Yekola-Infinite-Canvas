@@ -304,8 +304,8 @@ function WhiteboardWorkspace() {
   );
 
   const commitElements = useCallback(
-    (nextElements: CanvasElement[], nextSelectedIds?: string[]) => {
-      const currentElements = activeBoardRef.current?.elements ?? [];
+    (nextElements: CanvasElement[], nextSelectedIds?: string[], historySnapshot?: CanvasElement[]) => {
+      const currentElements = historySnapshot ?? activeBoardRef.current?.elements ?? [];
       setHistory((prev) => ({
         past: [...prev.past.slice(-49), currentElements],
         future: [],
