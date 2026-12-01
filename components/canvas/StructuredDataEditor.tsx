@@ -20,6 +20,7 @@ function parseRows(text: string, isChart: boolean): string[][] {
 export function StructuredDataEditor({ element, theme, onCommit, onCancel }: StructuredDataEditorProps) {
   const isChart = element.type === 'chart';
   const [rows, setRows] = useState<string[][]>(() => parseRows(element.text ?? '', isChart));
+  const [pasteNotice, setPasteNotice] = useState('');
   const firstInputRef = useRef<HTMLInputElement>(null);
   const isDark = theme === 'dark';
 
@@ -86,6 +87,11 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
     if (!pasted.includes('\t') && !pasted.includes('\n')) return;
     event.preventDefault();
     const matrix = pasted.replace(/\r/g, '').split('\n').filter((line, index, all) => line !== '' || index < all.length - 1).map((line) => line.split('\t'));
+    if (isChart && matrix.some((pasteRow) => pasteRow.length > 2)) {
+      setPasteNotice('Un graphique accepte actuellement deux colonnes : libellé et valeur. Le collage n’a pas été appliqué.');
+      return;
+    }
+    setPasteNotice('');
     setRows((current) => {
       const next = current.map((row) => [...row]);
       matrix.forEach((pasteRow, pasteRowIndex) => {
@@ -93,7 +99,6 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
         while (next.length <= targetRow) next.push(Array.from({ length: columnCount }, () => ''));
         pasteRow.forEach((value, pasteColumnIndex) => {
           const targetColumn = columnIndex + pasteColumnIndex;
-          if (isChart && targetColumn > 1) return;
           while (next[targetRow].length <= targetColumn) next[targetRow].push('');
           next[targetRow][targetColumn] = value;
         });
@@ -186,6 +191,8 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
               </tbody>
             </table>
           </div>
+
+          {pasteNotice && <p role="alert" className="mt-3 text-xs text-amber-600 dark:text-amber-300">{pasteNotice}</p>}
 
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" onClick={addRow} className="rounded-md border border-current/15 px-3 py-2 text-xs font-medium hover:bg-current/5">+ Ajouter une ligne</button>
