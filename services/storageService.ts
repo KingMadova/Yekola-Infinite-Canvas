@@ -17,6 +17,22 @@ import {
 export const UI_PREFS_KEY = 'koboyo_ui_prefs_v1';
 export const LEGACY_STORAGE_KEY = 'koboyo_canvas_document_v1';
 
+export function getStorageErrorMessage(error: unknown): string {
+  const name = error instanceof DOMException ? error.name : '';
+  const message = error instanceof Error ? error.message.toLowerCase() : '';
+
+  if (name === 'QuotaExceededError' || message.includes('quota') || message.includes('storage full')) {
+    return "L'espace de stockage local est plein. Libère de l'espace dans ton navigateur puis réessaie.";
+  }
+  if (name === 'SecurityError' || name === 'NotAllowedError') {
+    return "Le navigateur a bloqué l'accès au stockage local. Vérifie les paramètres de confidentialité.";
+  }
+  if (name === 'InvalidStateError' || name === 'UnknownError') {
+    return "La base locale est momentanément indisponible. Recharge Yekola et réessaie.";
+  }
+  return "La sauvegarde locale a échoué. Tes dernières modifications ne sont peut-être pas enregistrées.";
+}
+
 export function createStarterElements(): CanvasElement[] {
   const n1: CanvasElement = {
     id: 'starter_client',
