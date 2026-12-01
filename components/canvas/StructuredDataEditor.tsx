@@ -17,7 +17,7 @@ export function StructuredDataEditor({ element, theme, onCommit, onCancel }: Str
   const isXYChart = chartKind === 'scatter' || chartKind === 'quadrant';
   const [rows, setRows] = useState<string[][]>(() => parseTsvRows(
     element.text ?? '',
-    isChart ? (isXYChart ? [['2', '8'], ['5', '4'], ['8', '9'], ['10', '3']] : [['Produit A', '12'], ['Produit B', '18']]) : [['En-tête 1', 'En-tête 2'], ['', '']]
+    isChart ? (isXYChart ? [['2', '8'], ['5', '4'], ['8', '9'], ['10', '3']] : chartKind === 'radar' ? [['Vitesse', '8'], ['Qualité', '7'], ['Coût', '5']] : [['Produit A', '12'], ['Produit B', '18']]) : [['En-tête 1', 'En-tête 2'], ['', '']]
   ));
   const [pasteNotice, setPasteNotice] = useState('');
   const firstInputRef = useRef<HTMLInputElement>(null);
