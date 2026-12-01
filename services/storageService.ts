@@ -818,6 +818,15 @@ export function validateCanvasDocumentPayload(rawJson: string): ValidatedImportP
       if (item.chartPalette === 'vivid' || item.chartPalette === 'ocean' || item.chartPalette === 'earth' || item.chartPalette === 'mono') {
         base.chartPalette = item.chartPalette;
       }
+      if (Array.isArray(item.chartSeriesNames)) {
+        base.chartSeriesNames = item.chartSeriesNames.slice(0, 8).map((name) => typeof name === 'string' ? name.slice(0, 60) : '').filter(Boolean);
+      }
+      if (Array.isArray(item.chartSeriesColors)) {
+        base.chartSeriesColors = item.chartSeriesColors.slice(0, 8).map((color) => typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color) ? color : '');
+      }
+      if (typeof item.chartXAxisLabel === 'string') base.chartXAxisLabel = item.chartXAxisLabel.slice(0, 60);
+      if (typeof item.chartYAxisLabel === 'string') base.chartYAxisLabel = item.chartYAxisLabel.slice(0, 60);
+      if (typeof item.chartShowLegend === 'boolean') base.chartShowLegend = item.chartShowLegend;
       if (typeof item.diagramGroupId === 'string' && item.diagramGroupId.trim()) {
         base.diagramGroupId = item.diagramGroupId.trim().slice(0, 128);
       }
