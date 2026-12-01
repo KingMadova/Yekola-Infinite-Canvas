@@ -238,7 +238,7 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
           width: 320,
           height: 200,
           text: 'A\t10\nB\t20',
-          chartKind: 'pie',
+          chartKind: 'radar',
           chartPalette: 'ocean',
         },
         {
@@ -276,6 +276,7 @@ test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types
   assert.equal(withRichText?.elements[1].type, 'table');
   assert.equal(withRichText?.elements[1].text, 'Nom\tValeur\nA\t10');
   assert.equal(withRichText?.elements[1].tableStyle, 'striped');
+  assert.equal(withRichText?.elements.find((element) => element.id === 'chart-1')?.chartKind, 'radar');
   assert.equal(withRichText?.elements[2].connectorStyle, 'multi');
   assert.equal(withRichText?.elements[3].type, 'embed');
   assert.equal(withRichText?.elements[3].embedUrl, 'https://example.com/embed');
