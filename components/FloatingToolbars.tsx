@@ -102,6 +102,8 @@ interface FloatingToolbarsProps {
   selectedElements: CanvasElement[];
   codeOpen: boolean;
   saveStatus: SaveStatus;
+  saveErrorMessage: string | null;
+  storageUsagePercent: number | null;
   isOnline: boolean;
   presentationOpen: boolean;
   boardsCount: number;
@@ -223,6 +225,8 @@ export default function FloatingToolbars({
   selectedElements,
   codeOpen,
   saveStatus,
+  saveErrorMessage,
+  storageUsagePercent,
   isOnline,
   presentationOpen,
   boardsCount,
@@ -851,6 +855,16 @@ export default function FloatingToolbars({
 
           <div className="hidden sm:flex items-center gap-2 pr-1.5 shrink-0">
             {renderSaveLabel()}
+            {storageUsagePercent !== null && storageUsagePercent >= 80 && (
+              <span
+                className="flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400"
+                role="status"
+                title={`Le navigateur utilise environ ${storageUsagePercent}% de son espace de stockage disponible pour ce site.`}
+              >
+                <AlertTriangle className="w-3 h-3" />
+                <span className="hidden xl:inline">Stockage {storageUsagePercent}%</span>
+              </span>
+            )}
             <span
               data-testid="network-status"
               aria-label={isOnline ? 'En ligne' : 'Hors ligne'}
