@@ -1517,7 +1517,7 @@ export default function CanvasBoard({
         if (created && created.width < 18 && created.height < 18) {
           // Click-to-place default dimensions
           const defaultW = created.type === 'table' ? 320 : created.type === 'chart' ? 340 : created.type === 'diamond' ? 150 : created.type === 'sticky' ? 180 : 170;
-          const defaultH = created.type === 'table' ? 180 : created.type === 'chart' ? 340 : created.type === 'diamond' ? 116 : created.type === 'sticky' ? 130 : 90;
+          const defaultH = created.type === 'table' ? 180 : created.type === 'chart' ? 220 : created.type === 'diamond' ? 116 : created.type === 'sticky' ? 130 : 90;
           finalElements = elementsRef.current.map((el) =>
             el.id === state.elementId
               ? {
