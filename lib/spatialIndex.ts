@@ -46,7 +46,7 @@ export function buildCanvasSpatialIndex(
 
     if (coveredCells > 256) {
       oversizedIds.add(element.id);
-      return;
+      continue;
     }
 
     for (let cellX = minCellX; cellX <= maxCellX; cellX++) {
