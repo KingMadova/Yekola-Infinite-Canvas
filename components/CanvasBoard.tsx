@@ -606,11 +606,8 @@ export default function CanvasBoard({
 
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<SVGSVGElement>) => {
-      if (editingId) {
-        onStartEditing(null);
-        return;
-      }
-
+      // Let the textarea receive its native blur before processing the canvas
+      // pointer event. Unmounting the editor here would discard its draft text.
       const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
       const worldPt = screenToWorld(screenPt, viewport);
       if (e.button === 2) {
@@ -1551,11 +1548,8 @@ export default function CanvasBoard({
         suppressContextMenuRef.current = false;
         return;
       }
-      if (editingId) {
-        onStartEditing(null);
-        return;
-      }
-
+      // The editor commits on blur; do not unmount it before the browser
+      // dispatches that blur event.
       const screenPt = getLocalScreenPoint(e.clientX, e.clientY);
       const worldPt = screenToWorld(screenPt, viewportRef.current);
       const tolerance = 8 / viewportRef.current.zoom;
