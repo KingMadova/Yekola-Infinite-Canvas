@@ -335,9 +335,13 @@ export default function FloatingToolbars({
     }
     if (saveStatus === 'error') {
       return (
-        <span className="flex items-center gap-1 text-[11px] text-red-500 font-medium">
+        <span
+          className="flex items-center gap-1 text-[11px] text-red-500 font-medium"
+          title={saveErrorMessage ?? 'Erreur de sauvegarde locale'}
+          role="status"
+        >
           <AlertTriangle className="w-3 h-3" />
-          <span className="hidden md:inline">Erreur sauvegarde</span>
+          <span className="hidden md:inline">Sauvegarde échouée</span>
         </span>
       );
     }
