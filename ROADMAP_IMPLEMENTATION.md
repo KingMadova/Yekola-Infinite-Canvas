@@ -20,9 +20,9 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - [x] Ajouter des tests de non-régression sur les ancres, les trajets de connecteurs, les limites et l'index spatial.
 - [ ] Mesurer les performances en navigateur sur 1 000 à 10 000 éléments réels (le test unitaire 1 000 éléments est ajouté).
 - [x] Préserver les waypoints lors du déplacement souris/clavier et du Alt+drag ; préserver les bindings internes lors de la duplication Alt+drag ; ajouter le pas clavier de 100 px avec Ctrl/Cmd+Shift+flèches.
-- [x] Éviter de reconstruire les limites et l'index spatial complets à chaque frame pendant les gestes transitoires (déplacement, redimensionnement, rotation, création et tracé) ; reconstruire après validation ou annulation du geste.
 - [x] Utiliser l'index spatial pour réduire les candidats de la sélection rectangulaire (marquee).
 - [x] Ajouter un test de réduction des candidats sur 10 000 éléments et un générateur de tableau JSON de benchmark (1 à 50 000 éléments).
+- [ ] Éviter la reconstruction des limites et de l'index spatial complet à chaque frame pendant les gestes transitoires : l'audit du flux React a confirmé que les mises à jour live remplacent le tableau d'éléments et invalident les mémos globaux. Une première tentative fondée sur des refs en phase de rendu a été rejetée par les règles React Hooks et retirée ; une solution respectant le cycle React doit être conçue et mesurée.
 
 **Critère de sortie :** les tableaux denses restent manipulables, sans perte d'éléments, de connecteurs liés ou de sélection lors du pan/zoom.
 
@@ -133,7 +133,7 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - Base : branche `feat/windows-offline-release`.
 - Contrôle qualité : CI étendue aux branches `feat/**`, avec vérification TypeScript, lint, syntaxe du Service Worker, tests canvas/Diagram-as-Code/RoughJS/stockage et build de production. Le test Diagram-as-Code des graphiques a été réaligné sur le modèle natif `chart` ; un test de duplication/restauration des tableaux et graphiques structurés a été ajouté. La CI a validé le commit `2fd2076`; les changements de performance P0 attendent leur propre exécution CI.
 - Icônes : architecture multi-fournisseur préparée ; accord Koboyo annoncé par le propriétaire du projet, intégration complète planifiée en P7 après vérification de son périmètre.
-- P0 : culling viewport + marge, index spatial uniforme pour culling/hit-testing/snapping, tests LRU RoughJS et requêtes spatiales 1k/10k ; index spatial conservé pendant les gestes transitoires et sélection rectangulaire indexée ; générateur de documents de benchmark ajouté. Le benchmark réel dans le navigateur sur 1k–10k et la vérification visuelle des gestes restent à exécuter.
+- P0 : culling viewport + marge, index spatial uniforme pour culling/hit-testing/snapping, tests LRU RoughJS et requêtes spatiales 1k/10k ; sélection rectangulaire indexée ; index des connecteurs par éléments liés ; générateur de documents et protocole de benchmark navigateur ajoutés. L'audit a identifié une reconstruction O(N) des limites/index pendant les mises à jour live de gestes, optimisation encore ouverte. Le benchmark réel dans le navigateur sur 1k–10k et la vérification visuelle des gestes restent à exécuter.
 - P1 : catalogue de formes étendu, registre, menu contextuel et barre de propriétés filtrée selon le type livrés ; ancres échantillonnées ajoutées pour plusieurs contours courbes, d'autres formes organiques restent à valider.
 - P2 : connecteurs courbes et multi-points, insertion/déplacement de waypoints, midpoint de libellé, flèches début/fin et prévisualisation des ancres cardinales au survol ; validation complète des contours après resize/rotation encore à faire.
 - P3 : Markdown inline sûr, styles de texte, alignements, marges, espacement, opacité, géométrie et URL HTTP(S) ; champs conservés à l'import JSON.
