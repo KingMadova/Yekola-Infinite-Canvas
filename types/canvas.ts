@@ -253,6 +253,8 @@ export interface CanvasElement {
   iconProvider?: IconProviderId;
   /** Sanitized, self-contained SVG source for user-imported icons. */
   iconSvgMarkup?: string;
+  /** Optional monochrome tint for a user-imported SVG; omitted preserves original colours. */
+  iconTintColor?: string;
   // Identifies elements generated together by one Diagram-as-Code panel.
   diagramGroupId?: string;
   /** Optional user-created group; selecting one member selects the whole group. */
