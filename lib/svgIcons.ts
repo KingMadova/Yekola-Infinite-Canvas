@@ -108,3 +108,31 @@ export function sanitizeSvgMarkup(source: string): string | null {
 export function svgMarkupToDataUrl(markup: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`;
 }
+
+/** Apply a single tint to an imported monochrome SVG without changing its geometry. */
+export function tintSvgMarkup(source: string, color: string): string {
+  const safeColor = /^#[0-9a-f]{6}$/i.test(color) ? color : '#1F2937';
+  const sanitized = sanitizeSvgMarkup(source);
+  if (!sanitized) return '';
+
+  return sanitized.replace(
+    /<(path|circle|ellipse|rect|line|polyline|polygon)\\b([^>]*)>/gi,
+    (tag, elementName: string, rawAttributes: string) => {
+      let attributes = rawAttributes;
+      const replacePaint = (name: 'fill' | 'stroke') => {
+        const expression = new RegExp('\\\\b' + name + '\\\\s*=\\\\s*(["\\\\'])(.*?)\\\\1', 'i');
+        const match = attributes.match(expression);
+        if (match) {
+          if (!/^(none|transparent)$/i.test(match[2])) {
+            attributes = attributes.replace(expression, `${name}="${safeColor}"`);
+          }
+        } else if (name === 'fill' && !/\\\\bstroke\\\\s*=/i.test(attributes)) {
+          attributes += ` fill="${safeColor}"`;
+        }
+      };
+      replacePaint('fill');
+      replacePaint('stroke');
+      return `<${elementName}${attributes}>`;
+    }
+  );
+}
