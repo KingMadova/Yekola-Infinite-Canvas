@@ -157,6 +157,32 @@ test('RoughJS cache reuses geometry and respects its LRU size limit', () => {
   resetRoughCacheStats();
 });
 
+test('spatial index maps bound elements to their connectors', () => {
+  const start = makeRect('bound-start', 0, 0);
+  const end = makeRect('bound-end', 260, 0);
+  const connector: CanvasElement = {
+    ...makeRect('bound-connector', 160, 40, 100, 0),
+    type: 'connector',
+    startPoint: { x: 160, y: 40 },
+    endPoint: { x: 260, y: 40 },
+    startBindingId: start.id,
+    endBindingId: end.id,
+    connectorStyle: 'straight',
+  };
+  const elements = [start, end, connector];
+  const bounds = new Map(elements.map((element) => [element.id, getElementBounds(element)] as const));
+  const index = buildCanvasSpatialIndex(elements, bounds);
+
+  assert.deepEqual(
+    [...(index.boundConnectorIdsByElementId.get(start.id) ?? [])],
+    [connector.id]
+  );
+  assert.deepEqual(
+    [...(index.boundConnectorIdsByElementId.get(end.id) ?? [])],
+    [connector.id]
+  );
+});
+
 test('spatial index returns only intersecting elements in original z-order', () => {
   const elements = [
     makeRect('near-a', 0, 0),
