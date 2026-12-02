@@ -6,7 +6,7 @@ import { TableRenderer } from './TableRenderer';
 import { getElementDefinition } from '@/lib/elementRegistry';
 import { getConnectorMidpoint, resolveFillColor, resolveStrokeColor } from '@/lib/geometry';
 import { CanvasIconSvg } from '@/lib/iconRegistry';
-import { svgMarkupToDataUrl } from '@/lib/svgIcons';
+import { svgMarkupToDataUrl, tintSvgMarkup } from '@/lib/svgIcons';
 import { generateElementPaths } from '@/lib/roughRenderer';
 import { CanvasElement, ThemeMode } from '@/lib/types';
 import { getSafeEmbedUrl, parseInlineMarkdown } from '@/lib/richText';
@@ -28,8 +28,8 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
 }: CanvasElementItemProps) {
   const stroke = resolveStrokeColor(el.strokeColor, theme);
   const iconSvgDataUrl = useMemo(
-    () => (el.iconSvgMarkup ? svgMarkupToDataUrl(el.iconSvgMarkup) : null),
-    [el.iconSvgMarkup]
+    () => (el.iconSvgMarkup ? svgMarkupToDataUrl(el.iconTintColor ? tintSvgMarkup(el.iconSvgMarkup, el.iconTintColor) : el.iconSvgMarkup) : null),
+    [el.iconSvgMarkup, el.iconTintColor]
   );
 
   const roughResult = useMemo(() => {
