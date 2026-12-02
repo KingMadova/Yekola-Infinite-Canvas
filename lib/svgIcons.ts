@@ -30,6 +30,7 @@ export function sanitizeSvgMarkup(source: string): string | null {
   if (typeof source !== 'string' || source.length === 0 || source.length > MAX_SVG_BYTES) {
     return null;
   }
+  if (/<!DOCTYPE|<!ENTITY/i.test(source)) return null;
   if (typeof DOMParser === 'undefined' || typeof XMLSerializer === 'undefined') {
     return null;
   }
