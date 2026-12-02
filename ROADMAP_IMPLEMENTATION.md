@@ -1,6 +1,6 @@
 # Yekola — plan d'implémentation des évolutions
 
-Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés pendant l'audit de Koboyo et les priorités d'architecture déjà retenues pour Yekola. Les évolutions sont livrées par phases indépendantes sur la branche `fix/p0-canvas-safety`.
+Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés pendant l'audit de Koboyo et les priorités d'architecture déjà retenues pour Yekola. Les évolutions sont livrées par phases indépendantes sur la branche `feat/windows-offline-release`.
 
 ## Principes non négociables
 
@@ -127,7 +127,8 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 
 ## État des livraisons
 
-- Base : branche `fix/p0-canvas-safety`.
+- Base : branche `feat/windows-offline-release`.
+- Contrôle qualité : CI étendue aux branches `feat/**`, avec vérification TypeScript, lint, syntaxe du Service Worker, tests canvas/Diagram-as-Code/RoughJS/stockage et build de production. Le test Diagram-as-Code des graphiques a été réaligné sur le modèle natif `chart` ; un test de duplication/restauration des tableaux et graphiques structurés a été ajouté. La CI doit encore repasser au vert avant validation de ce lot.
 - Icônes : architecture multi-fournisseur préparée ; accord Koboyo annoncé par le propriétaire du projet, intégration complète planifiée en P7 après vérification de son périmètre.
 - P0 : culling viewport + marge, index spatial uniforme pour culling/hit-testing/snapping, tests LRU RoughJS et requête spatiale 1k éléments ; waypoints préservés au drag et au nudge, bindings internes conservés à la duplication ; benchmark navigateur 1k–10k et vérification visuelle des gestes encore nécessaires.
 - P1 : catalogue de formes étendu, registre, menu contextuel et barre de propriétés filtrée selon le type livrés ; ancres échantillonnées ajoutées pour plusieurs contours courbes, d'autres formes organiques restent à valider.
