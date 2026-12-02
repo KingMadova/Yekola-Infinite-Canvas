@@ -121,17 +121,17 @@ export function tintSvgMarkup(source: string, color: string): string {
       let attributes = rawAttributes;
       const fillMatch = attributes.match(/\bfill\s*=\s*(["'])(.*?)\1/i);
       if (fillMatch && !/^(none|transparent)$/i.test(fillMatch[2])) {
-        attributes = attributes.replace(fillMatch[0], \`fill="\${safeColor}"\`);
+        attributes = attributes.replace(fillMatch[0], 'fill="' + safeColor + '"');
       } else if (!fillMatch && !/\bstroke\s*=/i.test(attributes)) {
-        attributes += \` fill="\${safeColor}"\`;
+        attributes += ' fill="' + safeColor + '"';
       }
 
       const strokeMatch = attributes.match(/\bstroke\s*=\s*(["'])(.*?)\1/i);
       if (strokeMatch && !/^(none|transparent)$/i.test(strokeMatch[2])) {
-        attributes = attributes.replace(strokeMatch[0], \`stroke="\${safeColor}"\`);
+        attributes = attributes.replace(strokeMatch[0], 'stroke="' + safeColor + '"');
       }
 
-      return \`<\${elementName}\${attributes}>\`;
+      return '<' + elementName + attributes + '>';
     }
   );
 }
