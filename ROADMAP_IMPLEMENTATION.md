@@ -106,15 +106,15 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 ### P7 — Bibliothèque Lucide étendue et import SVG personnel
 - [x] Étendre le catalogue Lucide local à 200 icônes, organisées par catégories et mots-clés de recherche.
 - [x] Améliorer la recherche par nom/libellé/catégorie/mots-clés, les filtres par catégorie et la navigation paginée (48 icônes par page).
-- [ ] Ajouter l'import de bibliothèques SVG personnelles depuis l'ordinateur.
-- [ ] Construire et conserver un index local des SVG importés (nom, catégorie, mots-clés et chemin/identifiant de ressource).
-- [ ] Charger les SVG à la demande à la sélection, avec cache local contrôlé.
-- [ ] Valider et assainir les SVG importés avant affichage afin de bloquer scripts, contenus actifs et références externes non souhaitées.
-- [ ] Préserver les identifiants et références d'icônes dans les éléments du canvas ; ne jamais sérialiser des composants React.
-- [ ] Garantir la persistance locale, la duplication, les exports et la restauration des tableaux contenant des icônes importées.
-- [ ] Vérifier qu'aucune icône requise ne dépend d'un téléchargement Internet au démarrage ou à l'utilisation.
+- [x] Ajouter l'import de fichiers SVG personnels depuis l'ordinateur (limite 512 Ko par fichier).
+- [x] Construire un index local dans IndexedDB (identifiant, nom et date d'import) ; les catégories et mots-clés restent à enrichir.
+- [ ] Charger les SVG à la demande à la sélection, avec cache local contrôlé (la bibliothèque est actuellement chargée à l'ouverture du sélecteur).
+- [x] Valider et assainir les SVG avec une liste d'autorisation stricte d'éléments/attributs ; retirer scripts, gestionnaires d'événements, styles et références externes.
+- [x] Préserver les identifiants et le SVG assaini dans les éléments du canvas ; aucun composant React n'est sérialisé.
+- [ ] Valider le cycle complet export SVG/PNG/JSON, import JSON et restauration des icônes importées ; la persistance IndexedDB et la duplication sont couvertes par un test.
+- [x] Conserver les ressources SVG dans IndexedDB et dans les éléments qui les utilisent, sans téléchargement Internet.
 
-**Critère de sortie :** le catalogue Lucide étendu et les bibliothèques SVG personnelles sont consultables hors ligne, avec indexation locale, chargement à la demande et compatibilité avec les anciens tableaux.
+**Critère de sortie :** le catalogue Lucide étendu et la bibliothèque SVG personnelle doivent être consultables hors ligne, avec chargement performant, exports/restauration validés et compatibilité avec les anciens tableaux.
 
 ### P8 — Intégration Koboyo après validation des droits
 - [ ] Vérifier et archiver l'accord Koboyo ainsi que ses limites : usage dans Yekola, redistribution des assets, modification, attribution, usage commercial et distribution publique/privée.
