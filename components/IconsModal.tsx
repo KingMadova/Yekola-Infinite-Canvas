@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import { getIconProviderAdapter, ICON_PROVIDER_INFO } from '@/lib/iconRegistry';
 import type { IconProviderId } from '@/types/canvas';
 
@@ -15,12 +15,16 @@ export default function IconsModal({ open, onClose, onPickIcon }: IconsModalProp
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string>('Tous');
   const [provider, setProvider] = useState<IconProviderId>('lucide');
+  const [page, setPage] = useState(0);
+  const pageSize = 48;
   const activeProvider = getIconProviderAdapter(provider);
   const categories = activeProvider?.getCategories() ?? ['Tous'];
 
   // The catalog is small enough to filter directly; this also avoids stale
   // memo dependencies when a provider adapter is registered or replaced.
   const filtered = activeProvider?.search(query, category) ?? [];
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const visibleIcons = filtered.slice(page * pageSize, (page + 1) * pageSize);
 
   if (!open) return null;
 
@@ -59,6 +63,7 @@ export default function IconsModal({ open, onClose, onPickIcon }: IconsModalProp
               onClick={() => {
                 setProvider(item.id);
                 setCategory('Tous');
+                setPage(0);
               }}
               className={`koboyo-btn px-3 py-1.5 text-xs font-medium transition-colors ${
                 provider === item.id
@@ -83,7 +88,7 @@ export default function IconsModal({ open, onClose, onPickIcon }: IconsModalProp
               autoFocus
               placeholder="Rechercher une icône (serveur, cloud, utilisateur…)"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => { setQuery(e.target.value); setPage(0); }}
               className="w-full bg-transparent text-sm outline-none"
             />
           </div>
@@ -93,7 +98,7 @@ export default function IconsModal({ open, onClose, onPickIcon }: IconsModalProp
               <button
                 key={cat}
                 type="button"
-                onClick={() => setCategory(cat)}
+                onClick={() => { setCategory(cat); setPage(0); }}
                 className={`koboyo-btn px-3 py-1 text-xs font-medium transition-colors ${
                   category === cat
                     ? 'bg-[#4DA1FF] text-white'
@@ -107,7 +112,7 @@ export default function IconsModal({ open, onClose, onPickIcon }: IconsModalProp
         </div>
 
         <div className="p-4 overflow-y-auto grid grid-cols-4 sm:grid-cols-6 gap-2">
-          {filtered.map((item) => {
+          {visibleIcons.map((item) => {
             const Icon = item.Component;
             return (
               <button
@@ -131,6 +136,20 @@ export default function IconsModal({ open, onClose, onPickIcon }: IconsModalProp
               Aucune icône trouvée pour &laquo; {query} &raquo;.
             </div>
           )}
+        </div>
+
+        <div className="flex items-center justify-between px-4 py-3 border-t border-black/10 dark:border-white/10">
+          <span className="text-xs opacity-65" aria-live="polite">
+            {filtered.length} icône{filtered.length > 1 ? 's' : ''} · Page {page + 1}/{pageCount}
+          </span>
+          <div className="flex items-center gap-2">
+            <button type="button" className="koboyo-btn p-2 disabled:opacity-35" aria-label="Page précédente" disabled={page === 0} onClick={() => setPage((current) => Math.max(0, current - 1))}>
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button type="button" className="koboyo-btn p-2 disabled:opacity-35" aria-label="Page suivante" disabled={page + 1 >= pageCount} onClick={() => setPage((current) => Math.min(pageCount - 1, current + 1))}>
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </div>
     </div>
