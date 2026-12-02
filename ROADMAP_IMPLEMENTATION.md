@@ -51,7 +51,7 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 **Critère de sortie :** les propriétés restent cohérentes après édition, duplication, undo/redo, sauvegarde, import et export.
 
 ### P4 — Outils visuels et objets avancés
-- [x] Architecture de bibliothèque d'icônes extensible par adaptateurs ; activation du fournisseur Koboyo planifiée en P7 après vérification documentaire de l'accord.
+- [x] Architecture de bibliothèque d'icônes extensible par adaptateurs ; activation du fournisseur Koboyo planifiée en P8 après vérification documentaire de l'accord.
 - [x] Tableaux SVG natifs, redimensionnables et éditables via un contenu TSV.
 - [x] Graphiques barres, lignes et secteurs avec données TSV modifiables et type sélectionnable.
 - [x] Frames téléphone/tablette/navigateur/desktop, swimlanes et frontière.
@@ -100,7 +100,20 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 
 **Critère de sortie :** les panneaux contextuels ne masquent plus le canvas ; tableaux et graphiques disposent d'une édition structurée et d'une identité visuelle propre à leur type ; l'utilisateur peut retrouver et rouvrir un ancien tableau depuis « Mes tableaux de travail » sans passer par un import ou un export ; parcours complet création → édition → autosauvegarde locale → fermeture → restauration → export validé, en ligne et hors ligne pour les fonctions locales.
 
-### P7 — Bibliothèque Koboyo, icônes et SVG
+### P7 — Bibliothèque Lucide étendue et import SVG personnel
+- [ ] Étendre le catalogue Lucide disponible localement et organiser les icônes par catégories et mots-clés utiles.
+- [ ] Améliorer la recherche, les filtres et la navigation paginée du catalogue sans charger toutes les icônes en mémoire au démarrage.
+- [ ] Ajouter l'import de bibliothèques SVG personnelles depuis l'ordinateur.
+- [ ] Construire et conserver un index local des SVG importés (nom, catégorie, mots-clés et chemin/identifiant de ressource).
+- [ ] Charger les SVG à la demande à la sélection, avec cache local contrôlé.
+- [ ] Valider et assainir les SVG importés avant affichage afin de bloquer scripts, contenus actifs et références externes non souhaitées.
+- [ ] Préserver les identifiants et références d'icônes dans les éléments du canvas ; ne jamais sérialiser des composants React.
+- [ ] Garantir la persistance locale, la duplication, les exports et la restauration des tableaux contenant des icônes importées.
+- [ ] Vérifier qu'aucune icône requise ne dépend d'un téléchargement Internet au démarrage ou à l'utilisation.
+
+**Critère de sortie :** le catalogue Lucide étendu et les bibliothèques SVG personnelles sont consultables hors ligne, avec indexation locale, chargement à la demande et compatibilité avec les anciens tableaux.
+
+### P8 — Intégration Koboyo après validation des droits
 - [ ] Vérifier et archiver l'accord Koboyo ainsi que ses limites : usage dans Yekola, redistribution des assets, modification, attribution, usage commercial et distribution publique/privée.
 - [ ] Activer l'adaptateur Koboyo sans casser les documents existants ni le fournisseur Lucide.
 - [ ] Intégrer l'index local des icônes, catégories, recherche, filtres et favoris ; prévoir une navigation performante du catalogue.
