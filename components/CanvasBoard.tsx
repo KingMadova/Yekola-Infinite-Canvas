@@ -137,6 +137,19 @@ type InteractionState =
     }
   | { mode: 'laser' };
 
+function shouldDeferSpatialIndexRebuild(mode: InteractionState['mode']): boolean {
+  return (
+    mode === 'drag' ||
+    mode === 'resize' ||
+    mode === 'rotate' ||
+    mode === 'createShape' ||
+    mode === 'createConnector' ||
+    mode === 'dragConnectorHandle' ||
+    mode === 'dragConnectorWaypoint' ||
+    mode === 'drawFreehand'
+  );
+}
+
 function createSeed(): number {
   return Math.floor(Math.random() * 900000) + 1000;
 }
@@ -324,6 +337,7 @@ export default function CanvasBoard({
   const containerRef = useRef<HTMLDivElement>(null);
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
   const [spacePressed, setSpacePressed] = useState(false);
+  const [spatialIndexRevision, setSpatialIndexRevision] = useState(0);
   const [snapTargetId, setSnapTargetId] = useState<string | null>(null);
   const [hoveredElementId, setHoveredElementId] = useState<string | null>(null);
   const [activeEmbedId, setActiveEmbedId] = useState<string | null>(null);
@@ -403,18 +417,7 @@ export default function CanvasBoard({
   const elementBoundsMapRef = useRef<Map<string, { x: number; y: number; width: number; height: number }> | null>(null);
   const spatialIndexRef = useRef<ReturnType<typeof buildCanvasSpatialIndex> | null>(null);
   const elementBoundsMap = useMemo(() => {
-    const mode = interactionRef.current.mode;
-    const deferRebuild =
-      mode === 'drag' ||
-      mode === 'resize' ||
-      mode === 'rotate' ||
-      mode === 'createShape' ||
-      mode === 'createConnector' ||
-      mode === 'dragConnectorHandle' ||
-      mode === 'dragConnectorWaypoint' ||
-      mode === 'drawFreehand';
-
-    if (deferRebuild && elementBoundsMapRef.current) {
+    if (shouldDeferSpatialIndexRebuild(interactionRef.current.mode) && elementBoundsMapRef.current) {
       return elementBoundsMapRef.current;
     }
 
@@ -443,28 +446,17 @@ export default function CanvasBoard({
     }
     elementBoundsMapRef.current = boundsById;
     return boundsById;
-  }, [elements, elementsMap]);
+  }, [elements, elementsMap, spatialIndexRevision]);
 
   const spatialIndex = useMemo(() => {
-    const mode = interactionRef.current.mode;
-    const deferRebuild =
-      mode === 'drag' ||
-      mode === 'resize' ||
-      mode === 'rotate' ||
-      mode === 'createShape' ||
-      mode === 'createConnector' ||
-      mode === 'dragConnectorHandle' ||
-      mode === 'dragConnectorWaypoint' ||
-      mode === 'drawFreehand';
-
-    if (deferRebuild && spatialIndexRef.current) {
+    if (shouldDeferSpatialIndexRebuild(interactionRef.current.mode) && spatialIndexRef.current) {
       return spatialIndexRef.current;
     }
 
     const nextIndex = buildCanvasSpatialIndex(elements, elementBoundsMap);
     spatialIndexRef.current = nextIndex;
     return nextIndex;
-  }, [elements, elementBoundsMap]);
+  }, [elements, elementBoundsMap, spatialIndexRevision]);
 
   const findSnapAnchorNear = useCallback(
     (point: Point, candidates: CanvasElement[], excludeIds?: Set<string>) => {
@@ -1483,6 +1475,11 @@ export default function CanvasBoard({
         onElementsLiveUpdate(state.baseElements);
       }
       if (state.mode === 'lasso') setLassoPoints([]);
+      if (shouldDeferSpatialIndexRebuild(state.mode)) {
+        // A cancelled live gesture may have already streamed changed elements
+        // into the parent. Force one committed index rebuild before the next hit-test.
+        setSpatialIndexRevision((revision) => revision + 1);
+      }
       interactionRef.current = { mode: 'idle' };
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
