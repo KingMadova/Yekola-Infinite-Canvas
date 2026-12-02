@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   applyResize,
-  boundsIntersect,
   findSnapAnchor,
   getConnectorEndpoints,
   getConnectorMidpoint,
@@ -396,7 +395,29 @@ export default function CanvasBoard({
 
   // Cheap bounds checks avoid running precise shape/connector hit-tests for
   // elements that cannot possibly contain the pointer.
+  // During live transforms, elements are streamed through React on every
+  // animation frame. Keep the last committed index for the duration of that
+  // gesture; rebuilding bounds + the uniform grid for all N elements per frame
+  // turns a one-element drag into O(N) geometry work. The final commit arrives
+  // after pointer-up, when interactionRef is idle and the index is refreshed.
+  const elementBoundsMapRef = useRef<Map<string, { x: number; y: number; width: number; height: number }> | null>(null);
+  const spatialIndexRef = useRef<ReturnType<typeof buildCanvasSpatialIndex> | null>(null);
   const elementBoundsMap = useMemo(() => {
+    const mode = interactionRef.current.mode;
+    const deferRebuild =
+      mode === 'drag' ||
+      mode === 'resize' ||
+      mode === 'rotate' ||
+      mode === 'createShape' ||
+      mode === 'createConnector' ||
+      mode === 'dragConnectorHandle' ||
+      mode === 'dragConnectorWaypoint' ||
+      mode === 'drawFreehand';
+
+    if (deferRebuild && elementBoundsMapRef.current) {
+      return elementBoundsMapRef.current;
+    }
+
     const boundsById = new Map<string, { x: number; y: number; width: number; height: number }>();
     for (const element of elements) {
       if (element.type === 'connector') {
@@ -420,13 +441,30 @@ export default function CanvasBoard({
         boundsById.set(element.id, getGroupBounds([element]) ?? getElementBounds(element));
       }
     }
+    elementBoundsMapRef.current = boundsById;
     return boundsById;
   }, [elements, elementsMap]);
 
-  const spatialIndex = useMemo(
-    () => buildCanvasSpatialIndex(elements, elementBoundsMap),
-    [elements, elementBoundsMap]
-  );
+  const spatialIndex = useMemo(() => {
+    const mode = interactionRef.current.mode;
+    const deferRebuild =
+      mode === 'drag' ||
+      mode === 'resize' ||
+      mode === 'rotate' ||
+      mode === 'createShape' ||
+      mode === 'createConnector' ||
+      mode === 'dragConnectorHandle' ||
+      mode === 'dragConnectorWaypoint' ||
+      mode === 'drawFreehand';
+
+    if (deferRebuild && spatialIndexRef.current) {
+      return spatialIndexRef.current;
+    }
+
+    const nextIndex = buildCanvasSpatialIndex(elements, elementBoundsMap);
+    spatialIndexRef.current = nextIndex;
+    return nextIndex;
+  }, [elements, elementBoundsMap]);
 
   const findSnapAnchorNear = useCallback(
     (point: Point, candidates: CanvasElement[], excludeIds?: Set<string>) => {
@@ -1177,9 +1215,7 @@ export default function CanvasBoard({
           height: Math.abs(worldPt.y - state.startWorld.y),
         };
         setMarqueeBox(box);
-        const hitIds = elementsRef.current
-          .filter((el) => boundsIntersect(box, getElementBounds(el)))
-          .map((el) => el.id);
+        const hitIds = queryCanvasSpatialIndex(spatialIndex, box).map((el) => el.id);
         const merged = Array.from(new Set([...state.baseSelectedIds, ...hitIds]));
         onSelectIds(merged);
         return;
