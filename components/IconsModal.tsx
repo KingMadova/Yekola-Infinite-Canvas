@@ -187,7 +187,9 @@ export default function IconsModal({ open, onClose, onPickIcon }: IconsModalProp
                         }}
                         className="koboyo-btn w-full p-2.5 pt-3 flex flex-col items-center gap-1.5 hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
                       >
-                        <img src={svgMarkupToDataUrl(icon.svg)} alt="" className="w-6 h-6 object-contain" />
+                        <svg viewBox="0 0 24 24" aria-hidden="true" className="w-6 h-6">
+                          <image href={svgMarkupToDataUrl(icon.svg)} x="0" y="0" width="24" height="24" preserveAspectRatio="xMidYMid meet" />
+                        </svg>
                         <span className="text-[11px] truncate w-full text-center opacity-80">{icon.label}</span>
                       </button>
                       <button
