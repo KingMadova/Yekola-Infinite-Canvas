@@ -91,7 +91,7 @@ test('compiles mindmap, orgchart, and bar/line/pie charts', () => {
   assert.equal(mindmapEls.filter((e) => e.type !== 'connector').length, 2);
 
   const barEls = compileDiagramToElements(
-    'chart bar\\nJan: 20 [blue]\\nFév: 80 [green]'
+    'chart bar\nJan: 20 [blue]\nFév: 80 [green]'
   );
   assert.equal(barEls.length, 1);
   assert.equal(barEls[0].type, 'chart');
@@ -99,7 +99,7 @@ test('compiles mindmap, orgchart, and bar/line/pie charts', () => {
   assert.equal(barEls[0].text, 'Jan\\t20\\nFév\\t80');
 
   const lineEls = compileDiagramToElements(
-    'chart line\\nQ1: 10 [blue]\\nQ2: 50 [green]'
+    'chart line\nQ1: 10 [blue]\nQ2: 50 [green]'
   );
   assert.equal(lineEls.length, 1);
   assert.equal(lineEls[0].type, 'chart');
@@ -107,7 +107,7 @@ test('compiles mindmap, orgchart, and bar/line/pie charts', () => {
   assert.equal(lineEls[0].text, 'Q1\\t10\\nQ2\\t50');
 
   const pieEls = compileDiagramToElements(
-    'chart pie\\nWeb: 60 [blue]\\nMobile: 40 [purple]'
+    'chart pie\nWeb: 60 [blue]\nMobile: 40 [purple]'
   );
   assert.equal(pieEls.length, 1);
   assert.equal(pieEls[0].type, 'chart');
