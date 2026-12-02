@@ -68,7 +68,7 @@ export function sanitizeSvgMarkup(source: string): string | null {
         const isSvgNamespace = name === 'xmlns' && value === SVG_NAMESPACE;
         const hasUnsafeUrl = /(?:javascript|data|https?|file|blob):/i.test(value);
         const hasUnsafeReference =
-          /url\\s*\\(/i.test(value) && !/^url\\(\\s*#[\\w.-]+\\s*\\)$/i.test(value);
+          /url\s*\(/i.test(value) && !/^url\(\s*#[\w.-]+\s*\)$/i.test(value);
         if (
           !ALLOWED_ATTRIBUTES.has(name) ||
           name.startsWith('on') ||
