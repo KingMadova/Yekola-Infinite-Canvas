@@ -103,6 +103,70 @@ test('cleanupOrphanedAssets removes assets from deleted boards or unreferenced e
   assert.equal(await db.assets.get(missingBoardAsset.assetId), undefined);
 });
 
+test('duplicateBoard preserves editable table and chart data and visual metadata', async () => {
+  await resetIndexedDb();
+
+  const board = createNewBoardRecord('Structured objects', false);
+  board.elements = [
+    {
+      ...DEFAULT_STYLE,
+      id: 'table-structured',
+      type: 'table',
+      x: 20,
+      y: 30,
+      width: 420,
+      height: 220,
+      text: 'Mois\\tRevenus\\nJanvier\\t120\\nFévrier\\t180',
+      tableStyle: 'striped',
+      tableCellAlign: 'center',
+      tableDensity: 'compact',
+      tableBorder: 'horizontal',
+      tableHeaderColor: '#2563EB',
+    },
+    {
+      ...DEFAULT_STYLE,
+      id: 'chart-structured',
+      type: 'chart',
+      x: 500,
+      y: 30,
+      width: 480,
+      height: 300,
+      text: 'Janvier\\t120\\nFévrier\\t180',
+      chartKind: 'line',
+      chartPalette: 'ocean',
+      chartSeriesNames: ['Ventes'],
+      chartSeriesColors: ['#2563EB'],
+      chartXAxisLabel: 'Mois',
+      chartYAxisLabel: 'Revenus',
+      chartShowLegend: true,
+    },
+  ];
+  await saveBoard(board);
+
+  const duplicate = await duplicateBoard(board.id);
+  assert.ok(duplicate);
+  assert.notEqual(duplicate.id, board.id);
+  assert.deepEqual(
+    duplicate.elements.map(({ id: _id, ...element }) => element),
+    board.elements.map(({ id: _id, ...element }) => element)
+  );
+
+  const restored = await getBoard(duplicate.id);
+  assert.ok(restored);
+  assert.equal(restored.elements[0].type, 'table');
+  assert.equal(restored.elements[0].text, 'Mois\\tRevenus\\nJanvier\\t120\\nFévrier\\t180');
+  assert.equal(restored.elements[0].tableStyle, 'striped');
+  assert.equal(restored.elements[0].tableHeaderColor, '#2563EB');
+  assert.equal(restored.elements[1].type, 'chart');
+  assert.equal(restored.elements[1].chartKind, 'line');
+  assert.equal(restored.elements[1].chartPalette, 'ocean');
+  assert.deepEqual(restored.elements[1].chartSeriesNames, ['Ventes']);
+  assert.deepEqual(restored.elements[1].chartSeriesColors, ['#2563EB']);
+  assert.equal(restored.elements[1].chartXAxisLabel, 'Mois');
+  assert.equal(restored.elements[1].chartYAxisLabel, 'Revenus');
+  assert.equal(restored.elements[1].chartShowLegend, true);
+});
+
 test('validateCanvasDocumentPayload rejects malformed, non-finite, unknown types, and XSS SVG data URLs', () => {
   assert.equal(validateCanvasDocumentPayload('{bad json'), null);
   assert.equal(validateCanvasDocumentPayload(JSON.stringify({ title: 'No elements' })), null);
