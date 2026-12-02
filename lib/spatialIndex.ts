@@ -15,6 +15,8 @@ export interface CanvasSpatialIndex {
   elementById: Map<string, CanvasElement>;
   boundsById: Map<string, SpatialBounds>;
   orderById: Map<string, number>;
+  /** Connector IDs keyed by the shapes they are bound to. */
+  boundConnectorIdsByElementId: Map<string, Set<string>>;
 }
 
 function cellKey(x: number, y: number): string {
@@ -31,8 +33,17 @@ export function buildCanvasSpatialIndex(
   const oversizedIds = new Set<string>();
   const elementById = new Map<string, CanvasElement>();
   const orderById = new Map<string, number>();
+  const boundConnectorIdsByElementId = new Map<string, Set<string>>();
 
   elements.forEach((element, order) => {
+    if (element.type === 'connector') {
+      for (const targetId of [element.startBindingId, element.endBindingId]) {
+        if (!targetId) continue;
+        const connectorIds = boundConnectorIdsByElementId.get(targetId) ?? new Set<string>();
+        connectorIds.add(element.id);
+        boundConnectorIdsByElementId.set(targetId, connectorIds);
+      }
+    }
     const bounds = boundsById.get(element.id);
     if (!bounds) return;
     elementById.set(element.id, element);
@@ -59,7 +70,15 @@ export function buildCanvasSpatialIndex(
     }
   });
 
-  return { cellSize, cells, oversizedIds, elementById, boundsById, orderById };
+  return {
+    cellSize,
+    cells,
+    oversizedIds,
+    elementById,
+    boundsById,
+    orderById,
+    boundConnectorIdsByElementId,
+  };
 }
 
 /** Return visible candidates in original z-order, with exact bounds filtering. */
