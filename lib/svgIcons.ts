@@ -90,23 +90,6 @@ export function sanitizeSvgMarkup(source: string): string | null {
             continue;
           }
 
-          for (const attribute of Array.from(element.attributes)) {
-            const name = attribute.name.toLowerCase();
-            const value = attribute.value.trim();
-            const hasUnsafeUrl = /(?:javascript|data|https?|file|blob):/i.test(value);
-            const hasUnsafeReference =
-              /url\\s*\\(/i.test(value) && !/^url\\(\\s*#[\\w.-]+\\s*\\)$/i.test(value);
-            if (
-              !ALLOWED_ATTRIBUTES.has(name) ||
-              name.startsWith('on') ||
-              hasUnsafeUrl ||
-              hasUnsafeReference ||
-              name === 'href' ||
-              name === 'xlink:href'
-            ) {
-              element.removeAttribute(attribute.name);
-            }
-          }
           cleanNode(element);
         } else if (child.nodeType !== 3) {
           // Remove comments, processing instructions, CDATA and other node types.
