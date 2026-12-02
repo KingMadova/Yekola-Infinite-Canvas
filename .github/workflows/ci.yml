@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - fix/p0-canvas-safety
+      - 'feat/**'
   pull_request:
     branches:
       - main
@@ -24,13 +25,16 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: TypeScript
+        run: npx tsc --noEmit
       - name: Lint
         run: npm run lint
       - name: Service worker syntax
         run: node --check public/sw.js
       - name: Unit tests
-        run: npx --yes tsx --test lib/canvas.test.ts services/storageService.test.ts
+        run: npx --yes tsx --test lib/canvas.test.ts diagram/diagram.test.ts lib/roughRenderer.test.ts services/storageService.test.ts
       - name: Production build
         run: npm run build
