@@ -119,6 +119,23 @@ test('spatial index narrows a 1,000-element canvas to nearby candidates', () => 
   assert.equal(candidates[0]?.id, 'grid-0');
 });
 
+test('spatial index narrows a 10,000-element canvas to local candidates', () => {
+  const elements = Array.from({ length: 10_000 }, (_, index) =>
+    makeRect(
+      `large-grid-${index}`,
+      (index % 100) * 220,
+      Math.floor(index / 100) * 140
+    )
+  );
+  const bounds = new Map(elements.map((element) => [element.id, getElementBounds(element)] as const));
+  const index = buildCanvasSpatialIndex(elements, bounds);
+  const candidates = queryCanvasSpatialIndex(index, { x: 0, y: 0, width: 240, height: 160 });
+
+  assert.equal(candidates[0]?.id, 'large-grid-0');
+  assert.ok(candidates.length < 20, `Expected local query to return fewer than 20 candidates, got ${candidates.length}`);
+  assert.ok(candidates.length < elements.length / 100);
+});
+
 test('RoughJS cache reuses geometry and respects its LRU size limit', () => {
   clearRoughCache();
   resetRoughCacheStats();
