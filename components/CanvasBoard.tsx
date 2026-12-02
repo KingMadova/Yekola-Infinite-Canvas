@@ -467,31 +467,14 @@ export default function CanvasBoard({
       if (selectedElement) candidateMap.set(id, selectedElement);
     }
 
-    // A moved/resized/rotated shape can pull a bound connector into the
-    // viewport even when that connector's committed bounds are still offscreen.
-    const interaction = interactionRef.current;
-    const affectedIds =
-      interaction.mode === 'drag'
-        ? interaction.draggedIds
-        : interaction.mode === 'resize' || interaction.mode === 'rotate'
-          ? [interaction.elementId]
-          : [];
-    for (const id of affectedIds) {
+    // Keep connectors attached to selected elements visible while those
+    // elements move, resize, or rotate. Selection is React state, so this
+    // remains safe during render (unlike reading interactionRef.current).
+    for (const id of selectedSet) {
       for (const connectorId of spatialIndex.boundConnectorIdsByElementId.get(id) ?? []) {
         const connector = elementsMap.get(connectorId);
         if (connector) candidateMap.set(connectorId, connector);
       }
-    }
-
-    // New elements created during a live gesture are not present in the
-    // committed spatial index yet, so keep the in-progress item visible.
-    if (
-      interaction.mode === 'createShape' ||
-      interaction.mode === 'createConnector' ||
-      interaction.mode === 'drawFreehand'
-    ) {
-      const liveElement = elementsMap.get(interaction.elementId);
-      if (liveElement) candidateMap.set(liveElement.id, liveElement);
     }
 
     if (editingId) {
