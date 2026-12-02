@@ -553,7 +553,7 @@ function WhiteboardWorkspace() {
   }, [updateActiveBoard]);
 
   const handlePickIcon = useCallback(
-    (iconName: string, label: string, iconProvider: CanvasElement['iconProvider'] = 'lucide') => {
+    (iconName: string, label: string, iconProvider: CanvasElement['iconProvider'] = 'lucide', iconSvgMarkup?: string) => {
       const currentBoard = activeBoardRef.current;
       if (!currentBoard) return;
       const cx = typeof window !== 'undefined' ? window.innerWidth / 2 : 720;
@@ -579,6 +579,7 @@ function WhiteboardWorkspace() {
         text: label,
         iconName,
         iconProvider,
+        ...(iconSvgMarkup ? { iconSvgMarkup } : {}),
       };
       commitElements([...currentBoard.elements, newEl], [id]);
       setActiveTool('select');
