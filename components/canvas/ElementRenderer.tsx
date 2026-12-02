@@ -6,6 +6,7 @@ import { TableRenderer } from './TableRenderer';
 import { getElementDefinition } from '@/lib/elementRegistry';
 import { getConnectorMidpoint, resolveFillColor, resolveStrokeColor } from '@/lib/geometry';
 import { CanvasIconSvg } from '@/lib/iconRegistry';
+import { svgMarkupToDataUrl } from '@/lib/svgIcons';
 import { generateElementPaths } from '@/lib/roughRenderer';
 import { CanvasElement, ThemeMode } from '@/lib/types';
 import { getSafeEmbedUrl, parseInlineMarkdown } from '@/lib/richText';
@@ -194,13 +195,24 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
             (el.height - iconSize) / 2 - (el.text ? 8 : 0)
           })`}
         >
-          <CanvasIconSvg
-            name={el.iconName}
-            provider={el.iconProvider ?? 'lucide'}
-            size={iconSize}
-            color={stroke}
-            strokeWidth={Math.max(1.5, el.strokeWidth * 0.85)}
-          />
+          {el.iconSvgMarkup ? (
+            <image
+              href={svgMarkupToDataUrl(el.iconSvgMarkup)}
+              x={0}
+              y={0}
+              width={iconSize}
+              height={iconSize}
+              preserveAspectRatio="xMidYMid meet"
+            />
+          ) : (
+            <CanvasIconSvg
+              name={el.iconName}
+              provider={el.iconProvider ?? 'lucide'}
+              size={iconSize}
+              color={stroke}
+              strokeWidth={Math.max(1.5, el.strokeWidth * 0.85)}
+            />
+          )}
         </g>
         {!isEditing && el.text && (
           <text
