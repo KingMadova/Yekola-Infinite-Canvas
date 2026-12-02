@@ -1,14 +1,16 @@
 'use client';
 
-import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight, Search, Trash2, Upload, X } from 'lucide-react';
 import { getIconProviderAdapter, ICON_PROVIDER_INFO } from '@/lib/iconRegistry';
+import { svgMarkupToDataUrl } from '@/lib/svgIcons';
+import { deleteCustomIcon, importCustomIcon, listCustomIcons, type CustomIconRecord } from '@/services/customIconService';
 import type { IconProviderId } from '@/types/canvas';
 
 interface IconsModalProps {
   open: boolean;
   onClose: () => void;
-  onPickIcon: (iconName: string, label: string, provider: IconProviderId) => void;
+  onPickIcon: (iconName: string, label: string, provider: IconProviderId, svgMarkup?: string) => void;
 }
 
 export default function IconsModal({ open, onClose, onPickIcon }: IconsModalProps) {
@@ -16,15 +18,69 @@ export default function IconsModal({ open, onClose, onPickIcon }: IconsModalProp
   const [category, setCategory] = useState<string>('Tous');
   const [provider, setProvider] = useState<IconProviderId>('lucide');
   const [page, setPage] = useState(0);
+  const [customIcons, setCustomIcons] = useState<CustomIconRecord[]>([]);
+  const [importError, setImportError] = useState('');
+  const [isImporting, setIsImporting] = useState(false);
   const pageSize = 48;
   const activeProvider = getIconProviderAdapter(provider);
   const categories = activeProvider?.getCategories() ?? ['Tous'];
 
-  // The catalog is small enough to filter directly; this also avoids stale
-  // memo dependencies when a provider adapter is registered or replaced.
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void listCustomIcons()
+      .then((icons) => { if (active) setCustomIcons(icons); })
+      .catch(() => { if (active) setImportError('Impossible de lire la bibliothèque locale.'); });
+    return () => { active = false; };
+  }, [open]);
+
   const filtered = activeProvider?.search(query, category) ?? [];
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const visibleIcons = filtered.slice(page * pageSize, (page + 1) * pageSize);
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const filteredCustomIcons = customIcons.filter((icon) =>
+    !normalizedQuery || icon.label.toLocaleLowerCase().includes(normalizedQuery)
+  );
+
+  const handleImportSvg = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    if (!file.name.toLowerCase().endsWith('.svg') && file.type !== 'image/svg+xml') {
+      setImportError('Choisis un fichier SVG (.svg).');
+      return;
+    }
+    if (file.size > 512 * 1024) {
+      setImportError('Le fichier SVG dépasse la limite de 512 Ko.');
+      return;
+    }
+
+    setIsImporting(true);
+    setImportError('');
+    try {
+      const label = file.name.replace(/\\.svg$/i, '').replace(/[_-]+/g, ' ').trim();
+      const imported = await importCustomIcon(label, await file.text());
+      if (!imported) {
+        setImportError('Ce SVG est invalide ou contient des éléments non autorisés.');
+        return;
+      }
+      setCustomIcons((current) => [...current, imported].sort((a, b) => a.label.localeCompare(b.label)));
+    } catch {
+      setImportError('L’importation a échoué. Vérifie le fichier puis réessaie.');
+    } finally {
+      setIsImporting(false);
+    }
+  };
+
+  const handleDeleteCustomIcon = async (icon: CustomIconRecord) => {
+    try {
+      await deleteCustomIcon(icon.id);
+      setCustomIcons((current) => current.filter((item) => item.id !== icon.id));
+    } catch {
+      setImportError('Impossible de supprimer cette icône de la bibliothèque.');
+    }
+  };
 
   if (!open) return null;
 
@@ -77,6 +133,7 @@ export default function IconsModal({ open, onClose, onPickIcon }: IconsModalProp
             </button>
           ))}
         </div>
+
         <div className="p-4 space-y-3 border-b border-black/10 dark:border-white/10">
           <p className="text-xs opacity-60">
             Koboyo est verrouillé jusqu’à obtention d’une autorisation écrite pour Yekola.
@@ -92,6 +149,64 @@ export default function IconsModal({ open, onClose, onPickIcon }: IconsModalProp
               className="w-full bg-transparent text-sm outline-none"
             />
           </div>
+
+          {provider === 'lucide' && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-medium">Mes icônes SVG</p>
+                  <p className="text-xs opacity-60">Stockées sur cet appareil, disponibles hors ligne.</p>
+                </div>
+                <label className={`koboyo-btn inline-flex items-center gap-2 px-3 py-2 text-xs font-medium cursor-pointer ${isImporting ? 'opacity-50 pointer-events-none' : ''}`}>
+                  <Upload className="w-4 h-4" />
+                  {isImporting ? 'Import…' : 'Importer SVG'}
+                  <input
+                    type="file"
+                    accept=".svg,image/svg+xml"
+                    className="sr-only"
+                    disabled={isImporting}
+                    onChange={(event) => void handleImportSvg(event)}
+                  />
+                </label>
+              </div>
+
+              {importError && (
+                <p role="alert" className="text-xs text-red-600 dark:text-red-400">{importError}</p>
+              )}
+
+              {filteredCustomIcons.length > 0 ? (
+                <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-36 overflow-y-auto">
+                  {filteredCustomIcons.map((icon) => (
+                    <div key={icon.id} className="relative min-w-0">
+                      <button
+                        type="button"
+                        title={`Ajouter ${icon.label} au canvas`}
+                        onClick={() => {
+                          onPickIcon(icon.id, icon.label, 'lucide', icon.svg);
+                          onClose();
+                        }}
+                        className="koboyo-btn w-full p-2.5 pt-3 flex flex-col items-center gap-1.5 hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+                      >
+                        <img src={svgMarkupToDataUrl(icon.svg)} alt="" className="w-6 h-6 object-contain" />
+                        <span className="text-[11px] truncate w-full text-center opacity-80">{icon.label}</span>
+                      </button>
+                      <button
+                        type="button"
+                        title={`Supprimer ${icon.label} de la bibliothèque`}
+                        aria-label={`Supprimer ${icon.label}`}
+                        onClick={() => void handleDeleteCustomIcon(icon)}
+                        className="absolute top-1 right-1 rounded p-1 bg-black/10 hover:bg-red-500 hover:text-white"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs opacity-50">Aucune icône personnelle importée pour le moment.</p>
+              )}
+            </div>
+          )}
 
           <div className="flex flex-wrap gap-1.5">
             {categories.map((cat) => (
