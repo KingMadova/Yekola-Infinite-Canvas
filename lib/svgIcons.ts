@@ -65,13 +65,14 @@ export function sanitizeSvgMarkup(source: string): string | null {
       for (const attribute of Array.from(node.attributes)) {
         const name = attribute.name.toLowerCase();
         const value = attribute.value.trim();
+        const isSvgNamespace = name === 'xmlns' && value === SVG_NAMESPACE;
         const hasUnsafeUrl = /(?:javascript|data|https?|file|blob):/i.test(value);
         const hasUnsafeReference =
           /url\\s*\\(/i.test(value) && !/^url\\(\\s*#[\\w.-]+\\s*\\)$/i.test(value);
         if (
           !ALLOWED_ATTRIBUTES.has(name) ||
           name.startsWith('on') ||
-          hasUnsafeUrl ||
+          (!isSvgNamespace && hasUnsafeUrl) ||
           hasUnsafeReference ||
           name === 'href' ||
           name === 'xlink:href'
