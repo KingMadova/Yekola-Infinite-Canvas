@@ -104,8 +104,8 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 **Critère de sortie :** les panneaux contextuels ne masquent plus le canvas ; tableaux et graphiques disposent d'une édition structurée et d'une identité visuelle propre à leur type ; l'utilisateur peut retrouver et rouvrir un ancien tableau depuis « Mes tableaux de travail » sans passer par un import ou un export ; parcours complet création → édition → autosauvegarde locale → fermeture → restauration → export validé, en ligne et hors ligne pour les fonctions locales.
 
 ### P7 — Bibliothèque Lucide étendue et import SVG personnel
-- [ ] Étendre le catalogue Lucide disponible localement et organiser les icônes par catégories et mots-clés utiles.
-- [ ] Améliorer la recherche, les filtres et la navigation paginée du catalogue sans charger toutes les icônes en mémoire au démarrage.
+- [x] Étendre le catalogue Lucide local à 200 icônes, organisées par catégories et mots-clés de recherche.
+- [x] Améliorer la recherche par nom/libellé/catégorie/mots-clés, les filtres par catégorie et la navigation paginée (48 icônes par page).
 - [ ] Ajouter l'import de bibliothèques SVG personnelles depuis l'ordinateur.
 - [ ] Construire et conserver un index local des SVG importés (nom, catégorie, mots-clés et chemin/identifiant de ressource).
 - [ ] Charger les SVG à la demande à la sélection, avec cache local contrôlé.
