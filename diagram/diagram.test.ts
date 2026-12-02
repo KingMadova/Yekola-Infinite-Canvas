@@ -91,19 +91,28 @@ test('compiles mindmap, orgchart, and bar/line/pie charts', () => {
   assert.equal(mindmapEls.filter((e) => e.type !== 'connector').length, 2);
 
   const barEls = compileDiagramToElements(
-    'chart bar\nJan: 20 [blue]\nFév: 80 [green]'
+    'chart bar\\nJan: 20 [blue]\\nFév: 80 [green]'
   );
-  assert.ok(barEls.some((e) => e.type === 'rectangle' && e.text === '80'));
+  assert.equal(barEls.length, 1);
+  assert.equal(barEls[0].type, 'chart');
+  assert.equal(barEls[0].chartKind, 'bar');
+  assert.equal(barEls[0].text, 'Jan\\t20\\nFév\\t80');
 
   const lineEls = compileDiagramToElements(
-    'chart line\nQ1: 10 [blue]\nQ2: 50 [green]'
+    'chart line\\nQ1: 10 [blue]\\nQ2: 50 [green]'
   );
-  assert.ok(lineEls.some((e) => e.type === 'ellipse' && e.text === '50'));
+  assert.equal(lineEls.length, 1);
+  assert.equal(lineEls[0].type, 'chart');
+  assert.equal(lineEls[0].chartKind, 'line');
+  assert.equal(lineEls[0].text, 'Q1\\t10\\nQ2\\t50');
 
   const pieEls = compileDiagramToElements(
-    'chart pie\nWeb: 60 [blue]\nMobile: 40 [purple]'
+    'chart pie\\nWeb: 60 [blue]\\nMobile: 40 [purple]'
   );
-  assert.ok(pieEls.some((e) => e.type === 'ellipse' && e.text.includes('Web: 60')));
+  assert.equal(pieEls.length, 1);
+  assert.equal(pieEls[0].type, 'chart');
+  assert.equal(pieEls[0].chartKind, 'pie');
+  assert.equal(pieEls[0].text, 'Web\\t60\\nMobile\\t40');
 });
 
 test('serializes compiled canvas elements back to Koboyo DSL', () => {
