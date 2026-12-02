@@ -113,6 +113,8 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - [x] Préserver les identifiants et le SVG assaini dans les éléments du canvas ; aucun composant React n'est sérialisé.
 - [ ] Valider le cycle complet export SVG/PNG/JSON, import JSON et restauration des icônes importées ; la persistance IndexedDB et la duplication sont couvertes par un test.
 - [x] Conserver les ressources SVG dans IndexedDB et dans les éléments qui les utilisent, sans téléchargement Internet.
+- [x] Déplacer l'accès à la bibliothèque d'icônes dans la barre inférieure, à côté des contrôles de navigation.
+- [x] Ajouter une recoloration des SVG importés depuis la barre contextuelle après sélection, avec retour aux couleurs originales ; déplacement, redimensionnement, rotation, opacité et libellé restent pilotés par les outils du canvas.
 
 **Critère de sortie :** le catalogue Lucide étendu et la bibliothèque SVG personnelle doivent être consultables hors ligne, avec chargement performant, exports/restauration validés et compatibilité avec les anciens tableaux.
 
