@@ -803,19 +803,6 @@ export default function FloatingToolbars({
           <ImageIcon className="w-4 h-4" />
         </button>
 
-        <button
-          type="button"
-          aria-label="Bibliothèque d'icônes (S)"
-          title="Icônes (S)"
-          onClick={() => {
-            closeLeftPopovers();
-            onOpenIcons();
-          }}
-          className={`${toolBtnBase} ${activeTool === 'icons' ? toolBtnActive : toolBtnIdle}`}
-        >
-          <Sparkles className="w-4 h-4" />
-        </button>
-
         <div className="w-6 h-px bg-black/10 dark:bg-white/10 my-0.5" />
 
         <button
@@ -1092,6 +1079,16 @@ export default function FloatingToolbars({
         <div className="koboyo-toolbar p-1 sm:p-1.5 flex items-center gap-0.5 sm:gap-1">
           <button
             type="button"
+            aria-label="Ouvrir la bibliothèque d'icônes (S)"
+            title="Icônes (S)"
+            onClick={onOpenIcons}
+            className={`${toolBtnBase} ${activeTool === 'icons' ? toolBtnActive : toolBtnIdle}`}
+          >
+            <Sparkles className="w-4 h-4" />
+          </button>
+          <div className="w-px h-5 bg-black/10 dark:bg-white/10 mx-0.5" />
+          <button
+            type="button"
             aria-label="Annuler (Ctrl+Z)"
             title="Annuler (Ctrl+Z)"
             disabled={!canUndo}
@@ -1169,6 +1166,27 @@ export default function FloatingToolbars({
               </span>
             )}
           </div>
+          {primarySelected.type === 'icon' && primarySelected.iconSvgMarkup && (
+            <div className="flex items-center gap-2 rounded-lg px-2 py-1.5 bg-black/[0.03] dark:bg-white/[0.05]">
+              <label htmlFor="selected-svg-tint" className="text-xs font-medium whitespace-nowrap">Couleur SVG</label>
+              <input
+                id="selected-svg-tint"
+                type="color"
+                aria-label="Modifier la couleur du SVG importé"
+                value={primarySelected.iconTintColor ?? '#1F2937'}
+                onChange={(event) => onUpdateSelectedStyle({ iconTintColor: event.target.value })}
+                className="w-7 h-7 rounded cursor-pointer bg-transparent"
+              />
+              <button
+                type="button"
+                title="Rétablir les couleurs originales du SVG"
+                onClick={() => onUpdateSelectedStyle({ iconTintColor: undefined })}
+                className="koboyo-btn px-2 h-7 text-[11px] whitespace-nowrap"
+              >
+                Original
+              </button>
+            </div>
+          )}
           {primarySelected.type !== 'image' && (
             <>
           {/* Couleur de trait */}
