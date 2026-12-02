@@ -59,6 +59,26 @@ export function sanitizeSvgMarkup(source: string): string | null {
     root.setAttribute('xmlns', SVG_NAMESPACE);
 
     const cleanNode = (node: Element): void => {
+      // Sanitize the root and every descendant; root-level onload/style/href
+      // attributes are just as dangerous as attributes on nested elements.
+      for (const attribute of Array.from(node.attributes)) {
+        const name = attribute.name.toLowerCase();
+        const value = attribute.value.trim();
+        const hasUnsafeUrl = /(?:javascript|data|https?|file|blob):/i.test(value);
+        const hasUnsafeReference =
+          /url\\s*\\(/i.test(value) && !/^url\\(\\s*#[\\w.-]+\\s*\\)$/i.test(value);
+        if (
+          !ALLOWED_ATTRIBUTES.has(name) ||
+          name.startsWith('on') ||
+          hasUnsafeUrl ||
+          hasUnsafeReference ||
+          name === 'href' ||
+          name === 'xlink:href'
+        ) {
+          node.removeAttribute(attribute.name);
+        }
+      }
+
       for (const child of Array.from(node.childNodes)) {
         if (child.nodeType === 1) {
           const element = child as Element;
