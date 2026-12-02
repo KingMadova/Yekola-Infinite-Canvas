@@ -123,3 +123,43 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - P4 : tableaux, graphiques, frames appareils/navigateur, swimlanes, composants wireframe, sélection au lasso, gomme, commentaires locaux, bibliothèque d'images réutilisables et aperçu web sandboxé ajoutés ; le contenu iframe n'est pas garanti hors ligne.
 - P5 : référence DSL détaillée, diagnostics ligne par ligne, validation des blocs, alias BPMN/state-machine/wireframe, compilation chart vers objet éditable et sérialisation chart/flowchart ; synchronisation ciblée des groupes conservée. Aller-retour multi-types reste incomplet.
 - P6 : éditeur structuré en grille, collage TSV multi-cellules, validation des données, styles de tableaux et graphiques multi-séries livrés. Le sélecteur G reprend les neuf modèles de Koboyo ; huit types de graphiques sont rendus dans le canvas et la présentation, avec données XY pour dispersion/quadrants et import JSON compatible. La bibliothèque de travail propose recherche, tri, miniatures et confirmation de suppression. Les erreurs de sauvegarde sont maintenant qualifiées et l'utilisation du quota navigateur est surveillée à titre indicatif. Restent les finitions visuelles des tableaux/graphiques, les essais réels de déconnexion/restauration et les validations manuelles finales.
+
+
+---
+
+## Décisions de plateforme — version Windows
+
+Les décisions suivantes sont validées pour la livraison desktop de Yekola :
+
+- **Système cible :** Windows 10 et versions ultérieures.
+- **Architecture :** processeurs 64 bits x64.
+- **Format de livraison :** application Windows installable, avec installateur produisant un exécutable de lancement `Yekola.exe`.
+- **Stockage :** données conservées localement sur l'ordinateur ; aucun serveur distant ni compte obligatoire pour les fonctions locales.
+- **Sauvegardes :** export vers un emplacement externe choisi par l'utilisateur et restauration depuis une sauvegarde.
+- **Hors ligne :** après installation, les tableaux et ressources locales doivent rester accessibles sans connexion Internet.
+- **Compatibilité :** préserver les tableaux existants et prévoir une migration vérifiable depuis la version navigateur/IndexedDB vers le stockage de l'application Windows.
+
+## Plan d'exécution de la livraison Windows
+
+Ce plan de livraison complète les phases fonctionnelles P0–P7 détaillées plus haut. Les numéros ci-dessous désignent les étapes de finalisation de la version Windows.
+
+| Phase | Travail | Priorité |
+| --- | --- | --- |
+| P0–P6 | Terminer les validations et corriger les anomalies restantes | Haute |
+| P7 | Bibliothèque Lucide étendue et import SVG personnel | Haute |
+| P8 | Intégration Koboyo après validation écrite des droits applicables | Conditionnelle |
+| P9 | Migration vers Tauri 2 et application Windows | Critique |
+| P10 | Sauvegarde externe et restauration | Critique |
+| P11 | Mode hors ligne, installation et migration des anciens tableaux | Critique |
+| P12 | Tests finaux et génération de l'installateur `.exe` | Finale |
+
+### Règles de validation de la livraison
+
+- Ne cocher une phase comme terminée qu'après implémentation, tests pertinents et vérification du résultat.
+- Ne pas intégrer ni redistribuer les SVG Koboyo avant d'avoir vérifié une autorisation écrite couvrant précisément le cas d'usage et le mode de distribution retenus.
+- Ne pas supprimer ni remplacer les données IndexedDB d'origine avant validation d'une migration et d'une sauvegarde restaurable.
+- Tester l'installation et le lancement sur Windows 10 x64 et Windows 11 x64.
+- Tester un démarrage à froid sans Internet, l'ouverture d'anciens tableaux, l'édition, l'autosauvegarde, l'export externe et la restauration.
+- Conserver une branche de travail dédiée et des commits ciblés ; ne fusionner dans `main` qu'après validation.
+
+**Statut initial de ce plan :** décisions Windows enregistrées ; phases P0–P12 à exécuter et valider. Aucune phase de cette nouvelle feuille de livraison n'est déclarée terminée par anticipation.
