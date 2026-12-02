@@ -1,4 +1,5 @@
 import { db, StoredAsset } from '@/database/db';
+import { sanitizeSvgMarkup } from '@/lib/svgIcons';
 import {
   BoardRecord,
   CanvasDocument,
@@ -904,6 +905,10 @@ export function validateCanvasDocumentPayload(rawJson: string): ValidatedImportP
         }
         if (item.iconProvider === 'lucide' || item.iconProvider === 'koboyo') {
           base.iconProvider = item.iconProvider;
+        }
+        if (typeof item.iconSvgMarkup === 'string') {
+          const safeSvg = sanitizeSvgMarkup(item.iconSvgMarkup);
+          if (safeSvg) base.iconSvgMarkup = safeSvg;
         }
       } else if (elType === 'embed') {
         if (typeof item.embedUrl !== 'string' || !isSafeExternalUrl(item.embedUrl)) {
