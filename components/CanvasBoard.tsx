@@ -137,19 +137,6 @@ type InteractionState =
     }
   | { mode: 'laser' };
 
-function shouldDeferSpatialIndexRebuild(mode: InteractionState['mode']): boolean {
-  return (
-    mode === 'drag' ||
-    mode === 'resize' ||
-    mode === 'rotate' ||
-    mode === 'createShape' ||
-    mode === 'createConnector' ||
-    mode === 'dragConnectorHandle' ||
-    mode === 'dragConnectorWaypoint' ||
-    mode === 'drawFreehand'
-  );
-}
-
 function createSeed(): number {
   return Math.floor(Math.random() * 900000) + 1000;
 }
@@ -337,7 +324,6 @@ export default function CanvasBoard({
   const containerRef = useRef<HTMLDivElement>(null);
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
   const [spacePressed, setSpacePressed] = useState(false);
-  const [spatialIndexRevision, setSpatialIndexRevision] = useState(0);
   const [snapTargetId, setSnapTargetId] = useState<string | null>(null);
   const [hoveredElementId, setHoveredElementId] = useState<string | null>(null);
   const [activeEmbedId, setActiveEmbedId] = useState<string | null>(null);
@@ -409,18 +395,7 @@ export default function CanvasBoard({
 
   // Cheap bounds checks avoid running precise shape/connector hit-tests for
   // elements that cannot possibly contain the pointer.
-  // During live transforms, elements are streamed through React on every
-  // animation frame. Keep the last committed index for the duration of that
-  // gesture; rebuilding bounds + the uniform grid for all N elements per frame
-  // turns a one-element drag into O(N) geometry work. The final commit arrives
-  // after pointer-up, when interactionRef is idle and the index is refreshed.
-  const elementBoundsMapRef = useRef<Map<string, { x: number; y: number; width: number; height: number }> | null>(null);
-  const spatialIndexRef = useRef<ReturnType<typeof buildCanvasSpatialIndex> | null>(null);
   const elementBoundsMap = useMemo(() => {
-    if (shouldDeferSpatialIndexRebuild(interactionRef.current.mode) && elementBoundsMapRef.current) {
-      return elementBoundsMapRef.current;
-    }
-
     const boundsById = new Map<string, { x: number; y: number; width: number; height: number }>();
     for (const element of elements) {
       if (element.type === 'connector') {
@@ -444,19 +419,13 @@ export default function CanvasBoard({
         boundsById.set(element.id, getGroupBounds([element]) ?? getElementBounds(element));
       }
     }
-    elementBoundsMapRef.current = boundsById;
     return boundsById;
-  }, [elements, elementsMap, spatialIndexRevision]);
+  }, [elements, elementsMap]);
 
-  const spatialIndex = useMemo(() => {
-    if (shouldDeferSpatialIndexRebuild(interactionRef.current.mode) && spatialIndexRef.current) {
-      return spatialIndexRef.current;
-    }
-
-    const nextIndex = buildCanvasSpatialIndex(elements, elementBoundsMap);
-    spatialIndexRef.current = nextIndex;
-    return nextIndex;
-  }, [elements, elementBoundsMap, spatialIndexRevision]);
+  const spatialIndex = useMemo(
+    () => buildCanvasSpatialIndex(elements, elementBoundsMap),
+    [elements, elementBoundsMap]
+  );
 
   const findSnapAnchorNear = useCallback(
     (point: Point, candidates: CanvasElement[], excludeIds?: Set<string>) => {
@@ -1503,11 +1472,6 @@ export default function CanvasBoard({
         onElementsLiveUpdate(state.baseElements);
       }
       if (state.mode === 'lasso') setLassoPoints([]);
-      if (shouldDeferSpatialIndexRebuild(state.mode)) {
-        // A cancelled live gesture may have already streamed changed elements
-        // into the parent. Force one committed index rebuild before the next hit-test.
-        setSpatialIndexRevision((revision) => revision + 1);
-      }
       interactionRef.current = { mode: 'idle' };
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
