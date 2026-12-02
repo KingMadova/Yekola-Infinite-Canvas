@@ -118,7 +118,13 @@ export function tintSvgMarkup(source: string, color: string): string {
   return sanitized.replace(
     /<(svg|g|path|circle|ellipse|rect|line|polyline|polygon)\b([^>]*)>/gi,
     (_match, elementName: string, rawAttributes: string) => {
-      let attributes = rawAttributes;
+      // Keep the XML self-closing marker at the end of the tag. Appending
+      // attributes after "/" creates invalid markup such as <path ... / fill="...">.
+      const selfClosing = /\/\s*$/.test(rawAttributes);
+      let attributes = selfClosing
+        ? rawAttributes.replace(/\/\s*$/, '')
+        : rawAttributes;
+
       const fillMatch = attributes.match(/\bfill\s*=\s*(["'])(.*?)\1/i);
       if (fillMatch && !/^(none|transparent)$/i.test(fillMatch[2])) {
         attributes = attributes.replace(fillMatch[0], 'fill="' + safeColor + '"');
@@ -131,7 +137,7 @@ export function tintSvgMarkup(source: string, color: string): string {
         attributes = attributes.replace(strokeMatch[0], 'stroke="' + safeColor + '"');
       }
 
-      return '<' + elementName + attributes + '>';
+      return '<' + elementName + attributes + (selfClosing ? ' /' : '') + '>';
     }
   );
 }
