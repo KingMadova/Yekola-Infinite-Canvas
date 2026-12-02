@@ -17,9 +17,10 @@ import {
 import { CanvasElement, DEFAULT_STYLE } from '../types/canvas';
 
 async function resetIndexedDb() {
-  await db.transaction('rw', db.boards, db.assets, async () => {
+  await db.transaction('rw', db.boards, db.assets, db.customIcons, async () => {
     await db.boards.clear();
     await db.assets.clear();
+    await db.customIcons.clear();
   });
 }
 
@@ -101,6 +102,45 @@ test('cleanupOrphanedAssets removes assets from deleted boards or unreferenced e
   assert.ok(await db.assets.get(undoDeletedAsset.assetId));
   assert.equal(await db.assets.get(unreferencedAsset.assetId), undefined);
   assert.equal(await db.assets.get(missingBoardAsset.assetId), undefined);
+});
+
+test('custom SVG icons persist in IndexedDB and remain embedded in duplicated boards', async () => {
+  await resetIndexedDb();
+
+  const iconRecord = {
+    id: 'custom_icon_test',
+    label: 'Étoile personnelle',
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2L15 9H22L16 14L18 22L12 17L6 22L8 14L2 9H9Z"/></svg>',
+    createdAt: Date.now(),
+  };
+  await db.customIcons.put(iconRecord);
+  assert.deepEqual(await db.customIcons.get(iconRecord.id), iconRecord);
+
+  const board = createNewBoardRecord('Board avec icône SVG', false);
+  board.elements = [{
+    ...DEFAULT_STYLE,
+    id: 'custom-svg-element',
+    type: 'icon',
+    x: 20,
+    y: 30,
+    width: 96,
+    height: 96,
+    angle: 0,
+    seed: 1234,
+    text: 'Étoile personnelle',
+    iconName: iconRecord.id,
+    iconSvgMarkup: iconRecord.svg,
+  }];
+  await saveBoard(board);
+
+  const duplicate = await duplicateBoard(board.id);
+  assert.ok(duplicate);
+  assert.equal(duplicate.elements[0].iconSvgMarkup, iconRecord.svg);
+
+  // Removing the library entry must not break an icon already placed on a board.
+  await db.customIcons.delete(iconRecord.id);
+  const restored = await getBoard(duplicate.id);
+  assert.equal(restored?.elements[0].iconSvgMarkup, iconRecord.svg);
 });
 
 test('duplicateBoard preserves editable table and chart data and visual metadata', async () => {
