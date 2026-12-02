@@ -110,6 +110,8 @@ test('duplicateBoard preserves editable table and chart data and visual metadata
   board.elements = [
     {
       ...DEFAULT_STYLE,
+      angle: 0,
+      seed: 4101,
       id: 'table-structured',
       type: 'table',
       x: 20,
@@ -125,6 +127,8 @@ test('duplicateBoard preserves editable table and chart data and visual metadata
     },
     {
       ...DEFAULT_STYLE,
+      angle: 0,
+      seed: 4102,
       id: 'chart-structured',
       type: 'chart',
       x: 500,
