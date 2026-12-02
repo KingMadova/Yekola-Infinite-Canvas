@@ -116,23 +116,22 @@ export function tintSvgMarkup(source: string, color: string): string {
   if (!sanitized) return '';
 
   return sanitized.replace(
-    /<(path|circle|ellipse|rect|line|polyline|polygon)\\b([^>]*)>/gi,
-    (tag, elementName: string, rawAttributes: string) => {
+    /<(svg|g|path|circle|ellipse|rect|line|polyline|polygon)\b([^>]*)>/gi,
+    (_match, elementName: string, rawAttributes: string) => {
       let attributes = rawAttributes;
-      const replacePaint = (name: 'fill' | 'stroke') => {
-        const expression = new RegExp('\\\\b' + name + '\\\\s*=\\\\s*(["\\\\'])(.*?)\\\\1', 'i');
-        const match = attributes.match(expression);
-        if (match) {
-          if (!/^(none|transparent)$/i.test(match[2])) {
-            attributes = attributes.replace(expression, `${name}="${safeColor}"`);
-          }
-        } else if (name === 'fill' && !/\\\\bstroke\\\\s*=/i.test(attributes)) {
-          attributes += ` fill="${safeColor}"`;
-        }
-      };
-      replacePaint('fill');
-      replacePaint('stroke');
-      return `<${elementName}${attributes}>`;
+      const fillMatch = attributes.match(/\bfill\s*=\s*(["'])(.*?)\1/i);
+      if (fillMatch && !/^(none|transparent)$/i.test(fillMatch[2])) {
+        attributes = attributes.replace(fillMatch[0], \`fill="\${safeColor}"\`);
+      } else if (!fillMatch && !/\bstroke\s*=/i.test(attributes)) {
+        attributes += \` fill="\${safeColor}"\`;
+      }
+
+      const strokeMatch = attributes.match(/\bstroke\s*=\s*(["'])(.*?)\1/i);
+      if (strokeMatch && !/^(none|transparent)$/i.test(strokeMatch[2])) {
+        attributes = attributes.replace(strokeMatch[0], \`stroke="\${safeColor}"\`);
+      }
+
+      return \`<\${elementName}\${attributes}>\`;
     }
   );
 }
