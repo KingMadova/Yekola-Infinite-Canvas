@@ -38,7 +38,8 @@ function makeShape(index) {
 
 const shapes = Array.from({ length: shapeCount }, (_, index) => makeShape(index));
 const connectors = Array.from({ length: connectorCount }, (_, index) => {
-  const startIndex = Math.min(index * 9, shapeCount - 2);
+  let startIndex = Math.min(index * 9, shapeCount - 2);
+  if (startIndex % 100 === 99) startIndex -= 1;
   const start = shapes[startIndex];
   const end = shapes[startIndex + 1];
   const startPoint = { x: start.x + start.width, y: start.y + start.height / 2 };
