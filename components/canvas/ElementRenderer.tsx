@@ -27,6 +27,10 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
   isSelected,
 }: CanvasElementItemProps) {
   const stroke = resolveStrokeColor(el.strokeColor, theme);
+  const iconSvgDataUrl = useMemo(
+    () => (el.iconSvgMarkup ? svgMarkupToDataUrl(el.iconSvgMarkup) : null),
+    [el.iconSvgMarkup]
+  );
 
   const roughResult = useMemo(() => {
     const def = getElementDefinition(el.type);
@@ -197,7 +201,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
         >
           {el.iconSvgMarkup ? (
             <image
-              href={svgMarkupToDataUrl(el.iconSvgMarkup)}
+              href={iconSvgDataUrl ?? undefined}
               x={0}
               y={0}
               width={iconSize}
