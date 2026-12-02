@@ -34,7 +34,7 @@ export interface IconEntry {
   Component: LucideIcon;
 }
 
-type CatalogSeed = [string, string, string, LucideIcon, string[]?];
+type CatalogSeed = [string, string, string, LucideIcon, string?];
 
 const SEEDS: CatalogSeed[] = [
   ['Activity','Activité','Statut',Activity,'métrique santé mouvement'],
