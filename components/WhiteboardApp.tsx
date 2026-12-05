@@ -95,6 +95,21 @@ function WhiteboardWorkspace() {
   const hydratedUrlsRef = useRef<string[]>([]);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isDirtyRef = useRef(false);
+  const [renderAllForExport, setRenderAllForExport] = useState(false);
+
+  // L'export clone le DOM vivant : désactiver temporairement le culling,
+  // laisser React committer/peindre le rendu complet, puis exporter.
+  const exportWithFullRender = useCallback(async (run: () => Promise<void>) => {
+    setRenderAllForExport(true);
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+    );
+    try {
+      await run();
+    } finally {
+      setRenderAllForExport(false);
+    }
+  }, []);
 
   const [prefs, setPrefs] = useState<UIPreferences>(() => loadUIPreferences());
   const [boards, setBoards] = useState<BoardRecord[]>([]);
@@ -1241,6 +1256,7 @@ function WhiteboardWorkspace() {
     >
       <CanvasBoard
         svgRef={svgRef}
+        renderAllElements={renderAllForExport}
         elements={activeBoard.elements}
         selectedIds={selectedIds}
         theme={prefs.theme}
@@ -1297,8 +1313,8 @@ function WhiteboardWorkspace() {
         onOpenBoards={() => setBoardsOpen(true)}
         onImportJson={(raw) => void handleImportJson(raw)}
         onExportJson={() => void exportDocumentAsJson(activeBoard.id, currentDoc)}
-        onExportSvg={() => void exportCanvasAsSvg(svgRef.current, currentDoc)}
-        onExportPng={() => void exportCanvasAsPng(svgRef.current, currentDoc)}
+        onExportSvg={() => void exportWithFullRender(() => exportCanvasAsSvg(svgRef.current, currentDoc))}
+        onExportPng={() => void exportWithFullRender(() => exportCanvasAsPng(svgRef.current, currentDoc))}
         onInstallApp={() => void install()}
         onApplyUpdate={applyUpdate}
         onSelectTool={setActiveTool}

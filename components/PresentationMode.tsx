@@ -12,6 +12,7 @@ import {
   resolveStrokeColor,
 } from '@/lib/geometry';
 import { CanvasIconSvg } from '@/lib/iconRegistry';
+import { svgMarkupToDataUrl, tintSvgMarkup } from '@/lib/svgIcons';
 import { generateElementPaths } from '@/lib/roughRenderer';
 import { CanvasElement, THEME_TOKENS, ThemeMode } from '@/lib/types';
 import { getSafeEmbedUrl, parseInlineMarkdown } from '@/lib/richText';
@@ -309,11 +310,27 @@ export default function PresentationMode({
 
             if (el.type === 'icon') {
               const iconSize = Math.min(el.width, el.height) * 0.72;
+              const iconSvgDataUrl = el.iconSvgMarkup
+                ? svgMarkupToDataUrl(
+                    el.iconTintColor
+                      ? tintSvgMarkup(el.iconSvgMarkup, el.iconTintColor)
+                      : el.iconSvgMarkup
+                  )
+                : null;
               return (
                 <g key={el.id} transform={transform} opacity={el.opacity ?? 1}>
-                  <g transform={`translate(${(el.width - iconSize) / 2}, ${(el.height - iconSize) / 2})`}>
-                    <CanvasIconSvg name={el.iconName} size={iconSize} color={stroke} />
+                  <g transform={`translate(${(el.width - iconSize) / 2}, ${(el.height - iconSize) / 2 - (el.text ? 8 : 0)})`}>
+                    {el.iconEmoji ? (
+                      <text x={iconSize / 2} y={iconSize * 0.86} textAnchor="middle" fontSize={iconSize} fontFamily="Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji, sans-serif">{el.iconEmoji}</text>
+                    ) : iconSvgDataUrl ? (
+                      <image href={iconSvgDataUrl} x={0} y={0} width={iconSize} height={iconSize} preserveAspectRatio="xMidYMid meet" />
+                    ) : (
+                      <CanvasIconSvg name={el.iconName} provider={el.iconProvider ?? 'lucide'} size={iconSize} color={stroke} strokeWidth={Math.max(1.5, el.strokeWidth * 0.85)} />
+                    )}
                   </g>
+                  {el.text && (
+                    <text x={el.width / 2} y={el.height - 6} textAnchor="middle" fill={stroke} fontFamily={el.fontFamily} fontSize={Math.max(12, el.fontSize - 2)}>{el.text}</text>
+                  )}
                 </g>
               );
             }

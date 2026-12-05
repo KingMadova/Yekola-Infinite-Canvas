@@ -910,6 +910,12 @@ export function validateCanvasDocumentPayload(rawJson: string): ValidatedImportP
           const safeSvg = sanitizeSvgMarkup(item.iconSvgMarkup);
           if (safeSvg) base.iconSvgMarkup = safeSvg;
         }
+        if (typeof item.iconEmoji === 'string' && item.iconEmoji.trim()) {
+          base.iconEmoji = item.iconEmoji.trim().slice(0, 64);
+        }
+        if (typeof item.iconTintColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(item.iconTintColor)) {
+          base.iconTintColor = item.iconTintColor;
+        }
       } else if (elType === 'embed') {
         if (typeof item.embedUrl !== 'string' || !isSafeExternalUrl(item.embedUrl)) {
           return null;

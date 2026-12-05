@@ -49,6 +49,7 @@ interface CanvasBoardProps {
   drawSubTool: DrawSubTool;
   styleDefaults: StyleDefaults;
   editingId: string | null;
+  renderAllElements?: boolean;
   onSelectIds: (ids: string[]) => void;
   onViewportChange: (vp: ViewportState) => void;
   onElementsCommit: (nextElements: CanvasElement[], nextSelectedIds?: string[], historySnapshot?: CanvasElement[]) => void;
@@ -314,6 +315,7 @@ export default function CanvasBoard({
   drawSubTool,
   styleDefaults,
   editingId,
+  renderAllElements = false,
   onSelectIds,
   onViewportChange,
   onElementsCommit,
@@ -451,6 +453,7 @@ export default function CanvasBoard({
   // for connector bindings and history. The spatial index stays stable while
   // the viewport pans or zooms, avoiding a full scan on every animation frame.
   const visibleElements = useMemo(() => {
+    if (renderAllElements) return elements;
     if (canvasSize.width <= 0 || canvasSize.height <= 0) return elements;
     const overscan = 240 / Math.max(0.15, viewport.zoom);
     const visibleBounds = {
@@ -484,7 +487,7 @@ export default function CanvasBoard({
     return Array.from(candidateMap.values()).sort(
       (a, b) => (spatialIndex.orderById.get(a.id) ?? 0) - (spatialIndex.orderById.get(b.id) ?? 0)
     );
-  }, [canvasSize, editingId, elements, elementsMap, selectedSet, spatialIndex, viewport]);
+  }, [canvasSize, editingId, elements, elementsMap, renderAllElements, selectedSet, spatialIndex, viewport]);
 
   // Track Spacebar for Space + Drag panning
   useEffect(() => {

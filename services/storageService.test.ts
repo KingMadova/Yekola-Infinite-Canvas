@@ -547,3 +547,31 @@ test('getStorageErrorMessage explains quota and browser storage failures', () =>
     /sauvegarde locale a échoué/
   );
 });
+
+test('JSON import preserves emoji glyphs and custom icon tint', () => {
+  const payload = JSON.stringify({
+    title: 'Emoji et teinte',
+    viewport: { panX: 0, panY: 0, zoom: 1 },
+    elements: [
+      {
+        ...DEFAULT_STYLE,
+        id: 'emoji-element',
+        type: 'icon',
+        x: 0,
+        y: 0,
+        width: 96,
+        height: 96,
+        angle: 0,
+        seed: 42,
+        text: '',
+        iconName: 'emoji-visages',
+        iconEmoji: '\u{1F9D1}\u200D\u{1F4BB}',
+        iconTintColor: '#4DABF7',
+      },
+    ],
+  });
+  const validated = validateCanvasDocumentPayload(payload);
+  assert.ok(validated);
+  assert.equal(validated.elements[0].iconEmoji, '\u{1F9D1}\u200D\u{1F4BB}');
+  assert.equal(validated.elements[0].iconTintColor, '#4DABF7');
+});
