@@ -25,6 +25,7 @@ import {
   Video, Voicemail, Volume2, Wallet, WandSparkles, Wifi, Wrench, X, XCircle,
   Zap, ZoomIn, ZoomOut, type LucideIcon,
 } from 'lucide-react';
+import * as LucideAll from 'lucide-react';
 
 export interface IconEntry {
   name: string;
@@ -239,9 +240,65 @@ const SEEDS: CatalogSeed[] = [
   ['ZoomOut','Zoom arrière','Navigation',ZoomOut,'réduire'],
 ];
 
-export const ICON_CATALOG: IconEntry[] = SEEDS.map(([name, label, category, Component, keywords]) => ({
-  name, label, category, keywords: keywords?.split(' ') ?? [], Component,
+const curatedIcons: IconEntry[] = SEEDS.map(([name, label, category, Component, keywords]) => ({
+  name,
+  label,
+  category,
+  keywords: keywords?.split(' ') ?? [],
+  Component,
 }));
+
+function humanizeIconName(name: string): string {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
+    .replace(/[-_]/g, ' ')
+    .trim();
+}
+
+function categorizeIconName(name: string): string {
+  const value = name.toLowerCase();
+
+  if (/server|database|cloud|cpu|harddrive|network|wifi|globe|router|ethernet|shield|lock|key|fingerprint|plug/.test(value)) return 'Infrastructure';
+  if (/code|bracket|bug|git|github|terminal|filecode|filejson|binary|variable|function|webhook|api|package|blocks|layers|component|braces|laptop|keyboard|mouse|bot|brain/.test(value)) return 'Développement';
+  if (/user|users|contact|smartphone|tablet|monitor|bell|mail|message|chat|inbox|send|phone|at sign|voicemail/.test(value)) return 'Communication';
+  if (/file|folder|archive|clipboard|paperclip|download|upload|save|newspaper|book|bookmark/.test(value)) return 'Fichiers';
+  if (/image|camera|video|film|music|audio|headphones|speaker|mic|palette|aperture/.test(value)) return 'Média';
+  if (/calendar|clock|timer|alarm|history|hourglass/.test(value)) return 'Temps';
+  if (/arrow|chevron|compass|map|pin|navigation|external link|link|refresh|zoom|move/.test(value)) return 'Navigation';
+  if (/check|alert|warning|info|circlehelp|circlecheck|circlex|badge|star|heart|lightbulb|rocket|sparkle|thumb|flag|ban|loader|zap/.test(value)) return 'Statut';
+  if (/creditcard|banknote|wallet|shopping|cart|gift|ticket|briefcase|building/.test(value)) return 'Business';
+  if (/chart|graph|gauge|trend|bar|pie|database|table|calculator|hash/.test(value)) return 'Données';
+  if (/settings|sliders|wrench|hammer|cog|tool|edit|pencil|pen|trash|copy|eraser/.test(value)) return 'Outils';
+  if (/monitor|laptop|computer|mouse|keyboard|printer|tv|battery|bluetooth|signal|radio|wifi/.test(value)) return 'Appareils';
+  return 'Divers';
+}
+
+const curatedNames = new Set(curatedIcons.map((item) => item.name));
+const lucideExports = LucideAll as unknown as Record<string, unknown>;
+
+const generatedIcons: IconEntry[] = Object.entries(lucideExports)
+  .filter(([name, component]) => {
+    if (!/^[A-Z]/.test(name) || name === 'Icon' || curatedNames.has(name) || component == null) return false;
+    if (typeof component === 'function') return true;
+    return typeof component === 'object' && '$$typeof' in component;
+  })
+  .map(([name, component]) => {
+    const label = humanizeIconName(name);
+    const Component = component as LucideIcon;
+    return {
+      name,
+      label,
+      category: categorizeIconName(name),
+      keywords: [name, ...label.split(' ')].map((word) => word.toLocaleLowerCase()),
+      Component,
+    };
+  });
+
+/** Curated French labels stay first-class; the rest of the installed Lucide exports are added automatically. */
+export const ICON_CATALOG: IconEntry[] = [...curatedIcons, ...generatedIcons].sort(
+  (a, b) => a.label.localeCompare(b.label, 'fr')
+);
 
 /**
  * Provider metadata is deliberately separate from icon assets. Koboyo stays
