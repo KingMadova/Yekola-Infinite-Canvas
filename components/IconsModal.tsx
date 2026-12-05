@@ -40,8 +40,6 @@ export default function IconsModal({ open, onClose, onPickIcon, onPickEmoji }: I
   useEffect(() => {
     if (!open || provider === 'lucide' || provider === 'koboyo') return;
     let active = true;
-    setProviderLoading(true);
-    setProviderLoadError(false);
     void loadIconProvider(provider)
       .then((adapter) => {
         if (active) {
