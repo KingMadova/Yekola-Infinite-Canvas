@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getIconProviderAdapter, ICON_CATALOG, ICON_MAP } from './iconRegistry';
+import { getIconProviderAdapter, ICON_CATALOG, ICON_MAP, loadIconProvider } from './iconRegistry';
 
 test('Lucide catalog contains the complete installed icon set without duplicate names', () => {
   const names = ICON_CATALOG.map((icon) => icon.name);
@@ -28,4 +28,23 @@ test('Lucide adapter resolves generated icons and exposes all catalog categories
   assert.equal(adapter.resolve(generated.name)?.name, generated.name);
   assert.ok(adapter.getCategories().includes(generated.category));
   assert.equal(getIconProviderAdapter('koboyo'), undefined);
+});
+
+
+test('Tabler provider loads on demand and exposes its icon catalog', async () => {
+  const adapter = await loadIconProvider('tabler');
+
+  assert.ok(adapter);
+  assert.ok(adapter.getCategories().length > 1);
+  assert.ok(adapter.search('activity', 'Tous').some((icon) => icon.name === 'IconActivity'));
+  assert.ok(adapter.search('', 'Tous').length > 1_000);
+});
+
+test('Phosphor provider loads on demand and exposes its icon catalog', async () => {
+  const adapter = await loadIconProvider('phosphor');
+
+  assert.ok(adapter);
+  assert.ok(adapter.getCategories().length > 1);
+  assert.ok(adapter.search('house', 'Tous').some((icon) => icon.name === 'HouseIcon'));
+  assert.ok(adapter.search('', 'Tous').length > 1_000);
 });
