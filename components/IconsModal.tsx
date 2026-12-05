@@ -212,7 +212,7 @@ export default function IconsModal({ open, onClose, onPickIcon, onPickEmoji }: I
                     const svgMarkup = provider === 'lucide' ? undefined : renderToStaticMarkup(React.createElement(Icon, provider === 'phosphor' ? { size: 96, color: 'currentColor', weight: phosphorWeight } : { size: 96, color: 'currentColor', stroke: 2 }));
                     onPickIcon(item.name, item.label, provider, svgMarkup);
                     onClose();
-                  }} className="koboyo-btn flex min-h-[76px] flex-col items-center justify-center gap-2 p-2 hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"><Icon className="h-6 w-6" /><span className="w-full truncate text-center text-[10px] opacity-75">{item.label}</span></button>; })}
+                  }} className="koboyo-btn flex min-h-[76px] flex-col items-center justify-center gap-2 p-2 hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"><Icon className="h-6 w-6" weight={provider === 'phosphor' ? phosphorWeight : undefined} /><span className="w-full truncate text-center text-[10px] opacity-75">{item.label}</span></button>; })}
                 </div>
               )
             ) : (
