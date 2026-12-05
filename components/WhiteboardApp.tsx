@@ -587,6 +587,40 @@ function WhiteboardWorkspace() {
     [commitElements, styleDefaults]
   );
 
+  const handlePickEmoji = useCallback(
+    (emoji: string, label: string) => {
+      const currentBoard = activeBoardRef.current;
+      if (!currentBoard) return;
+      const cx = typeof window !== 'undefined' ? window.innerWidth / 2 : 720;
+      const cy = typeof window !== 'undefined' ? window.innerHeight / 2 : 450;
+      const worldCenter = screenToWorld({ x: cx, y: cy }, currentBoard.viewport);
+      const id = makeId('emoji');
+      const newEl: CanvasElement = {
+        id,
+        type: 'icon',
+        x: worldCenter.x - 48,
+        y: worldCenter.y - 48,
+        width: 96,
+        height: 96,
+        angle: 0,
+        seed: makeSeed(),
+        strokeColor: styleDefaults.strokeColor,
+        fillColor: 'none',
+        fillStyle: 'outline',
+        strokeWidth: styleDefaults.strokeWidth,
+        strokeStyle: 'solid',
+        fontFamily: styleDefaults.fontFamily,
+        fontSize: 72,
+        text: '',
+        iconEmoji: emoji,
+        iconName: `emoji-${label.toLocaleLowerCase()}`,
+      };
+      commitElements([...currentBoard.elements, newEl], [id]);
+      setActiveTool('select');
+    },
+    [commitElements, styleDefaults]
+  );
+
   const handleImportImageFile = useCallback(
     async (file: File) => {
       const currentBoard = activeBoardRef.current;
@@ -1033,6 +1067,7 @@ function WhiteboardWorkspace() {
             setActiveTool('draw');
             break;
           case 's':
+            setActiveTool('icons');
             setIconsOpen(true);
             break;
           case 'l':
@@ -1272,7 +1307,7 @@ function WhiteboardWorkspace() {
         onSelectConnectorStyle={(style: ConnectorStyle) =>
           setStyleDefaults((prev) => ({ ...prev, connectorStyle: style }))
         }
-        onOpenIcons={() => setIconsOpen(true)}
+        onOpenIcons={() => { setActiveTool('icons'); setIconsOpen(true); }}
         onOpenImageLibrary={() => setImageLibraryOpen(true)}
         onImportImageFile={(file) => void handleImportImageFile(file)}
         onCreateEmbed={handleCreateEmbed}
@@ -1327,8 +1362,9 @@ function WhiteboardWorkspace() {
 
       <IconsModal
         open={iconsOpen}
-        onClose={() => setIconsOpen(false)}
+        onClose={() => { setIconsOpen(false); setActiveTool((current) => current === 'icons' ? 'select' : current); }}
         onPickIcon={handlePickIcon}
+        onPickEmoji={handlePickEmoji}
       />
 
       <ImageLibraryModal
