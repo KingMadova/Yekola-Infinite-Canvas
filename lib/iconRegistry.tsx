@@ -385,10 +385,10 @@ export async function loadIconProvider(provider: IconProviderId): Promise<IconPr
   if (cached) return cached;
   if (!providerLoads[provider]) {
     providerLoads[provider] = (async () => {
-      const module = provider === 'tabler'
+      const providerModule = provider === 'tabler'
         ? await import('@tabler/icons-react')
         : await import('@phosphor-icons/react');
-      const adapter = createProviderAdapter(provider, module as unknown as Record<string, unknown>);
+      const adapter = createProviderAdapter(provider, providerModule as unknown as Record<string, unknown>);
       ICON_PROVIDER_ADAPTERS[provider] = adapter;
       return adapter;
     })().catch((error: unknown) => {
