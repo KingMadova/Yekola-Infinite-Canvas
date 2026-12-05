@@ -1,7 +1,7 @@
 export type ThemeMode = 'light' | 'dark';
 
 /** Stable source identifier for canvas icons. Missing values in older documents mean Lucide. */
-export type IconProviderId = 'lucide' | 'koboyo';
+export type IconProviderId = 'lucide' | 'tabler' | 'phosphor' | 'koboyo';
 
 export const SHAPE_TYPES = [
   'rectangle',
