@@ -1274,11 +1274,14 @@ export default function CanvasBoard({
             width: movingBounds.width,
             height: movingBounds.height,
           };
+          // Spatial-index intersection is strict; the tiny epsilon keeps an
+          // element exactly at the snap threshold in the candidate set.
+          const queryPadding = tolerance + 0.01;
           const nearby = queryCanvasSpatialIndex(spatialIndex, {
-            x: movedBounds.x - tolerance,
-            y: movedBounds.y - tolerance,
-            width: movedBounds.width + tolerance * 2,
-            height: movedBounds.height + tolerance * 2,
+            x: movedBounds.x - queryPadding,
+            y: movedBounds.y - queryPadding,
+            width: movedBounds.width + queryPadding * 2,
+            height: movedBounds.height + queryPadding * 2,
           }).filter(
             (element) =>
               !state.draggedIds.has(element.id) &&
