@@ -803,6 +803,19 @@ export default function FloatingToolbars({
           <ImageIcon className="w-4 h-4" />
         </button>
 
+        <button
+          type="button"
+          aria-label="Bibliothèque d’icônes et emojis (S)"
+          title="Icônes et emojis (S)"
+          onClick={() => {
+            closeLeftPopovers();
+            onOpenIcons();
+          }}
+          className={`${toolBtnBase} ${activeTool === 'icons' ? toolBtnActive : toolBtnIdle}`}
+        >
+          <Sparkles className="w-4 h-4" />
+        </button>
+
         <div className="w-6 h-px bg-black/10 dark:bg-white/10 my-0.5" />
 
         <button
@@ -1077,16 +1090,6 @@ export default function FloatingToolbars({
       {/* 4. Barre inférieure gauche */}
       <div className="fixed bottom-2 left-2 sm:bottom-4 sm:left-4 z-20 flex items-center gap-2">
         <div className="koboyo-toolbar p-1 sm:p-1.5 flex items-center gap-0.5 sm:gap-1">
-          <button
-            type="button"
-            aria-label="Ouvrir la bibliothèque d'icônes (S)"
-            title="Icônes (S)"
-            onClick={onOpenIcons}
-            className={`${toolBtnBase} ${activeTool === 'icons' ? toolBtnActive : toolBtnIdle}`}
-          >
-            <Sparkles className="w-4 h-4" />
-          </button>
-          <div className="w-px h-5 bg-black/10 dark:bg-white/10 mx-0.5" />
           <button
             type="button"
             aria-label="Annuler (Ctrl+Z)"
