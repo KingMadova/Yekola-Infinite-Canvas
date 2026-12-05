@@ -18,6 +18,8 @@ import {
   zoomAtPoint,
 } from '@/lib/geometry';
 import { buildCanvasSpatialIndex, queryCanvasSpatialIndex } from '@/lib/spatialIndex';
+import { computeAlignmentGuides } from '@/lib/alignmentGuides';
+import type { AlignmentGuide } from '@/lib/alignmentGuides';
 import { getSafeEmbedUrl, getSafeExternalUrl } from '@/lib/richText';
 import {
   CanvasElement,
@@ -31,6 +33,7 @@ import {
   ViewportState,
 } from '@/lib/types';
 import { BackgroundGridLayer } from './canvas/BackgroundGridLayer';
+import { AlignmentGuidesLayer } from './canvas/AlignmentGuidesLayer';
 import { ConnectorsLayer } from './canvas/ConnectorsLayer';
 import { ElementsLayer } from './canvas/ElementsLayer';
 import { SelectionOverlayLayer } from './canvas/SelectionOverlayLayer';
@@ -327,6 +330,7 @@ export default function CanvasBoard({
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
   const [spacePressed, setSpacePressed] = useState(false);
   const [snapTargetId, setSnapTargetId] = useState<string | null>(null);
+  const [alignmentGuides, setAlignmentGuides] = useState<AlignmentGuide[]>([]);
   const [hoveredElementId, setHoveredElementId] = useState<string | null>(null);
   const [activeEmbedId, setActiveEmbedId] = useState<string | null>(null);
   const [structuredDataId, setStructuredDataId] = useState<string | null>(null);
@@ -1243,7 +1247,60 @@ export default function CanvasBoard({
       if (state.mode === 'drag') {
         const dx = worldPt.x - state.startWorld.x;
         const dy = worldPt.y - state.startWorld.y;
-        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+        const draggedShapes = state.initialElements.filter(
+          (element) =>
+            state.draggedIds.has(element.id) &&
+            element.type !== 'connector' &&
+            element.type !== 'freehand'
+        );
+        const shapeBounds = draggedShapes.map((element) => getElementBounds(element));
+        const movingBounds = shapeBounds.length > 0
+          ? shapeBounds.reduce((bounds, nextBounds) => {
+              const minX = Math.min(bounds.x, nextBounds.x);
+              const minY = Math.min(bounds.y, nextBounds.y);
+              const maxX = Math.max(bounds.x + bounds.width, nextBounds.x + nextBounds.width);
+              const maxY = Math.max(bounds.y + bounds.height, nextBounds.y + nextBounds.height);
+              return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+            })
+          : null;
+
+        let snappedDx = dx;
+        let snappedDy = dy;
+        if (movingBounds) {
+          const tolerance = 6 / Math.max(0.15, currentVp.zoom);
+          const movedBounds = {
+            x: movingBounds.x + dx,
+            y: movingBounds.y + dy,
+            width: movingBounds.width,
+            height: movingBounds.height,
+          };
+          const nearby = queryCanvasSpatialIndex(spatialIndex, {
+            x: movedBounds.x - tolerance,
+            y: movedBounds.y - tolerance,
+            width: movedBounds.width + tolerance * 2,
+            height: movedBounds.height + tolerance * 2,
+          }).filter(
+            (element) =>
+              !state.draggedIds.has(element.id) &&
+              element.type !== 'connector' &&
+              element.type !== 'freehand'
+          );
+          const alignment = computeAlignmentGuides(
+            movedBounds,
+            nearby.flatMap((element) => {
+              const bounds = spatialIndex.boundsById.get(element.id);
+              return bounds ? [{ id: element.id, bounds }] : [];
+            }),
+            tolerance
+          );
+          snappedDx += alignment.offsetX;
+          snappedDy += alignment.offsetY;
+          setAlignmentGuides(alignment.guides);
+        } else {
+          setAlignmentGuides([]);
+        }
+
+        if (Math.abs(snappedDx) > 1 || Math.abs(snappedDy) > 1) {
           state.hasMoved = true;
         }
         const next = state.initialElements.map((el) => {
@@ -1251,17 +1308,17 @@ export default function CanvasBoard({
           if (el.type === 'connector') {
             return {
               ...el,
-              x: el.x + dx,
-              y: el.y + dy,
+              x: el.x + snappedDx,
+              y: el.y + snappedDy,
               startPoint: el.startPoint
-                ? { x: el.startPoint.x + dx, y: el.startPoint.y + dy }
+                ? { x: el.startPoint.x + snappedDx, y: el.startPoint.y + snappedDy }
                 : undefined,
               endPoint: el.endPoint
-                ? { x: el.endPoint.x + dx, y: el.endPoint.y + dy }
+                ? { x: el.endPoint.x + snappedDx, y: el.endPoint.y + snappedDy }
                 : undefined,
               connectorPoints: el.connectorPoints?.map((point) => ({
-                x: point.x + dx,
-                y: point.y + dy,
+                x: point.x + snappedDx,
+                y: point.y + snappedDy,
               })),
               startBindingId:
                 el.startBindingId && state.draggedIds.has(el.startBindingId)
@@ -1273,7 +1330,7 @@ export default function CanvasBoard({
                   : null,
             };
           }
-          return { ...el, x: el.x + dx, y: el.y + dy };
+          return { ...el, x: el.x + snappedDx, y: el.y + snappedDy };
         });
         elementsRef.current = next;
         onElementsLiveUpdate(next);
@@ -1459,6 +1516,7 @@ export default function CanvasBoard({
       }
       if (state.mode === 'lasso') setLassoPoints([]);
       interactionRef.current = { mode: 'idle' };
+      setAlignmentGuides([]);
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
@@ -1485,6 +1543,7 @@ export default function CanvasBoard({
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
       setSnapTargetId(null);
+      setAlignmentGuides([]);
       setMarqueeBox(null);
 
       if (state.mode === 'erase') {
@@ -1859,6 +1918,7 @@ export default function CanvasBoard({
             theme={theme}
             zoom={viewport.zoom}
           />
+          <AlignmentGuidesLayer guides={alignmentGuides} zoom={viewport.zoom} />
           <TransientToolsLayer
             marqueeBox={marqueeBox}
             lassoPoints={lassoPoints}
