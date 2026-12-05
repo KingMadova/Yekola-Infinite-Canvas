@@ -56,7 +56,11 @@ export default function IconsModal({ open, onClose, onPickIcon, onPickEmoji }: I
     const normalized = query.trim().toLocaleLowerCase();
     return EMOJI_CATALOG.filter((item) =>
       (category === 'Tous' || item.category === category) &&
-      (!normalized || item.emoji.includes(normalized) || item.category.toLocaleLowerCase().includes(normalized))
+      (!normalized ||
+        item.emoji.includes(normalized) ||
+        item.label.toLocaleLowerCase().includes(normalized) ||
+        item.category.toLocaleLowerCase().includes(normalized) ||
+        item.keywords.some((keyword) => keyword.toLocaleLowerCase().includes(normalized)))
     );
   }, [query, category]);
   const filteredCustomIcons = customIcons.filter((icon) =>
