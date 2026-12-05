@@ -200,7 +200,7 @@ export const CanvasElementItem = React.memo(function CanvasElementItem({
           })`}
         >
           {el.iconEmoji ? (
-            <text x={iconSize / 2} y={iconSize * 0.86} textAnchor="middle" fontSize={iconSize} fontFamily="Noto Color Emoji, Segoe UI Emoji, Apple Color Emoji, sans-serif">{el.iconEmoji}</text>
+            <text x={iconSize / 2} y={iconSize * 0.86} textAnchor="middle" fontSize={iconSize} fontFamily="Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji, sans-serif">{el.iconEmoji}</text>
           ) : el.iconSvgMarkup ? (
             <image
               href={iconSvgDataUrl ?? undefined}
