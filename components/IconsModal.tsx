@@ -174,7 +174,7 @@ export default function IconsModal({ open, onClose, onPickIcon, onPickEmoji }: I
               </div>
             ) : (
               <div className="grid grid-cols-6 gap-1.5">
-                {visibleEmojis.map((item, index) => <button key={item.emoji + index} type="button" title={item.category} onClick={() => { onPickEmoji(item.emoji, item.category); onClose(); }} className="koboyo-btn flex aspect-square items-center justify-center text-[27px] hover:bg-black/[0.06] dark:hover:bg-white/[0.08]">{item.emoji}</button>)}
+                {visibleEmojis.map((item, index) => <button key={item.emoji + index} type="button" title={item.category} onClick={() => { onPickEmoji(item.emoji, item.category); onClose(); }} className="koboyo-btn koboyo-emoji flex aspect-square items-center justify-center text-[27px] hover:bg-black/[0.06] dark:hover:bg-white/[0.08]">{item.emoji}</button>)}
               </div>
             )}
             {catalogueLength === 0 && <p className="py-12 text-center text-sm opacity-55">Aucun résultat pour cette recherche.</p>}
