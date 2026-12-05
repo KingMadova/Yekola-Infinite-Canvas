@@ -14,7 +14,7 @@ const groups: [string, string][] = [
 ];
 
 export const EMOJI_CATALOG: EmojiEntry[] = groups.flatMap(([category, source]) =>
-  Array.from(new Set(Array.from(source))).map((emoji) => ({
+  Array.from(new Set(source.trim().split(/\\s+/))).map((emoji) => ({
     emoji,
     label: emoji,
     category,
