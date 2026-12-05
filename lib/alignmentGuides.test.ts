@@ -18,7 +18,7 @@ test('aligns a moving edge to a candidate and returns a vertical guide', () => {
 
 test('aligns vertical centers independently from horizontal alignment', () => {
   const result = computeAlignmentGuides(
-    { x: 20, y: 54, width: 60, height: 40 },
+    { x: 20, y: 58, width: 60, height: 40 },
     [{ id: 'target', bounds: { x: 200, y: 50, width: 80, height: 60 } }],
     6
   );
