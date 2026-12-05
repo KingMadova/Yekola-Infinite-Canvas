@@ -2,7 +2,8 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Search, Trash2, Upload, X, ImagePlus, Smile, Shapes } from 'lucide-react';
-import { getIconProviderAdapter, ICON_PROVIDER_INFO } from '@/lib/iconRegistry';
+import { getIconProviderAdapter, ICON_PROVIDER_INFO, loadIconProvider } from '@/lib/iconRegistry';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { EMOJI_CATALOG, EMOJI_CATEGORIES } from '@/lib/emojiCatalog';
 import { svgMarkupToDataUrl } from '@/lib/svgIcons';
 import { deleteCustomIcon, importCustomIcon, listCustomIcons, type CustomIconRecord } from '@/services/customIconService';
@@ -24,6 +25,9 @@ export default function IconsModal({ open, onClose, onPickIcon, onPickEmoji }: I
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('Tous');
   const [provider, setProvider] = useState<IconProviderId>('lucide');
+  const [providerLoading, setProviderLoading] = useState(false);
+  const [providerLoadError, setProviderLoadError] = useState(false);
+  const [phosphorWeight, setPhosphorWeight] = useState<'thin' | 'light' | 'regular' | 'bold' | 'fill' | 'duotone'>('regular');
   const [page, setPage] = useState(0);
   const [customIcons, setCustomIcons] = useState<CustomIconRecord[]>([]);
   const [isImporting, setIsImporting] = useState(false);
@@ -32,6 +36,25 @@ export default function IconsModal({ open, onClose, onPickIcon, onPickEmoji }: I
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pageSize = 48;
   const activeProvider = getIconProviderAdapter(provider);
+
+  useEffect(() => {
+    if (!open || provider === 'lucide' || provider === 'koboyo') return;
+    let active = true;
+    void loadIconProvider(provider)
+      .then((adapter) => {
+        if (active) {
+          setProviderLoading(false);
+          setProviderLoadError(!adapter);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setProviderLoading(false);
+          setProviderLoadError(true);
+        }
+      });
+    return () => { active = false; };
+  }, [open, provider]);
 
   useEffect(() => {
     if (!open) return;
@@ -156,8 +179,16 @@ export default function IconsModal({ open, onClose, onPickIcon, onPickEmoji }: I
             </div>
             {catalogueKind === 'lucide' && (
               <div className="flex gap-2">
-                {ICON_PROVIDER_INFO.map((item) => <button key={item.id} type="button" disabled={!item.enabled} title={item.description} aria-pressed={provider === item.id} onClick={() => { setProvider(item.id); setCategory('Tous'); setPage(0); }} className={`koboyo-btn px-3 py-1.5 text-xs ${provider === item.id ? 'bg-[#4DA1FF] text-white' : ''} ${!item.enabled ? 'cursor-not-allowed opacity-40' : ''}`}>{item.label}{!item.enabled ? ' · verrouillé' : ''}</button>)}
+                {ICON_PROVIDER_INFO.map((item) => <button key={item.id} type="button" disabled={!item.enabled} title={item.description} aria-pressed={provider === item.id} onClick={() => { setProvider(item.id); setProviderLoading(item.id !== 'lucide' && !getIconProviderAdapter(item.id)); setProviderLoadError(false); setCategory('Tous'); setPage(0); }} className={`koboyo-btn px-3 py-1.5 text-xs ${provider === item.id ? 'bg-[#4DA1FF] text-white' : ''} ${!item.enabled ? 'cursor-not-allowed opacity-40' : ''}`}>{item.label}{!item.enabled ? ' · verrouillé' : ''}</button>)}
               </div>
+            )}
+            {provider === 'phosphor' && (
+              <label className="flex items-center justify-between gap-2 text-xs">
+                <span className="opacity-65">Style Phosphor</span>
+                <select value={phosphorWeight} onChange={(event) => setPhosphorWeight(event.target.value as typeof phosphorWeight)} className="koboyo-btn bg-transparent px-2 py-1.5">
+                  <option value="thin">Thin</option><option value="light">Light</option><option value="regular">Regular</option><option value="bold">Bold</option><option value="fill">Fill</option><option value="duotone">Duotone</option>
+                </select>
+              </label>
             )}
             <label className="flex items-center gap-2 rounded-lg border border-black/10 bg-black/[0.02] px-3 py-2 dark:border-white/15 dark:bg-white/[0.03]">
               <Search className="h-4 w-4 opacity-50" />
@@ -169,12 +200,18 @@ export default function IconsModal({ open, onClose, onPickIcon, onPickEmoji }: I
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
             {catalogueKind === 'lucide' ? (
-              <div className="grid grid-cols-4 gap-2">
-                {visibleIcons.map((item) => { const Icon = item.Component; return <button key={item.name} type="button" title={item.label} onClick={() => { onPickIcon(item.name, item.label, provider); onClose(); }} className="koboyo-btn flex min-h-[76px] flex-col items-center justify-center gap-2 p-2 hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"><Icon className="h-6 w-6" /><span className="w-full truncate text-center text-[10px] opacity-75">{item.label}</span></button>; })}
-              </div>
+              providerLoading ? <p className="col-span-4 py-12 text-center text-sm opacity-60">Chargement du catalogue {provider}…</p> : providerLoadError || !activeProvider ? <p className="col-span-4 py-12 text-center text-sm text-red-500">Impossible de charger cette bibliothèque. Vérifie l’installation des dépendances.</p> : (
+                <div className="grid grid-cols-4 gap-2">
+                  {visibleIcons.map((item) => { const Icon = item.Component; return <button key={item.name} type="button" title={item.label} onClick={() => {
+                    const svgMarkup = provider === 'lucide' ? undefined : renderToStaticMarkup(React.createElement(Icon, provider === 'phosphor' ? { size: 96, color: 'currentColor', weight: phosphorWeight } : { size: 96, color: 'currentColor', stroke: 2 }));
+                    onPickIcon(item.name, item.label, provider, svgMarkup);
+                    onClose();
+                  }} className="koboyo-btn flex min-h-[76px] flex-col items-center justify-center gap-2 p-2 hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"><Icon className="h-6 w-6" weight={provider === 'phosphor' ? phosphorWeight : undefined} /><span className="w-full truncate text-center text-[10px] opacity-75">{item.label}</span></button>; })}
+                </div>
+              )
             ) : (
               <div className="grid grid-cols-6 gap-1.5">
-                {visibleEmojis.map((item, index) => <button key={item.emoji + index} type="button" title={item.category} onClick={() => { onPickEmoji(item.emoji, item.category); onClose(); }} className="koboyo-btn flex aspect-square items-center justify-center text-[27px] hover:bg-black/[0.06] dark:hover:bg-white/[0.08]">{item.emoji}</button>)}
+                {visibleEmojis.map((item, index) => <button key={item.emoji + index} type="button" title={item.category} onClick={() => { onPickEmoji(item.emoji, item.category); onClose(); }} className="koboyo-btn koboyo-emoji flex aspect-square items-center justify-center text-[27px] hover:bg-black/[0.06] dark:hover:bg-white/[0.08]">{item.emoji}</button>)}
               </div>
             )}
             {catalogueLength === 0 && <p className="py-12 text-center text-sm opacity-55">Aucun résultat pour cette recherche.</p>}

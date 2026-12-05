@@ -25,13 +25,14 @@ import {
   Video, Voicemail, Volume2, Wallet, WandSparkles, Wifi, Wrench, X, XCircle,
   Zap, ZoomIn, ZoomOut, type LucideIcon,
 } from 'lucide-react';
+import * as LucideAll from 'lucide-react';
 
 export interface IconEntry {
   name: string;
   label: string;
   category: string;
   keywords?: string[];
-  Component: LucideIcon;
+  Component: React.ElementType;
 }
 
 type CatalogSeed = [string, string, string, LucideIcon, string?];
@@ -239,9 +240,65 @@ const SEEDS: CatalogSeed[] = [
   ['ZoomOut','Zoom arrière','Navigation',ZoomOut,'réduire'],
 ];
 
-export const ICON_CATALOG: IconEntry[] = SEEDS.map(([name, label, category, Component, keywords]) => ({
-  name, label, category, keywords: keywords?.split(' ') ?? [], Component,
+const curatedIcons: IconEntry[] = SEEDS.map(([name, label, category, Component, keywords]) => ({
+  name,
+  label,
+  category,
+  keywords: keywords?.split(' ') ?? [],
+  Component,
 }));
+
+function humanizeIconName(name: string): string {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
+    .replace(/[-_]/g, ' ')
+    .trim();
+}
+
+function categorizeIconName(name: string): string {
+  const value = name.toLowerCase();
+
+  if (/server|database|cloud|cpu|harddrive|network|wifi|globe|router|ethernet|shield|lock|key|fingerprint|plug/.test(value)) return 'Infrastructure';
+  if (/code|bracket|bug|git|github|terminal|filecode|filejson|binary|variable|function|webhook|api|package|blocks|layers|component|braces|laptop|keyboard|mouse|bot|brain/.test(value)) return 'Développement';
+  if (/user|users|contact|smartphone|tablet|monitor|bell|mail|message|chat|inbox|send|phone|at sign|voicemail/.test(value)) return 'Communication';
+  if (/file|folder|archive|clipboard|paperclip|download|upload|save|newspaper|book|bookmark/.test(value)) return 'Fichiers';
+  if (/image|camera|video|film|music|audio|headphones|speaker|mic|palette|aperture/.test(value)) return 'Média';
+  if (/calendar|clock|timer|alarm|history|hourglass/.test(value)) return 'Temps';
+  if (/arrow|chevron|compass|map|pin|navigation|external link|link|refresh|zoom|move/.test(value)) return 'Navigation';
+  if (/check|alert|warning|info|circlehelp|circlecheck|circlex|badge|star|heart|lightbulb|rocket|sparkle|thumb|flag|ban|loader|zap/.test(value)) return 'Statut';
+  if (/creditcard|banknote|wallet|shopping|cart|gift|ticket|briefcase|building/.test(value)) return 'Business';
+  if (/chart|graph|gauge|trend|bar|pie|database|table|calculator|hash/.test(value)) return 'Données';
+  if (/settings|sliders|wrench|hammer|cog|tool|edit|pencil|pen|trash|copy|eraser/.test(value)) return 'Outils';
+  if (/monitor|laptop|computer|mouse|keyboard|printer|tv|battery|bluetooth|signal|radio|wifi/.test(value)) return 'Appareils';
+  return 'Divers';
+}
+
+const curatedNames = new Set(curatedIcons.map((item) => item.name));
+const lucideExports = LucideAll as unknown as Record<string, unknown>;
+
+const generatedIcons: IconEntry[] = Object.entries(lucideExports)
+  .filter(([name, component]) => {
+    if (!/^[A-Z]/.test(name) || name === 'Icon' || curatedNames.has(name) || component == null) return false;
+    if (typeof component === 'function') return true;
+    return typeof component === 'object' && '$$typeof' in component;
+  })
+  .map(([name, component]) => {
+    const label = humanizeIconName(name);
+    const Component = component as LucideIcon;
+    return {
+      name,
+      label,
+      category: categorizeIconName(name),
+      keywords: [name, ...label.split(' ')].map((word) => word.toLocaleLowerCase()),
+      Component,
+    };
+  });
+
+/** Curated French labels stay first-class; the rest of the installed Lucide exports are added automatically. */
+export const ICON_CATALOG: IconEntry[] = [...curatedIcons, ...generatedIcons].sort(
+  (a, b) => a.label.localeCompare(b.label, 'fr')
+);
 
 /**
  * Provider metadata is deliberately separate from icon assets. Koboyo stays
@@ -262,35 +319,91 @@ export interface IconProviderAdapter {
 }
 
 export const ICON_PROVIDER_INFO: IconProviderInfo[] = [
-  { id: 'lucide', label: 'Lucide', description: 'Icônes locales incluses dans Yekola', enabled: true },
+  { id: 'lucide', label: 'Lucide', description: 'Catalogue Lucide local, chargé avec Yekola', enabled: true },
+  { id: 'tabler', label: 'Tabler', description: 'Catalogue Tabler, chargé à la demande', enabled: true },
+  { id: 'phosphor', label: 'Phosphor', description: 'Catalogue Phosphor, chargé à la demande', enabled: true },
   { id: 'koboyo', label: 'Koboyo', description: 'Disponible après autorisation écrite pour Yekola', enabled: false },
 ];
 
-const lucideProvider: IconProviderAdapter = {
-  id: 'lucide',
-  search: (query, category) => {
-    const normalized = query.trim().toLocaleLowerCase();
-    return ICON_CATALOG.filter((item) => {
-      const categoryMatches = category === 'Tous' || item.category === category;
-      const searchable = [item.label, item.name, item.category, ...(item.keywords ?? [])]
-        .join(' ')
-        .toLocaleLowerCase();
-      return categoryMatches && (!normalized || searchable.includes(normalized));
-    });
-  },
-  resolve: (name) => ICON_CATALOG.find((item) => item.name === name),
-  getCategories: () => ['Tous', ...new Set(ICON_CATALOG.map((item) => item.category))],
-};
+function createProviderAdapter(id: 'tabler' | 'phosphor', exports: Record<string, unknown>): IconProviderAdapter {
+  const entries = Object.entries(exports)
+    .filter(([name, component]) => {
+      if (component == null || name === 'Icon') return false;
+      if (id === 'tabler' && !name.startsWith('Icon')) return false;
+      if (id === 'phosphor' && !name.endsWith('Icon')) return false;
+      return typeof component === 'function' || (typeof component === 'object' && '$$typeof' in component);
+    })
+    .map(([exportName, component]) => {
+      const name = id === 'tabler' ? exportName.slice(4) : exportName.slice(0, -4);
+      const label = humanizeIconName(name);
+      return {
+        name: exportName,
+        label,
+        category: categorizeIconName(name),
+        keywords: [name, label, exportName].flatMap((value) => value.split(/(?=[A-Z])|[\s_-]+/)).filter(Boolean).map((word) => word.toLocaleLowerCase()),
+        Component: component as React.ElementType,
+      } satisfies IconEntry;
+    })
+    .sort((a, b) => a.label.localeCompare(b.label, 'fr'));
+
+  return {
+    id,
+    search: (query, category) => {
+      const normalized = query.trim().toLocaleLowerCase();
+      return entries.filter((item) => {
+        const categoryMatches = category === 'Tous' || item.category === category;
+        const searchable = [item.label, item.name, item.category, ...(item.keywords ?? [])].join(' ').toLocaleLowerCase();
+        return categoryMatches && (!normalized || searchable.includes(normalized));
+      });
+    },
+    resolve: (name) => entries.find((item) => item.name === name),
+    getCategories: () => ['Tous', ...new Set(entries.map((item) => item.category))],
+  };
+}
 
 export const ICON_PROVIDER_ADAPTERS: Partial<Record<IconProviderId, IconProviderAdapter>> = {
-  lucide: lucideProvider,
+  lucide: {
+    id: 'lucide',
+    search: (query, category) => {
+      const normalized = query.trim().toLocaleLowerCase();
+      return ICON_CATALOG.filter((item) => {
+        const categoryMatches = category === 'Tous' || item.category === category;
+        const searchable = [item.label, item.name, item.category, ...(item.keywords ?? [])].join(' ').toLocaleLowerCase();
+        return categoryMatches && (!normalized || searchable.includes(normalized));
+      });
+    },
+    resolve: (name) => ICON_CATALOG.find((item) => item.name === name),
+    getCategories: () => ['Tous', ...new Set(ICON_CATALOG.map((item) => item.category))],
+  },
 };
+
+const providerLoads: Partial<Record<'tabler' | 'phosphor', Promise<IconProviderAdapter>>> = {};
+
+export async function loadIconProvider(provider: IconProviderId): Promise<IconProviderAdapter | undefined> {
+  if (provider === 'lucide' || provider === 'koboyo') return ICON_PROVIDER_ADAPTERS[provider];
+  const cached = ICON_PROVIDER_ADAPTERS[provider];
+  if (cached) return cached;
+  if (!providerLoads[provider]) {
+    providerLoads[provider] = (async () => {
+      const providerModule = provider === 'tabler'
+        ? await import('@tabler/icons-react')
+        : await import('@phosphor-icons/react');
+      const adapter = createProviderAdapter(provider, providerModule as unknown as Record<string, unknown>);
+      ICON_PROVIDER_ADAPTERS[provider] = adapter;
+      return adapter;
+    })().catch((error: unknown) => {
+      delete providerLoads[provider];
+      throw error;
+    });
+  }
+  return providerLoads[provider];
+}
 
 export function getIconProviderAdapter(provider: IconProviderId = 'lucide'): IconProviderAdapter | undefined {
   return ICON_PROVIDER_ADAPTERS[provider];
 }
 
-export const ICON_MAP: Record<string, LucideIcon> = Object.fromEntries(
+export const ICON_MAP: Record<string, React.ElementType> = Object.fromEntries(
   ICON_CATALOG.map((entry) => [entry.name, entry.Component])
 );
 
