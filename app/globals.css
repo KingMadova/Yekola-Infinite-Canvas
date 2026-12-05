@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@infolektuell/noto-color-emoji";
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
@@ -9,7 +10,7 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
-    font-family: "Balsamiq Sans", system-ui, -apple-system, sans-serif;
+    font-family: "Balsamiq Sans", "Noto Color Emoji", system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
 }
@@ -31,6 +32,10 @@
 
 .koboyo-btn {
   border-radius: 8px;
+}
+
+.koboyo-emoji {
+  font-family: "Noto Color Emoji", "Segoe UI Emoji", "Apple Color Emoji", sans-serif;
 }
 
 .tabular-nums {
