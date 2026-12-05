@@ -1,4 +1,3 @@
-@import "@infolektuell/noto-color-emoji";
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -28,10 +27,6 @@
   background-color: rgba(38, 38, 42, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.09);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28), 0 1px 3px rgba(0, 0, 0, 0.2);
-}
-
-.koboyo-emoji {
-  font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
 }
 
 .koboyo-btn {
