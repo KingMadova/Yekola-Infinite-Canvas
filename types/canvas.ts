@@ -249,6 +249,8 @@ export interface CanvasElement {
   imageName?: string;
   // Icon-specific fields
   iconName?: string;
+  /** Unicode emoji glyph, rendered with the system emoji font and stored in the board. */
+  iconEmoji?: string;
   /** Icon source; omitted on legacy documents and interpreted as 'lucide'. */
   iconProvider?: IconProviderId;
   /** Sanitized, self-contained SVG source for user-imported icons. */
