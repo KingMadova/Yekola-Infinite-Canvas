@@ -40,6 +40,17 @@ test('returns both guides when x and y alignments are within tolerance', () => {
   assert.equal(result.guides.length, 2);
 });
 
+test('accepts an alignment exactly at the tolerance boundary', () => {
+  const result = computeAlignmentGuides(
+    { x: 106, y: 200, width: 40, height: 40 },
+    [{ id: 'target', bounds: { x: 100, y: 400, width: 40, height: 40 } }],
+    6
+  );
+
+  assert.equal(result.offsetX, -6);
+  assert.equal(result.guides[0]?.position, 100);
+});
+
 test('does not snap when every alignment is outside tolerance', () => {
   const result = computeAlignmentGuides(
     { x: 20, y: 20, width: 40, height: 40 },
