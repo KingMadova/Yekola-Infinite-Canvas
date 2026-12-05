@@ -331,7 +331,7 @@ function createProviderAdapter(id: 'tabler' | 'phosphor', exports: Record<string
       if (component == null || name === 'Icon') return false;
       if (id === 'tabler' && !name.startsWith('Icon')) return false;
       if (id === 'phosphor' && !name.endsWith('Icon')) return false;
-      return typeof component === 'function' || (typeof component === 'object' && '$typeof' in component);
+      return typeof component === 'function' || (typeof component === 'object' && '$$typeof' in component);
     })
     .map(([exportName, component]) => {
       const name = id === 'tabler' ? exportName.slice(4) : exportName.slice(0, -4);
