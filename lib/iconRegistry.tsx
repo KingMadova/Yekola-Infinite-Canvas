@@ -340,7 +340,7 @@ function createProviderAdapter(id: 'tabler' | 'phosphor', exports: Record<string
         name: exportName,
         label,
         category: categorizeIconName(name),
-        keywords: [name, label, exportName].flatMap((value) => value.split(/(?=[A-Z])|[\\s_-]+/)).filter(Boolean).map((word) => word.toLocaleLowerCase()),
+        keywords: [name, label, exportName].flatMap((value) => value.split(/(?=[A-Z])|[\s_-]+/)).filter(Boolean).map((word) => word.toLocaleLowerCase()),
         Component: component as React.ElementType,
       } satisfies IconEntry;
     })
@@ -391,7 +391,10 @@ export async function loadIconProvider(provider: IconProviderId): Promise<IconPr
       const adapter = createProviderAdapter(provider, module as unknown as Record<string, unknown>);
       ICON_PROVIDER_ADAPTERS[provider] = adapter;
       return adapter;
-    })();
+    })().catch((error: unknown) => {
+      delete providerLoads[provider];
+      throw error;
+    });
   }
   return providerLoads[provider];
 }
