@@ -113,8 +113,8 @@ Ce plan consolide la spécification fonctionnelle fournie, les écarts relevés 
 - [x] Préserver les identifiants et le SVG assaini dans les éléments du canvas ; aucun composant React n'est sérialisé.
 - [ ] Valider le cycle complet export SVG/PNG/JSON, import JSON et restauration des icônes importées ; la persistance IndexedDB et la duplication sont couvertes par un test.
 - [x] Conserver les ressources SVG dans IndexedDB et dans les éléments qui les utilisent, sans téléchargement Internet.
-- [x] Déplacer l'accès à la bibliothèque d'icônes dans la barre inférieure, à côté des contrôles de navigation.
-- [x] Ajouter une recoloration des SVG importés depuis la barre contextuelle après sélection, avec retour aux couleurs originales ; déplacement, redimensionnement, rotation, opacité et libellé restent pilotés par les outils du canvas.
+- [x] Placer l'accès à la bibliothèque d'icônes dans la barre latérale gauche, à proximité des outils Image, et réserver la barre inférieure à l'historique et à la navigation.
+- [x] Ajouter une recoloration des SVG importés depuis la barre contextuelle après sélection, avec retour aux couleurs originales ; déplacement, redimensionnement, rotation, opacité et libellé restent pilotés par les outils du canvas.\n- [x] Refaire la bibliothèque en panneau latéral avec trois espaces : catalogue, Mes SVG et Importer.\n- [x] Permettre l'import multiple de SVG par sélection de fichiers ou glisser-déposer, avec validation, résultat et erreur par fichier ; stockage local IndexedDB.\n- [x] Ajouter un catalogue d'emojis Unicode embarqué dans l'application, classé par catégories et disponible hors ligne ; les emojis insérés sont des éléments du canvas enregistrés avec le tableau.
 
 **Critère de sortie :** le catalogue Lucide étendu et la bibliothèque SVG personnelle doivent être consultables hors ligne, avec chargement performant, exports/restauration validés et compatibilité avec les anciens tableaux.
 
