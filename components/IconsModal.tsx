@@ -38,11 +38,7 @@ export default function IconsModal({ open, onClose, onPickIcon, onPickEmoji }: I
   const activeProvider = getIconProviderAdapter(provider);
 
   useEffect(() => {
-    if (!open || provider === 'lucide' || provider === 'koboyo') {
-      setProviderLoading(false);
-      setProviderLoadError(false);
-      return;
-    }
+    if (!open || provider === 'lucide' || provider === 'koboyo') return;
     let active = true;
     setProviderLoading(true);
     setProviderLoadError(false);
@@ -185,7 +181,7 @@ export default function IconsModal({ open, onClose, onPickIcon, onPickEmoji }: I
             </div>
             {catalogueKind === 'lucide' && (
               <div className="flex gap-2">
-                {ICON_PROVIDER_INFO.map((item) => <button key={item.id} type="button" disabled={!item.enabled} title={item.description} aria-pressed={provider === item.id} onClick={() => { setProvider(item.id); setCategory('Tous'); setPage(0); }} className={`koboyo-btn px-3 py-1.5 text-xs ${provider === item.id ? 'bg-[#4DA1FF] text-white' : ''} ${!item.enabled ? 'cursor-not-allowed opacity-40' : ''}`}>{item.label}{!item.enabled ? ' · verrouillé' : ''}</button>)}
+                {ICON_PROVIDER_INFO.map((item) => <button key={item.id} type="button" disabled={!item.enabled} title={item.description} aria-pressed={provider === item.id} onClick={() => { setProvider(item.id); setProviderLoading(item.id !== 'lucide' && !getIconProviderAdapter(item.id)); setProviderLoadError(false); setCategory('Tous'); setPage(0); }} className={`koboyo-btn px-3 py-1.5 text-xs ${provider === item.id ? 'bg-[#4DA1FF] text-white' : ''} ${!item.enabled ? 'cursor-not-allowed opacity-40' : ''}`}>{item.label}{!item.enabled ? ' · verrouillé' : ''}</button>)}
               </div>
             )}
             {provider === 'phosphor' && (
