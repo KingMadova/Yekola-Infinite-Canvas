@@ -300,10 +300,7 @@ export const ICON_CATALOG: IconEntry[] = [...curatedIcons, ...generatedIcons].so
   (a, b) => a.label.localeCompare(b.label, 'fr')
 );
 
-/**
- * Provider metadata is deliberately separate from icon assets. Koboyo stays
- * unavailable until written permission covers the whiteboard/diagram use case.
- */
+/** Provider metadata is deliberately separate from icon assets. */
 export interface IconProviderInfo {
   id: IconProviderId;
   label: string;
@@ -322,7 +319,6 @@ export const ICON_PROVIDER_INFO: IconProviderInfo[] = [
   { id: 'lucide', label: 'Lucide', description: 'Catalogue Lucide local, chargé avec Yekola', enabled: true },
   { id: 'tabler', label: 'Tabler', description: 'Catalogue Tabler, chargé à la demande', enabled: true },
   { id: 'phosphor', label: 'Phosphor', description: 'Catalogue Phosphor, chargé à la demande', enabled: true },
-  { id: 'koboyo', label: 'Koboyo', description: 'Disponible après autorisation écrite pour Yekola', enabled: false },
 ];
 
 function createProviderAdapter(id: 'tabler' | 'phosphor', exports: Record<string, unknown>): IconProviderAdapter {
@@ -380,7 +376,7 @@ export const ICON_PROVIDER_ADAPTERS: Partial<Record<IconProviderId, IconProvider
 const providerLoads: Partial<Record<'tabler' | 'phosphor', Promise<IconProviderAdapter>>> = {};
 
 export async function loadIconProvider(provider: IconProviderId): Promise<IconProviderAdapter | undefined> {
-  if (provider === 'lucide' || provider === 'koboyo') return ICON_PROVIDER_ADAPTERS[provider];
+  if (provider === 'lucide') return ICON_PROVIDER_ADAPTERS[provider];
   const cached = ICON_PROVIDER_ADAPTERS[provider];
   if (cached) return cached;
   if (!providerLoads[provider]) {
