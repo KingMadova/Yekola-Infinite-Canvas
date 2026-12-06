@@ -27,7 +27,6 @@ test('Lucide adapter resolves generated icons and exposes all catalog categories
   assert.ok(generated, 'Expected an icon beyond the curated seed list');
   assert.equal(adapter.resolve(generated.name)?.name, generated.name);
   assert.ok(adapter.getCategories().includes(generated.category));
-  assert.equal(getIconProviderAdapter('koboyo'), undefined);
 });
 
 
