@@ -1,5 +1,5 @@
 import { blobToDataUrl, prepareElementsForJsonExport } from '@/services/storageService';
-import { getGroupBounds } from './geometry';
+import { getElementBounds, getGroupBounds } from './geometry';
 import { CanvasDocument, THEME_TOKENS } from '@/types/canvas';
 
 function slugifyTitle(title: string): string {
@@ -256,18 +256,19 @@ async function buildEmbeddedFontCss(doc: CanvasDocument): Promise<string> {
 
 async function buildStandaloneSvgMarkup(
   svgElement: SVGSVGElement,
-  doc: CanvasDocument
+  doc: CanvasDocument,
+  regionBounds?: { x: number; y: number; width: number; height: number }
 ): Promise<{
   markup: string;
   width: number;
   height: number;
 }> {
-  const bounds = getGroupBounds(doc.elements);
-  const pad = 48;
+  const bounds = regionBounds ?? getGroupBounds(doc.elements);
+  const pad = regionBounds ? 0 : 48;
   const minX = bounds ? bounds.x - pad : 0;
   const minY = bounds ? bounds.y - pad : 0;
-  const width = bounds ? Math.max(400, Math.ceil(bounds.width + pad * 2)) : 800;
-  const height = bounds ? Math.max(300, Math.ceil(bounds.height + pad * 2)) : 600;
+  const width = bounds ? Math.max(regionBounds ? 1 : 400, Math.ceil(bounds.width + pad * 2)) : 800;
+  const height = bounds ? Math.max(regionBounds ? 1 : 300, Math.ceil(bounds.height + pad * 2)) : 600;
 
   const clone = svgElement.cloneNode(true) as SVGSVGElement;
   clone.querySelectorAll('[data-export-ignore="true"]').forEach((node) => node.remove());
@@ -321,6 +322,85 @@ export async function exportCanvasAsSvg(
   const { markup } = await buildStandaloneSvgMarkup(svgElement, doc);
   const blob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' });
   downloadBlob(`${slugifyTitle(doc.title)}.svg`, blob);
+}
+
+export async function exportCanvasRegionAsJson(
+  boardId: string,
+  doc: CanvasDocument,
+  regionBounds: { x: number; y: number; width: number; height: number }
+): Promise<void> {
+  const intersects = (a: { x: number; y: number; width: number; height: number }) =>
+    a.x <= regionBounds.x + regionBounds.width &&
+    a.x + a.width >= regionBounds.x &&
+    a.y <= regionBounds.y + regionBounds.height &&
+    a.y + a.height >= regionBounds.y;
+
+  const selectedElements = doc.elements.filter((element) => intersects(getElementBounds(element)));
+  if (selectedElements.length === 0) return;
+
+  const elements = await prepareElementsForJsonExport(boardId, selectedElements);
+  const payload: CanvasDocument = {
+    ...doc,
+    title: `${doc.title} - zone`,
+    showGrid: false,
+    viewport: {
+      panX: 48 - regionBounds.x,
+      panY: 48 - regionBounds.y,
+      zoom: 1,
+    },
+    elements,
+  };
+  const json = JSON.stringify(payload, null, 2);
+  const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+  downloadBlob(`${slugifyTitle(doc.title)}-zone.json`, blob);
+}
+
+export async function exportCanvasRegionAsPng(
+  svgElement: SVGSVGElement | null,
+  doc: CanvasDocument,
+  regionBounds: { x: number; y: number; width: number; height: number }
+): Promise<void> {
+  if (!svgElement || regionBounds.width <= 0 || regionBounds.height <= 0) return;
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    await document.fonts.ready;
+  }
+
+  const { markup, width, height } = await buildStandaloneSvgMarkup(svgElement, doc, regionBounds);
+  const svgBlob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(svgBlob);
+
+  try {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('Image load failed'));
+      img.src = url;
+    });
+    if (typeof img.decode === 'function') {
+      await img.decode().catch(() => {});
+    }
+
+    const scale = 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.ceil(width * scale));
+    canvas.height = Math.max(1, Math.ceil(height * scale));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.fillStyle = THEME_TOKENS[doc.theme].canvasBg;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.scale(scale, scale);
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const pngBlob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((blob) => resolve(blob), 'image/png')
+    );
+    if (pngBlob) {
+      downloadBlob(`${slugifyTitle(doc.title)}-zone.png`, pngBlob);
+    }
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 export async function exportCanvasAsPng(
