@@ -100,7 +100,8 @@ export type ToolType =
   | 'icons'
   | 'laser'
   | 'table'
-  | 'chart';
+  | 'chart'
+  | 'exportArea';
 
 export type FillStyle = 'pastel' | 'solid' | 'outline' | 'hachure';
 export type StrokeStyle = 'solid' | 'dotted' | 'dashed';
