@@ -1539,14 +1539,17 @@ export default function CanvasBoard({
         onElementsLiveUpdate(state.baseElements);
       }
       if (state.mode === 'lasso') setLassoPoints([]);
-      if (state.mode === 'exportArea') setMarqueeBox(null);
+      if (state.mode === 'exportArea') {
+        setMarqueeBox(null);
+        onToolResetToSelect();
+      }
       interactionRef.current = { mode: 'idle' };
       setAlignmentGuides([]);
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
     },
-    [onElementsLiveUpdate]
+    [onElementsLiveUpdate, onToolResetToSelect]
   );
 
   const handlePointerUp = useCallback(
