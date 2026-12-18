@@ -327,6 +327,7 @@ export default function CanvasBoard({
   onElementsLiveUpdate,
   onStartEditing,
   onToolResetToSelect,
+  onExportAreaSelected,
 }: CanvasBoardProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
