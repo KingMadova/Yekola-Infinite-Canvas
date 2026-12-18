@@ -1226,7 +1226,13 @@ function WhiteboardWorkspace() {
     try {
       await flushSaveNow();
       const latestBoards = await listBoards();
-      await exportProjectAsYekola(latestBoards, activeBoardRef.current?.id ?? null, {
+      const active = activeBoardRef.current;
+      const projectBoards = active
+        ? latestBoards.some((board) => board.id === active.id)
+          ? latestBoards.map((board) => (board.id === active.id ? active : board))
+          : [...latestBoards, active]
+        : latestBoards;
+      await exportProjectAsYekola(projectBoards, active?.id ?? null, {
         theme: prefsRef.current.theme,
         showGrid: prefsRef.current.showGrid,
       });
