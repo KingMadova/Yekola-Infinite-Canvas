@@ -72,7 +72,7 @@ type InteractionState =
       additive: boolean;
       baseSelectedIds: string[];
     }
-  | { mode: 'exportArea'; startWorld: Point; currentWorld: Point };
+  | { mode: 'exportArea'; startWorld: Point; currentWorld: Point }
   | {
       mode: 'erase';
       baseElements: CanvasElement[];
