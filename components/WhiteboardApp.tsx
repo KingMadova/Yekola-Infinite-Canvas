@@ -1285,7 +1285,9 @@ function WhiteboardWorkspace() {
             (board as { id?: unknown }).id === project.activeBoardId
         );
         const activeIndex = sourceActiveIndex >= 0 ? sourceActiveIndex : 0;
-        const hydrated = await loadHydratedBoard(importedBoards[activeIndex]);
+        const selectedBoard = importedBoards[activeIndex] ?? importedBoards[0];
+        if (!selectedBoard) throw new Error('Le projet ne contient aucun tableau restaurable.');
+        const hydrated = await loadHydratedBoard(selectedBoard);
         const updatedList = await listBoards();
         setBoards(updatedList);
         setActiveBoard(hydrated);
