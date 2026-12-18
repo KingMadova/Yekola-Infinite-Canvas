@@ -1317,20 +1317,42 @@ function WhiteboardWorkspace() {
   }, []);
 
   const handleExportAreaPng = useCallback(() => {
-    if (!pendingExportArea) return;
+    const board = activeBoardRef.current;
+    if (!pendingExportArea || !board) return;
     const bounds = pendingExportArea;
+    const doc: CanvasDocument = {
+      id: board.id,
+      version: board.version,
+      title: board.title,
+      theme: prefsRef.current.theme,
+      showGrid: prefsRef.current.showGrid,
+      viewport: board.viewport,
+      elements: board.elements,
+      createdAt: board.createdAt,
+      updatedAt: board.updatedAt,
+    };
     setPendingExportArea(null);
-    void exportWithFullRender(() =>
-      exportCanvasRegionAsPng(svgRef.current, currentDoc, bounds)
-    );
-  }, [currentDoc, exportWithFullRender, pendingExportArea]);
+    void exportWithFullRender(() => exportCanvasRegionAsPng(svgRef.current, doc, bounds));
+  }, [exportWithFullRender, pendingExportArea]);
 
   const handleExportAreaJson = useCallback(() => {
-    if (!pendingExportArea || !activeBoardRef.current) return;
+    const board = activeBoardRef.current;
+    if (!pendingExportArea || !board) return;
     const bounds = pendingExportArea;
+    const doc: CanvasDocument = {
+      id: board.id,
+      version: board.version,
+      title: board.title,
+      theme: prefsRef.current.theme,
+      showGrid: prefsRef.current.showGrid,
+      viewport: board.viewport,
+      elements: board.elements,
+      createdAt: board.createdAt,
+      updatedAt: board.updatedAt,
+    };
     setPendingExportArea(null);
-    void exportCanvasRegionAsJson(activeBoardRef.current.id, currentDoc, bounds);
-  }, [currentDoc, pendingExportArea]);
+    void exportCanvasRegionAsJson(board.id, doc, bounds);
+  }, [pendingExportArea]);
 
   const handleViewportChange = useCallback(
     (vp: ViewportState) => {
