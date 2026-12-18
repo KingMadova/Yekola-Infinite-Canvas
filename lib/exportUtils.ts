@@ -1,6 +1,6 @@
 import { blobToDataUrl, prepareElementsForJsonExport } from '@/services/storageService';
 import { getElementBounds, getGroupBounds } from './geometry';
-import { CanvasDocument, THEME_TOKENS } from '@/types/canvas';
+import { BoardRecord, CanvasDocument, THEME_TOKENS, ThemeMode } from '@/types/canvas';
 
 function slugifyTitle(title: string): string {
   return (
@@ -20,6 +20,32 @@ export function downloadBlob(filename: string, blob: Blob): void {
   link.click();
   document.body.removeChild(link);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+
+export async function exportProjectAsYekola(
+  boards: BoardRecord[],
+  activeBoardId: string | null,
+  preferences: { theme: ThemeMode; showGrid: boolean }
+): Promise<void> {
+  const projectBoards = await Promise.all(
+    boards.map(async (board) => ({
+      ...board,
+      elements: await prepareElementsForJsonExport(board.id, board.elements),
+    }))
+  );
+
+  const payload = {
+    format: 'yekola-project',
+    formatVersion: 1,
+    exportedAt: new Date().toISOString(),
+    activeBoardId,
+    preferences,
+    boards: projectBoards,
+  };
+  const json = JSON.stringify(payload, null, 2);
+  const blob = new Blob([json], { type: 'application/vnd.yekola.project+json;charset=utf-8' });
+  downloadBlob('yekola-project.yekola', blob);
 }
 
 export async function exportDocumentAsJson(
