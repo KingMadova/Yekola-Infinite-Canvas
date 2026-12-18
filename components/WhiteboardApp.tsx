@@ -267,7 +267,7 @@ function WhiteboardWorkspace() {
   useEffect(() => {
     saveUIPreferences({
       ...prefs,
-      activeTool,
+      activeTool: activeTool === 'exportArea' ? 'select' : activeTool,
       drawSubTool,
       activeBoardId: activeBoard?.id ?? prefs.activeBoardId,
     });
