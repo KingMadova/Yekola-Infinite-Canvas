@@ -118,6 +118,9 @@ interface FloatingToolbarsProps {
   onNewBoard: () => void;
   onOpenBoards: () => void;
   onImportJson: (raw: string) => void;
+  onImportProject: (raw: string) => void;
+  onSaveProject: () => void;
+  onStartAreaExport: () => void;
   onExportJson: () => void;
   onExportSvg: () => void;
   onExportPng: () => void;
@@ -242,6 +245,9 @@ export default function FloatingToolbars({
   onNewBoard,
   onOpenBoards,
   onImportJson,
+  onImportProject,
+  onSaveProject,
+  onStartAreaExport,
   onExportJson,
   onExportSvg,
   onExportPng,
@@ -285,6 +291,7 @@ export default function FloatingToolbars({
   >(null);
 
   const jsonInputRef = useRef<HTMLInputElement>(null);
+  const projectInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
   const isMoreShapeActive = MORE_SHAPES.some((s) => s.type === activeTool);
@@ -445,6 +452,22 @@ export default function FloatingToolbars({
             if (typeof reader.result === 'string') {
               onImportJson(reader.result);
             }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        }}
+      />
+      <input
+        ref={projectInputRef}
+        type="file"
+        accept=".yekola,application/vnd.yekola.project+json,application/json"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (typeof reader.result === 'string') onImportProject(reader.result);
           };
           reader.readAsText(file);
           e.target.value = '';
@@ -947,6 +970,44 @@ export default function FloatingToolbars({
               >
                 <FolderOpen className="w-4 h-4" />
                 <span>Ouvrir JSON…</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  projectInputRef.current?.click();
+                  setMenuOpen(false);
+                }}
+                className={`koboyo-btn flex items-center gap-2.5 px-3 py-2 text-left ${toolBtnIdle}`}
+              >
+                <FolderOpen className="w-4 h-4" />
+                <span>Ouvrir un projet Yekola…</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onSaveProject();
+                  setMenuOpen(false);
+                }}
+                className={`koboyo-btn flex items-center gap-2.5 px-3 py-2 text-left ${toolBtnIdle}`}
+              >
+                <Download className="w-4 h-4" />
+                <span>Enregistrer le projet (.yekola)</span>
+              </button>
+
+              <div className="my-1 h-px bg-black/10 dark:bg-white/10" />
+
+              <button
+                type="button"
+                onClick={() => {
+                  onStartAreaExport();
+                  setMenuOpen(false);
+                }}
+                className={`koboyo-btn flex items-center gap-2.5 px-3 py-2 text-left ${toolBtnIdle}`}
+              >
+                <ImageDown className="w-4 h-4" />
+                <span>Exporter une zone…</span>
               </button>
 
               <div className="my-1 h-px bg-black/10 dark:bg-white/10" />
