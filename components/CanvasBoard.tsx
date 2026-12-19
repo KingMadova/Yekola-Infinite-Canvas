@@ -60,6 +60,7 @@ interface CanvasBoardProps {
   onStartEditing: (id: string | null) => void;
   onToolResetToSelect: () => void;
   onExportAreaSelected: (bounds: { x: number; y: number; width: number; height: number }) => void;
+  onStartAreaExport: () => void;
 }
 
 type InteractionState =
@@ -328,6 +329,7 @@ export default function CanvasBoard({
   onStartEditing,
   onToolResetToSelect,
   onExportAreaSelected,
+  onStartAreaExport,
 }: CanvasBoardProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
@@ -2123,14 +2125,27 @@ export default function CanvasBoard({
               </button>
             </>
           ) : (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={createContextShape}
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeContextMenu();
+                  onStartAreaExport();
+                }}
+                className="koboyo-btn px-3 py-2 text-xs text-left hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+              >
+                Exporter une zone…
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={createContextShape}
               className="koboyo-btn px-3 py-2 text-xs text-left hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
             >
-              Créer un rectangle ici
-            </button>
+                Créer un rectangle ici
+              </button>
+            </>
           )}
         </div>
       )}
