@@ -1424,6 +1424,7 @@ function WhiteboardWorkspace() {
         onStartEditing={setEditingId}
         onToolResetToSelect={handleToolResetToSelect}
         onExportAreaSelected={setPendingExportArea}
+        onStartAreaExport={handleStartAreaExport}
       />
 
       {pendingExportArea && (
