@@ -59,6 +59,8 @@ interface CanvasBoardProps {
   onElementsLiveUpdate: (nextElements: CanvasElement[]) => void;
   onStartEditing: (id: string | null) => void;
   onToolResetToSelect: () => void;
+  onExportAreaSelected: (bounds: { x: number; y: number; width: number; height: number }) => void;
+  onStartAreaExport: () => void;
 }
 
 type InteractionState =
@@ -71,6 +73,7 @@ type InteractionState =
       additive: boolean;
       baseSelectedIds: string[];
     }
+  | { mode: 'exportArea'; startWorld: Point; currentWorld: Point }
   | {
       mode: 'erase';
       baseElements: CanvasElement[];
@@ -325,6 +328,8 @@ export default function CanvasBoard({
   onElementsLiveUpdate,
   onStartEditing,
   onToolResetToSelect,
+  onExportAreaSelected,
+  onStartAreaExport,
 }: CanvasBoardProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
@@ -672,6 +677,13 @@ export default function CanvasBoard({
       }
 
       if (e.button !== 0) return;
+
+      if (activeTool === 'exportArea') {
+        interactionRef.current = { mode: 'exportArea', startWorld: worldPt, currentWorld: worldPt };
+        setMarqueeBox({ x: worldPt.x, y: worldPt.y, width: 0, height: 0 });
+        onSelectIds([]);
+        return;
+      }
 
       if (activeTool === 'eraser') {
         const baseElements = [...elementsRef.current];
@@ -1185,6 +1197,17 @@ export default function CanvasBoard({
         return;
       }
 
+      if (state.mode === 'exportArea') {
+        state.currentWorld = worldPt;
+        setMarqueeBox({
+          x: Math.min(state.startWorld.x, worldPt.x),
+          y: Math.min(state.startWorld.y, worldPt.y),
+          width: Math.abs(worldPt.x - state.startWorld.x),
+          height: Math.abs(worldPt.y - state.startWorld.y),
+        });
+        return;
+      }
+
       if (state.mode === 'marquee') {
         state.currentWorld = worldPt;
         const box = {
@@ -1518,13 +1541,17 @@ export default function CanvasBoard({
         onElementsLiveUpdate(state.baseElements);
       }
       if (state.mode === 'lasso') setLassoPoints([]);
+      if (state.mode === 'exportArea') {
+        setMarqueeBox(null);
+        onToolResetToSelect();
+      }
       interactionRef.current = { mode: 'idle' };
       setAlignmentGuides([]);
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
     },
-    [onElementsLiveUpdate]
+    [onElementsLiveUpdate, onToolResetToSelect]
   );
 
   const handlePointerUp = useCallback(
@@ -1548,6 +1575,19 @@ export default function CanvasBoard({
       setSnapTargetId(null);
       setAlignmentGuides([]);
       setMarqueeBox(null);
+
+      if (state.mode === 'exportArea') {
+        const bounds = {
+          x: Math.min(state.startWorld.x, state.currentWorld.x),
+          y: Math.min(state.startWorld.y, state.currentWorld.y),
+          width: Math.abs(state.currentWorld.x - state.startWorld.x),
+          height: Math.abs(state.currentWorld.y - state.startWorld.y),
+        };
+        interactionRef.current = { mode: 'idle' };
+        if (bounds.width >= 8 && bounds.height >= 8) onExportAreaSelected(bounds);
+        onToolResetToSelect();
+        return;
+      }
 
       if (state.mode === 'erase') {
         if (state.erasedIds.size > 0) {
@@ -1641,7 +1681,7 @@ export default function CanvasBoard({
 
       interactionRef.current = { mode: 'idle' };
     },
-    [applyPointerMove, onElementsCommit, onElementsLiveUpdate, onSelectIds, onToolResetToSelect, selectedIds]
+    [applyPointerMove, onElementsCommit, onElementsLiveUpdate, onExportAreaSelected, onSelectIds, onToolResetToSelect, selectedIds]
   );
 
   const handleContextMenu = useCallback(
@@ -2085,14 +2125,27 @@ export default function CanvasBoard({
               </button>
             </>
           ) : (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={createContextShape}
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeContextMenu();
+                  onStartAreaExport();
+                }}
+                className="koboyo-btn px-3 py-2 text-xs text-left hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+              >
+                Exporter une zone…
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={createContextShape}
               className="koboyo-btn px-3 py-2 text-xs text-left hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
             >
-              Créer un rectangle ici
-            </button>
+                Créer un rectangle ici
+              </button>
+            </>
           )}
         </div>
       )}

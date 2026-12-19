@@ -26,7 +26,14 @@ import {
   screenToWorld,
   zoomAtPoint,
 } from '@/lib/geometry';
-import { exportCanvasAsPng, exportCanvasAsSvg, exportDocumentAsJson } from '@/lib/exportUtils';
+import {
+  exportCanvasAsPng,
+  exportCanvasAsSvg,
+  exportCanvasRegionAsJson,
+  exportCanvasRegionAsPng,
+  exportDocumentAsJson,
+  exportProjectAsYekola,
+} from '@/lib/exportUtils';
 import { mergeDiagramElements } from '@/lib/diagramApply';
 import { getSafeEmbedUrl } from '@/lib/richText';
 import {
@@ -43,6 +50,7 @@ import {
   saveImageBlobAsset,
   saveUIPreferences,
   validateAndMaterializeImportedJson,
+  validateCanvasDocumentPayload,
 } from '@/services/storageService';
 import {
   BoardRecord,
@@ -124,6 +132,7 @@ function WhiteboardWorkspace() {
   });
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [pendingExportArea, setPendingExportArea] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const [drawSubTool, setDrawSubTool] = useState<DrawSubTool>(() => prefs.drawSubTool);
   const [activeTool, setActiveTool] = useState<ToolType>(() => prefs.activeTool);
   const [chartKind, setChartKind] = useState<ChartKind>('bar');
@@ -258,7 +267,7 @@ function WhiteboardWorkspace() {
   useEffect(() => {
     saveUIPreferences({
       ...prefs,
-      activeTool,
+      activeTool: activeTool === 'exportArea' ? 'select' : activeTool,
       drawSubTool,
       activeBoardId: activeBoard?.id ?? prefs.activeBoardId,
     });
@@ -1212,6 +1221,147 @@ function WhiteboardWorkspace() {
     [loadHydratedBoard]
   );
 
+
+  const handleSaveProject = useCallback(async () => {
+    try {
+      await flushSaveNow();
+      const latestBoards = await listBoards();
+      const active = activeBoardRef.current;
+      const projectBoards = active
+        ? latestBoards.some((board) => board.id === active.id)
+          ? latestBoards.map((board) => (board.id === active.id ? active : board))
+          : [...latestBoards, active]
+        : latestBoards;
+      await exportProjectAsYekola(projectBoards, active?.id ?? null, {
+        theme: prefsRef.current.theme,
+        showGrid: prefsRef.current.showGrid,
+      });
+    } catch (error) {
+      setSaveErrorMessage(getStorageErrorMessage(error));
+      setSaveStatus('error');
+    }
+  }, [flushSaveNow]);
+
+  const handleImportProject = useCallback(
+    async (raw: string) => {
+      let importedBoards: BoardRecord[] = [];
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        if (
+          !parsed ||
+          typeof parsed !== 'object' ||
+          (parsed as { format?: unknown }).format !== 'yekola-project' ||
+          (parsed as { formatVersion?: unknown }).formatVersion !== 1 ||
+          !Array.isArray((parsed as { boards?: unknown }).boards)
+        ) {
+          throw new Error('Format de projet Yekola non reconnu.');
+        }
+
+        const project = parsed as {
+          activeBoardId?: unknown;
+          preferences?: { theme?: unknown; showGrid?: unknown };
+          boards: unknown[];
+        };
+        if (project.boards.length === 0 || project.boards.length > 100) {
+          throw new Error('Le projet doit contenir entre 1 et 100 tableaux.');
+        }
+
+        const theme: ThemeMode = project.preferences?.theme === 'dark' ? 'dark' : 'light';
+        const showGrid = project.preferences?.showGrid !== false;
+        const documents = project.boards.map((board) => {
+          if (!board || typeof board !== 'object') return null;
+          const document = { ...(board as Record<string, unknown>), theme, showGrid };
+          return validateCanvasDocumentPayload(JSON.stringify(document));
+        });
+        if (documents.some((document) => document === null)) {
+          throw new Error('Un ou plusieurs tableaux du projet sont invalides.');
+        }
+
+        for (const board of project.boards) {
+          const document = { ...(board as Record<string, unknown>), theme, showGrid };
+          const imported = await validateAndMaterializeImportedJson(JSON.stringify(document));
+          if (!imported) throw new Error('Impossible de restaurer un tableau du projet.');
+          importedBoards.push(imported.board);
+        }
+
+        const sourceActiveIndex = project.boards.findIndex(
+          (board) =>
+            Boolean(board) &&
+            typeof board === 'object' &&
+            (board as { id?: unknown }).id === project.activeBoardId
+        );
+        const activeIndex = sourceActiveIndex >= 0 ? sourceActiveIndex : 0;
+        const selectedBoard = importedBoards[activeIndex] ?? importedBoards[0];
+        if (!selectedBoard) throw new Error('Le projet ne contient aucun tableau restaurable.');
+        const hydrated = await loadHydratedBoard(selectedBoard);
+        const updatedList = await listBoards();
+        setBoards(updatedList);
+        setActiveBoard(hydrated);
+        setHistory({ past: [], future: [] });
+        setSelectedIds([]);
+        setSaveStatus('saved');
+        setSaveErrorMessage(null);
+        setPrefs((prev) => ({
+          ...prev,
+          activeBoardId: hydrated.id,
+          theme,
+          showGrid,
+        }));
+      } catch (error) {
+        await Promise.all(importedBoards.map((board) => deleteBoard(board.id).catch(() => {})));
+        setSaveStatus('error');
+        setSaveErrorMessage(
+          error instanceof Error ? error.message : 'Impossible d’ouvrir ce projet Yekola.'
+        );
+      }
+    },
+    [loadHydratedBoard]
+  );
+
+  const handleStartAreaExport = useCallback(() => {
+    setPendingExportArea(null);
+    setSelectedIds([]);
+    setActiveTool('exportArea');
+  }, []);
+
+  const handleExportAreaPng = useCallback(() => {
+    const board = activeBoardRef.current;
+    if (!pendingExportArea || !board) return;
+    const bounds = pendingExportArea;
+    const doc: CanvasDocument = {
+      id: board.id,
+      version: board.version,
+      title: board.title,
+      theme: prefsRef.current.theme,
+      showGrid: prefsRef.current.showGrid,
+      viewport: board.viewport,
+      elements: board.elements,
+      createdAt: board.createdAt,
+      updatedAt: board.updatedAt,
+    };
+    setPendingExportArea(null);
+    void exportWithFullRender(() => exportCanvasRegionAsPng(svgRef.current, doc, bounds));
+  }, [exportWithFullRender, pendingExportArea]);
+
+  const handleExportAreaJson = useCallback(() => {
+    const board = activeBoardRef.current;
+    if (!pendingExportArea || !board) return;
+    const bounds = pendingExportArea;
+    const doc: CanvasDocument = {
+      id: board.id,
+      version: board.version,
+      title: board.title,
+      theme: prefsRef.current.theme,
+      showGrid: prefsRef.current.showGrid,
+      viewport: board.viewport,
+      elements: board.elements,
+      createdAt: board.createdAt,
+      updatedAt: board.updatedAt,
+    };
+    setPendingExportArea(null);
+    void exportCanvasRegionAsJson(board.id, doc, bounds);
+  }, [pendingExportArea]);
+
   const handleViewportChange = useCallback(
     (vp: ViewportState) => {
       updateActiveBoard((prev) => ({ ...prev, viewport: vp }));
@@ -1273,7 +1423,23 @@ function WhiteboardWorkspace() {
         onElementsLiveUpdate={liveUpdateElements}
         onStartEditing={setEditingId}
         onToolResetToSelect={handleToolResetToSelect}
+        onExportAreaSelected={setPendingExportArea}
+        onStartAreaExport={handleStartAreaExport}
       />
+
+      {pendingExportArea && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/35 p-4" role="presentation">
+          <section className="koboyo-toolbar w-full max-w-sm rounded-xl p-4 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="area-export-title">
+            <h2 id="area-export-title" className="text-sm font-semibold text-[#1F2937] dark:text-[#E6E6E6]">Exporter la zone sélectionnée</h2>
+            <p className="mt-1 text-xs text-[#1F2937]/65 dark:text-[#D4D4D8]/65">Choisis le format de sortie. Les objets partiellement traversés par le rectangle sont conservés en entier dans le JSON ; le PNG est recadré aux limites exactes.</p>
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={() => setPendingExportArea(null)} className="koboyo-btn px-3 py-2 text-xs">Annuler</button>
+              <button type="button" onClick={handleExportAreaJson} className="koboyo-btn px-3 py-2 text-xs">Exporter en JSON</button>
+              <button type="button" onClick={handleExportAreaPng} className="koboyo-btn px-3 py-2 text-xs font-semibold">Exporter en PNG</button>
+            </div>
+          </section>
+        </div>
+      )}
 
       <FloatingToolbars
         title={activeBoard.title}
@@ -1312,6 +1478,9 @@ function WhiteboardWorkspace() {
         onNewBoard={() => void handleCreateBoard()}
         onOpenBoards={() => setBoardsOpen(true)}
         onImportJson={(raw) => void handleImportJson(raw)}
+        onImportProject={(raw) => void handleImportProject(raw)}
+        onSaveProject={() => void handleSaveProject()}
+        onStartAreaExport={handleStartAreaExport}
         onExportJson={() => void exportDocumentAsJson(activeBoard.id, currentDoc)}
         onExportSvg={() => void exportWithFullRender(() => exportCanvasAsSvg(svgRef.current, currentDoc))}
         onExportPng={() => void exportWithFullRender(() => exportCanvasAsPng(svgRef.current, currentDoc))}

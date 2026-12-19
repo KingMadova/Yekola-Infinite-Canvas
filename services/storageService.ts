@@ -904,7 +904,8 @@ export function validateCanvasDocumentPayload(rawJson: string): ValidatedImportP
           base.iconName = item.iconName.trim().slice(0, 64);
         }
         if (item.iconProvider === 'lucide' || item.iconProvider === 'koboyo') {
-          base.iconProvider = item.iconProvider;
+          // Legacy Koboyo icons are now rendered through the Lucide compatibility fallback.
+          base.iconProvider = 'lucide';
         }
         if (typeof item.iconSvgMarkup === 'string') {
           const safeSvg = sanitizeSvgMarkup(item.iconSvgMarkup);
